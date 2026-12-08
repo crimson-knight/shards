@@ -1,0 +1,28 @@
+# Where this repository shows Minecart's current version. Read by
+# scripts/version_references.rb: at a release, set VERSION, then run
+# `ruby scripts/version_references.rb write`. CI runs `check`.
+# In every `text`, {version} stands for the version and the rest is literal.
+
+# The one place the version is typed. The compiled binary reads it too.
+source: {path: VERSION, text: "{version}\n"}
+
+# Newest first; the first version here that is not the current one is the
+# previous version, whose leftovers `check` also looks for.
+previous: {path: CHANGELOG.md, text: "\n## Minecart {version} ("}
+
+# Text that `write` updates. Each is in its file once, or `count:` times.
+references:
+  - {path: shard.yml, text: "\nversion: {version}\n"}
+
+# Files searched for the current or previous version typed anywhere else. The
+# man pages carry upstream's shards version.
+scan:
+  - README.md
+  - docs/*.md
+
+# A version right after one of these words is history and stays as written.
+history_words: [since, before, until, added in, changed in, fixed in, new in]
+
+# Sentences, as {path, text}, whose numbers stay as written: another
+# project's version, a past release.
+allowed_text: []
