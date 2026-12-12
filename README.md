@@ -430,7 +430,7 @@ These requirements are only necessary for compiling Minecart.
 
 * Crystal
 
-  crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the compiler Minecart is built and released with. Stock Crystal works too; see
+  crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the recommended compiler for development. The [release workflow](.github/workflows/release.yml) uses stock Crystal 1.21.0. See
   <https://crystal-lang.org/install/>.
 
 * libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)

@@ -3,13 +3,17 @@
 # wordmarks, Fira Sans for headlines and body, Fira Mono for labels, every word drawn as
 # vector outlines (GitHub's image proxy blocks fonts inside SVGs).
 #
-# Fonts (not committed; put them in ../fonts beside this folder, check each sha256):
-#   Michroma-Regular.ttf    b62301163788bc5b7f8fcac0b74b184e34e1827e577b499ecb724da065098f87
-#   FiraSans-Regular.ttf    c29556a2719bf613ef3d5e070e40d903a8965d9c081beca1375dc1e6e0f93c23
-#   FiraSans-SemiBold.ttf   db0321f83eb3e9f527b8af384a1b3fefdc1039cf2b06fd39b3f61492bda9561c
-#   FiraMono-Medium.ttf     a5bc1a2db2f65946049de615ecc08603d788eb0c02b520f4ed95f05a5cc58532
+# Put the pinned fonts in ../fonts beside this directory.
 # Build: swiftc -O textpath.swift -o textpath && /usr/bin/ruby build.rb <repo-name> <output-dir>
+require 'digest'
+
 module Kit
+  FONT_SHA256 = {
+    'Michroma-Regular' => 'b62301163788bc5b7f8fcac0b74b184e34e1827e577b499ecb724da065098f87',
+    'FiraSans-Regular' => 'c29556a2719bf613ef3d5e070e40d903a8965d9c081beca1375dc1e6e0f93c23',
+    'FiraSans-SemiBold' => 'db0321f83eb3e9f527b8af384a1b3fefdc1039cf2b06fd39b3f61492bda9561c',
+    'FiraMono-Medium' => 'a5bc1a2db2f65946049de615ecc08603d788eb0c02b520f4ed95f05a5cc58532'
+  }.freeze
   FONTS = File.join(__dir__, '..', 'fonts')
   TEXTPATH = File.join(__dir__, 'textpath')
   FACES = {
@@ -26,8 +30,21 @@ module Kit
 
   module_function
 
+  def verify_font(path, digest)
+    raise "Missing font: #{path}" unless File.file?(path)
+    raise "Font checksum mismatch: #{path}" unless Digest::SHA256.file(path).hexdigest == digest
+
+    path
+  end
+
+  def verify_fonts
+    FONT_SHA256.each { |name, hash| verify_font(File.join(FONTS, "#{name}.ttf"), hash) }
+  end
+
   def shape(face, size, tracking, words)
-    out = IO.popen([TEXTPATH, File.join(FONTS, "#{FACES.fetch(face)}.ttf"), size.to_s, tracking.to_s, words], &:read)
+    name = FACES.fetch(face)
+    font = verify_font(File.join(FONTS, "#{name}.ttf"), FONT_SHA256.fetch(name))
+    out = IO.popen([TEXTPATH, font, size.to_s, tracking.to_s, words], &:read)
     width, path = out.strip.split("\t", 2)
     [width.to_f, path.to_s]
   end

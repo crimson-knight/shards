@@ -131,9 +131,9 @@ test('interrupted label write, retry, duplicate, then interrupted release and re
 });
 test('read-only member cannot release another holder, writer can', async () => {
   const f = fixture({...claimed});
-  assert.equal(await f.comment('/release', 'Bo'), '@Bo only a holder or a maintainer with write access can release this issue.');
+  assert.equal(await f.comment('/release-all', 'Bo'), '@Bo only maintainers with write access can release all holders.');
   assert.deepEqual(f.calls, []);
-  await f.comment('/release', 'Editor');
+  await f.comment('/release-all', 'Editor');
   assert.deepEqual(f.calls, ['unlabel','unassign']);
 });
 test('one co-holder leaves the other claim intact', async () => {
@@ -176,8 +176,91 @@ test('label-only reservation requires a maintainer and an empty release does not
   const f = fixture({labels:['claimed']});
   await f.comment('/claim');
   assert.deepEqual(f.calls, []);
-  await f.comment('/release', 'Editor');
+  await f.comment('/release-all', 'Editor');
   assert.deepEqual(f.issue.labels, []);
-  assert.equal(await f.comment('/release', 'Editor'), 'Nobody holds this issue.');
+  assert.equal(await f.comment('/release-all', 'Editor'), 'Nobody holds this issue.');
   assert.deepEqual(f.calls, ['unlabel']);
+});
+
+test('a silent label removal failure preserves the right to retry', async () => {
+  const f = fixture({...claimed});
+  const remove = f.issues.removeLabel;
+  f.issues.removeLabel = () => {};
+  await assert.rejects(f.comment('/release'), /^Error: Release incomplete. Retry \/release\.$/);
+  assert.deepEqual(f.issue.assignees, [ada]);
+  assert.deepEqual(f.issue.labels, [{name:'claimed'}]);
+  assert.deepEqual(f.replies, []);
+  f.issues.removeLabel = remove;
+  await f.comment('/release');
+  assert.deepEqual(f.issue.assignees, []);
+  assert.deepEqual(f.issue.labels, []);
+});
+test('repeated issue sections cannot conceal another reference', async () => {
+  const body = section + 'No issue: fix one typo\n' + section + 'Closes #404';
+  assert.equal(await fixture().validate(body), 'Use one ## Issue section.');
+});
+
+test('a concurrent manual assignment cannot produce a success reply', async () => {
+  const f = fixture();
+  const add = f.issues.addAssignees;
+  f.issues.addAssignees = args => {
+    f.issue.assignees.push({login:'Bo'});
+    return add(args);
+  };
+  await assert.rejects(f.comment('/claim'), /^Error: Claim incomplete. Retry \/claim\.$/);
+  assert.deepEqual(f.replies, []);
+  assert.equal(await f.comment('/claim'), 'Multiple assignees. Ask a maintainer to reconcile the claim.');
+});
+
+test('duplicate or mixed commands leave assignments and labels unchanged', async () => {
+  for (const [initial, body] of [[{}, '/claim\n/claim'], [claimed, '/release\n/release'],
+    [claimed, '/release-all\n/release-all'], [claimed, '/claim\n/release']]) {
+    const f = fixture(initial);
+    const before = structuredClone(f.issue);
+    assert.equal(await f.comment(body), 'Use exactly one command per comment.');
+    assert.deepEqual(f.issue, before);
+    assert.deepEqual(f.calls, []);
+  }
+});
+test('retry after a lost reply cannot turn self-release into administrative release', async () => {
+  const f = fixture({...claimed, assignees: [ada, {login:'Editor'}]});
+  const send = f.issues.createComment;
+  f.issues.createComment = () => { throw new Error('reply lost'); };
+  await assert.rejects(f.comment('/release', 'Editor'), /^Error: reply lost$/);
+  assert.deepEqual(f.issue.assignees, [ada]);
+  assert.deepEqual(f.issue.labels, [{name:'claimed'}]);
+  f.issues.createComment = send;
+  assert.equal(await f.comment('/release', 'Editor'), '@Editor you do not hold this issue. Nothing changed.');
+  assert.deepEqual(f.calls, ['unassign']);
+  assert.deepEqual(f.issue.assignees, [ada]);
+  assert.deepEqual(f.issue.labels, [{name:'claimed'}]);
+});
+test('a repeated section cannot hide another holder or an eleventh issue', async () => {
+  const ten = Array.from({length:10}, (_, i) => 'Closes #' + (i+1)).join('\n');
+  for (const first of ['No issue: fix a typo', ten]) {
+    const f = fixture({...claimed, assignees: [{login:'Bo'}]});
+    assert.equal(await f.validate(section + first + '\n' + section + 'Closes #11'), 'Use one ## Issue section.');
+    assert.deepEqual(f.reads, []);
+  }
+});
+test('only an explicit writer override can release everyone', async () => {
+  const f = fixture({...claimed, assignees: [ada, {login:'Bo'}]});
+  assert.equal(await f.comment('/release-all'), '@Ada only maintainers with write access can release all holders.');
+  assert.deepEqual(f.calls, []);
+  assert.equal(await f.comment('/release-all', 'Editor'), 'Released by @Editor.');
+  assert.deepEqual(f.issue.assignees, []);
+  assert.deepEqual(f.issue.labels, []);
+});
+test('a new issue receives the guide and its own claim and PR instructions', async () => {
+  const greet = script('', 'greet-issue');
+  const comments = [];
+  const github = {rest:{issues:{createComment: message => comments.push(message)}}};
+  await greet(github, {repo, issue:{number:42}});
+  assert.equal(comments.length, 1);
+  const {body, ...target} = comments[0];
+  assert.deepEqual(target, {...repo, issue_number:42});
+  assert.ok(body.includes('https://github.com/crimson-knight/shards/blob/alpha/.github/CONTRIBUTING.md'));
+  assert.ok(body.includes('`/claim`'));
+  assert.ok(body.includes('`/release`'));
+  assert.ok(body.includes('`Closes #42`'));
 });

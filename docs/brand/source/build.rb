@@ -1,6 +1,7 @@
 # Usage: /usr/bin/ruby build.rb <crystal|minecart|tap> <output-dir>
 # Writes hero, badges and social-preview art in light and dark. Classic Ruby (2.6).
 require_relative 'kit'
+Kit.verify_fonts
 
 PROJECTS = {
   'crystal' => {

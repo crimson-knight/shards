@@ -2,6 +2,7 @@
 # Turns a real terminal capture into a light and dark SVG. Capture format: one line per row;
 # a row starting with "$ " is a command, anything else is output. Words become outlines.
 require_relative 'kit'
+Kit.verify_fonts
 cap, out, base, title = ARGV
 lines = File.read(cap).split("\n")
 size = 14
