@@ -56,7 +56,7 @@ development_dependencies:
 license: MIT
 ```
 
-`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock`; later installs use the locked versions on every computer. Libraries installed from Git are expected to have version tags in a [semver](http://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
+`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock`; later installs use the locked versions on every computer. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
 ## What it adds to shards
 
@@ -72,16 +72,18 @@ license: MIT
 ```mermaid
 flowchart LR
     yml["shard.yml"] --> resolve["Resolve versions"]
-    resolve --> fetch["Fetch sources"]
-    fetch --> verify{"sha256-v2 matches<br/>shard.lock?"}
-    verify -- no --> stop(["Stop with a checksum error"])
-    verify -- yes --> policy["Check .minecart-policy.yml"]
-    policy --> scripts["Postinstall scripts:<br/>run only when approved"]
-    scripts --> docs["Install AI docs<br/>and MCP configuration"]
+    resolve --> policy["Check policy and required lock checksums"]
+    policy --> fetch["Fetch or reuse sources"]
+    fetch --> verify{"Checksum status?"}
+    verify -- mismatch --> stop(["Stop with a checksum error"])
+    verify -- new --> record["Warn and compute first checksum"]
+    record --> scripts
+    verify -- match --> scripts["Run permitted first-time scripts automatically<br/>Hold changed scripts for approval"]
+    scripts --> docs["Install AI docs and MCP configuration"]
     classDef step fill:#FBF8F2,stroke:#8A6A1F,color:#23293A
     classDef gold fill:#DAB56E,stroke:#8A6A1F,color:#23293A
     classDef halt fill:#F6D5C8,stroke:#9A4F1B,color:#23293A
-    class resolve,fetch,policy,scripts,docs step
+    class resolve,fetch,policy,record,scripts,docs step
     class yml,verify gold
     class stop halt
 ```
