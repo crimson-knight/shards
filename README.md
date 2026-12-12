@@ -26,11 +26,11 @@ brew install amberframework/amber_cli/minecart
 minecart --version
 ```
 
-See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on macOS arm64, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
+See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases require a source build. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
 
 The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads what stock `shards` wrote.
 
-To build from source, follow [Developers](#developers): `make bin/minecart release=1`, then `make install`.
+To build from source, follow [Developers](#developers): `make CRYSTAL=crystal-alpha bin/minecart release=1`, then `make CRYSTAL=crystal-alpha install`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/minecart-terminal-dark.svg">
@@ -451,16 +451,16 @@ These requirements are only necessary for compiling Minecart.
 It is strongly recommended to use `make` for building Minecart and developing it.
 The [`Makefile`](./Makefile) contains recipes for compiling and testing.
 
-Run `make bin/minecart` to build the binary.
+Run `make CRYSTAL=crystal-alpha bin/minecart` to build the binary.
 * `release=1` for a release build (applies optimizations)
 * `static=1` for static linking (only works with musl-libc)
 * `debug=1` for full symbolic debug info
 
-Run `make install` to install the binary. Target path can be adjusted with `PREFIX` (default: `PREFIX=/usr/bin`).
+Run `make CRYSTAL=crystal-alpha install` to install the binary. Target path can be adjusted with `PREFIX` (default: `PREFIX=/usr/local`).
 
-Run `make test` to run the test suites:
-* `make test_unit` runs unit tests (`./spec/unit`)
-* `make test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
+Run `make CRYSTAL=crystal-alpha test` to run the test suites:
+* `make CRYSTAL=crystal-alpha test_unit` runs unit tests (`./spec/unit`)
+* `make CRYSTAL=crystal-alpha test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
 
 Run `make docs` to build the manpages.
 

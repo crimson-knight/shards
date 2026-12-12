@@ -52,5 +52,5 @@ Every pull request is reviewed by a fresh reviewer who did not write it, whoever
 ## Style
 
 - [Crystal coding style](https://crystal-lang.org/reference/latest/conventions/coding_style.html), enforced by `crystal-alpha tool format --check src spec`.
-- Unit specs live in `spec/unit/`, integration specs in `spec/integration/`; `make test_unit` and `make test_integration` run them.
+- Unit specs live in `spec/unit/`, integration specs in `spec/integration/`; `make CRYSTAL=crystal-alpha test_unit` and `make CRYSTAL=crystal-alpha test_integration` run them.
 - A release changes the version in `VERSION` only, then `ruby scripts/version_references.rb write`; CI checks every reference.
