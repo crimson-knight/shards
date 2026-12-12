@@ -1,17 +1,45 @@
-# Minecart
+<a href="#install">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/hero-dark.svg">
+  <img src="docs/brand/hero-light.svg" width="100%" alt="Minecart: shards, with every dependency checked. A gold mine cart carrying gems rolls in on rails, and a sha256-v2 checksum tag appears below it. Install with brew install amberframework/amber_cli/minecart.">
+</picture>
+</a>
 
-[![CI](https://github.com/crystal-lang/shards/workflows/CI/badge.svg)](https://github.com/crystal-lang/shards/actions?query=workflow%3ACI+event%3Apush+branch%3Amaster)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/badges-dark.svg">
+    <img src="docs/brand/badges-light.svg" width="860" alt="Drop-in for shards · sha256-v2 lock checksums · SPDX and CycloneDX SBOMs · macOS and Linux bottles · Apache-2.0">
+  </picture>
+</p>
 
-Minecart is a drop-in compatible fork of Crystal's [`shards`](https://crystal-lang.org)
-dependency manager, with additional supply-chain and developer tooling. It was
-formerly distributed as `shards-alpha`; that command remains as a deprecated
-alias. Existing `shard.yml`, `shard.lock`, and `lib/` workflows remain readable
-by stock `shards`.
+<p align="center">
+  <b>Minecart is the Crystal dependency manager that checks what it installs.</b><br>
+  A drop-in compatible fork of <a href="https://github.com/crystal-lang/shards"><code>shards</code></a>, formerly distributed as <code>shards-alpha</code>.
+</p>
 
-## Usage
+<br>
 
-Crystal applications and libraries are expected to have a `shard.yml` file
-at their root looking like this:
+## Install
+
+```sh
+brew install amberframework/amber_cli/minecart
+minecart --version
+```
+
+Latest release: **2025.11.25.10**. Homebrew pours a prebuilt bottle on macOS arm64, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
+
+The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads what stock `shards` wrote.
+
+To build from source, follow [Developers](#developers): `make bin/minecart release=1`, then `make install`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/minecart-terminal-dark.svg">
+  <img src="docs/brand/minecart-terminal-light.svg" width="100%" alt="A terminal: minecart install fetches beryl 0.2.12 from GitHub and records its sha256-v2 checksum in shard.lock with a trust-on-first-use warning; minecart install --frozen then reuses the locked version; minecart sbom writes demo.spdx.json. One warning line is shortened.">
+</picture>
+
+## Use it
+
+Crystal applications and libraries have a `shard.yml` at their root:
 
 ```yaml
 name: amberverse_app
@@ -28,63 +56,42 @@ development_dependencies:
 license: MIT
 ```
 
-When libraries are installed from Git repositories, the repository is expected
-to have version tags following a [semver](http://semver.org/)-like format,
-prefixed with a `v`. Examples: `v1.2.3`, `v2.0.0-rc1` or `v2017.04.1`.
+`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock`; later installs use the locked versions on every computer. Libraries installed from Git are expected to have version tags in a [semver](http://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
-Please see the [SPEC](docs/shard.yml.adoc) for more details about the
-`shard.yml` format.
+## What it adds to shards
 
+| Area | Commands | What it does |
+|---|---|---|
+| Integrity | `install`, `lock --update-checksums` | Every fetched dependency gets a `sha256-v2:` checksum in `shard.lock`, verified before any postinstall script runs. |
+| Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
+| Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
+| AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
+| Scripts | `run-script` | Postinstall scripts are tracked by content hash; a changed script warns instead of running. |
+| Docs | `docs` | Generates themed Crystal API documentation. |
 
-## Install
+```mermaid
+flowchart LR
+    yml["shard.yml"] --> resolve["Resolve versions"]
+    resolve --> fetch["Fetch sources"]
+    fetch --> verify{"sha256-v2 matches<br/>shard.lock?"}
+    verify -- no --> stop(["Stop with a checksum error"])
+    verify -- yes --> policy["Check .minecart-policy.yml"]
+    policy --> scripts["Postinstall scripts:<br/>run only when approved"]
+    scripts --> docs["Install AI docs<br/>and MCP configuration"]
+    classDef step fill:#FBF8F2,stroke:#8A6A1F,color:#23293A
+    classDef gold fill:#DAB56E,stroke:#8A6A1F,color:#23293A
+    classDef halt fill:#F6D5C8,stroke:#9A4F1B,color:#23293A
+    class resolve,fetch,policy,scripts,docs step
+    class yml,verify gold
+    class stop halt
+```
 
-Upstream Shards is usually distributed with Crystal itself. Minecart uses the
-`minecart` command. The old `shards-alpha` alias prints a one-line deprecation
-notice; set `MINECART_NO_DEPRECATION=1` to suppress it.
+> [!NOTE]
+> The product and the command are both **Minecart** (`minecart`). The manifest's shard name stays `shards-alpha` so existing package references keep their identity. Docs publishing: [docs/crystal-docs-gap-analysis.md](docs/crystal-docs-gap-analysis.md).
 
-You can download a source tarball from the same page (or clone the repository)
-then run `make release=1` and copy `bin/minecart` and `bin/shards-alpha` into
-your `PATH`. For example `/usr/local/bin`.
+## Compatibility promise
 
-You are now ready to create a `shard.yml` for your projects (see details in
-[SPEC](docs/shard.yml.adoc)). You can type `minecart init` to have an example
-`shard.yml` file created for your project.
-
-Run `minecart install` to install your dependencies, which will lock your
-dependencies into a `shard.lock` file. You should check both `shard.yml` and
-`shard.lock` into version control, so further `minecart install` will always
-install locked versions, achieving reproducible installations across computers.
-
-Run `minecart --help` to list other commands with their options.
-
-Happy Hacking!
-
-## Project and command names
-
-The product and command are both named **Minecart** (`minecart`). The manifest's
-shard name remains `shards-alpha` so existing package references keep their
-identity. The deprecated `shards-alpha` executable runs the same command.
-
-For the docs publishing story, see
-[docs/crystal-docs-gap-analysis.md](docs/crystal-docs-gap-analysis.md). It
-explains what Crystal Docs already provides and what Minecart adds on top.
-
-## Compatibility Promise
-
-This repository has two operating modes:
-
-- `master` mirrors upstream `crystal-lang/shards`
-- `alpha` carries additive tooling currently distributed as `minecart`
-
-Minecart is a drop-in replacement for `shards` dependency management. It reads
-stock manifests and locks, and stock `shards` reads Minecart-written manifests
-and locks. The goal is to preserve normal Shards behavior while adding
-additional tooling.
-
-We now validate that promise against `amber_cli` before treating upstream syncs
-or release-facing changes as safe. See
-[docs/upstream-compatibility.md](docs/upstream-compatibility.md) for the local
-and CI workflow, including `make compatibility`.
+This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Minecart is a drop-in replacement for `shards` dependency management, and we check that promise against `amber_cli` before treating upstream syncs or release-facing changes as safe. See [docs/upstream-compatibility.md](docs/upstream-compatibility.md) for the workflow, including `make compatibility`.
 
 ## Minecart Features
 
@@ -421,10 +428,10 @@ These requirements are only necessary for compiling Minecart.
 
 * Crystal
 
-  Please refer to <https://crystal-lang.org/install/> for
-  instructions for your operating system.
+  crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the compiler Minecart is built and released with. Stock Crystal works too; see
+  <https://crystal-lang.org/install/>.
 
-* libyaml
+* libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)
 
   On Debian/Ubuntu Linux you may install the `libyaml-dev` package.
 
@@ -468,7 +475,19 @@ A hook for [automatic shell activation](https://devenv.sh/automatic-shell-activa
 is also included. If you have `direnv` installed, the devenv environment loads
 automatically upon entering the repo folder.
 
+## Contributing
+
+Work starts from an issue you claim with `/claim`; every pull request links it and gets a fresh reviewer. The steps are in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md). Something off? [Open an issue](../../issues/new/choose). Help is in [.github/SUPPORT.md](.github/SUPPORT.md), and security problems go privately to [SECURITY.md](SECURITY.md).
+
 ## License
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](./LICENSE) for
 details.
+
+<br>
+
+<p align="center"><sub>Built and maintained by</sub></p>
+<p align="center"><a href="https://agentc.consulting"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AgentC-Consulting/.github/main/brand/wordmark-dark.png">
+  <img src="https://raw.githubusercontent.com/AgentC-Consulting/.github/main/brand/wordmark-light.png" alt="AgentC Consulting" width="220">
+</picture></a></p>

@@ -1,0 +1,14 @@
+$ minecart install
+I: dependency 'beryl' uses an exact version "0.2.12"; commit plus the lock checksum is stronger
+I: Resolving dependencies
+I: Fetching https://github.com/amberframework/beryl.git
+I: Installing beryl (0.2.12)
+W: TRUST ON FIRST USE: beryl (0.2.12) has no recorded checksum; recording sha256-v2:9a7e594a… in shard.lock. Review this dependency…
+I: Writing shard.lock
+$ minecart install --frozen
+I: dependency 'beryl' uses an exact version "0.2.12"; commit plus the lock checksum is stronger
+I: Resolving dependencies
+I: Fetching https://github.com/amberframework/beryl.git
+I: Using beryl (0.2.12)
+$ minecart sbom
+I: Generated SPDX SBOM: demo.spdx.json
