@@ -1,4 +1,4 @@
-<!-- Keep each heading. In Issue, link up to ten claimed issues. For a typo or broken link, replace the example with No issue: followed by at least three words on that line. -->
+<!-- Link the issue with Closes #N or Part of #N. Explain any exception allowed by CONTRIBUTING.md. -->
 
 ## Issue
 Closes #<!-- number -->
@@ -23,7 +23,7 @@ Closes #<!-- number -->
 <!-- Each new or changed spec and what it covers. A deleted or loosened spec: the reason and its same-layer replacement. Results that ran only on your machine are labeled unverified. -->
 
 **Boundaries** (for every new or changed behavior):
-<!-- One row per input the change accepts: smallest valid, largest valid, and one step outside each with the exact error asserted. Docs-only changes write "None". -->
+<!-- One row per input the change accepts: smallest valid, largest valid, and one step outside each with the exact error asserted, the spec name and any applicable standard. Include missing inputs. Docs-only changes write "None". -->
 
 ## API changes and upgrade notes
 <!-- Each public method, setting or default that changed, and what a user must do on upgrade. -->

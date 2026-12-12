@@ -26,7 +26,7 @@ brew install amberframework/amber_cli/minecart
 minecart --version
 ```
 
-Latest release: **2025.11.25.10**. Homebrew pours a prebuilt bottle on macOS arm64, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
+See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on macOS arm64, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
 
 The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads what stock `shards` wrote.
 
@@ -62,7 +62,7 @@ license: MIT
 
 | Area | Commands | What it does |
 |---|---|---|
-| Integrity | `install`, `lock --update-checksums` | Every fetched dependency gets a `sha256-v2:` checksum in `shard.lock`, verified before any postinstall script runs. |
+| Integrity | `install`, `lock --update-checksums` | New dependencies get a `sha256-v2:` checksum in `shard.lock`. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
 | Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
 | Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
@@ -479,7 +479,7 @@ automatically upon entering the repo folder.
 
 ## Contributing
 
-Work starts from an issue you claim with `/claim`; every pull request links it and gets a fresh reviewer. The steps are in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md). Something off? [Open an issue](../../issues/new/choose). Help is in [.github/SUPPORT.md](.github/SUPPORT.md), and security problems go privately to [SECURITY.md](SECURITY.md).
+Discuss your plan on the issue, then link it from your pull request for a fresh review. The steps are in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md). Something off? [Open an issue](../../issues/new/choose). Help is in [.github/SUPPORT.md](.github/SUPPORT.md), and security problems go privately to [SECURITY.md](SECURITY.md).
 
 ## License
 
@@ -490,6 +490,6 @@ details.
 
 <p align="center"><sub>Built and maintained by</sub></p>
 <p align="center"><a href="https://agentc.consulting"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AgentC-Consulting/.github/main/brand/wordmark-dark.png">
-  <img src="https://raw.githubusercontent.com/AgentC-Consulting/.github/main/brand/wordmark-light.png" alt="AgentC Consulting" width="220">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.png">
+  <img src="docs/brand/wordmark-light.png" alt="AgentC Consulting" width="220">
 </picture></a></p>
