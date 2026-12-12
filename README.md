@@ -62,7 +62,7 @@ license: MIT
 
 | Area | Commands | What it does |
 |---|---|---|
-| Integrity | `install`, `lock --update-checksums` | New dependencies get a `sha256-v2:` checksum in `shard.lock`. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
+| Integrity | `install`, `lock --update-checksums` | Newly fetched dependencies get a `sha256-v2:` checksum in `shard.lock`. Local path dependencies use the path policy instead. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
 | Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
 | Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
@@ -74,7 +74,8 @@ flowchart LR
     yml["shard.yml"] --> resolve["Resolve versions"]
     resolve --> policy["Check policy and required lock checksums"]
     policy --> fetch["Fetch or reuse sources"]
-    fetch --> verify{"Checksum status?"}
+    fetch -->|Fetched dependency| verify{"Checksum status?"}
+    fetch -->|Permitted local path| scripts
     verify -- mismatch --> stop(["Stop with a checksum error"])
     verify -- new --> record["Warn and compute first checksum"]
     record --> scripts

@@ -41,7 +41,7 @@ body:
       label: What done looks like
       description: Checks a contributor can run, one per line. Each is a spec name or a command, with its expected result.
       placeholder: |
-        - [ ] `make test_unit`: "verifies a locked checksum" passes.
+        - [ ] Run `make CRYSTAL=crystal-alpha test_unit` and confirm “returns true for matching checksum” passes in `spec/unit/checksum_spec.cr`.
         - [ ] `minecart install --frozen` exits 0 in the example project.
     validations:
       required: true
