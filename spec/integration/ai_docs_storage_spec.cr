@@ -13,22 +13,36 @@ private def with_docs_storage_fixture(&)
   end
 end
 
-describe "AI documentation storage" do
-  it "installs dependency documentation and records its checksum" do
-    with_docs_storage_fixture do |source, destination|
-      File.read(destination).should eq(File.read(source))
-      tracker = Shards::AIDocsInfo.new(File.join(application_path, ".claude/.ai-docs-info.yml"))
-      tracker.shards["storage_docs"].files[".claude/skills/storage_docs--probe/payload.png"].installed_checksum.should eq(Shards::AIDocsInfo.checksum_file(source))
+describe "Shards::AIDocsInstaller" do
+  describe "#install" do
+    it "installs dependency documentation and records its checksum" do
+      with_docs_storage_fixture do |source, destination|
+        File.read(destination).should eq(File.read(source))
+        tracker = Shards::AIDocsInfo.new(File.join(application_path, ".claude/.ai-docs-info.yml"))
+        tracker.shards["storage_docs"].files[".claude/skills/storage_docs--probe/payload.png"].installed_checksum.should eq(Shards::AIDocsInfo.checksum_file(source))
+      end
     end
-  end
 
-  it "preserves unchanged documentation timestamps on a frozen install" do
-    with_docs_storage_fixture do |source, destination|
-      File.touch(destination, Time.unix(1_700_000_000))
-      before = File.info(destination).modification_time
-      run "shards install --frozen --local --skip-ai-assistant"
-      File.info(destination).modification_time.should eq(before)
-      File.read(destination).should eq(File.read(source))
+    context "at the boundary of an unchanged payload" do
+      it "preserves unchanged documentation timestamps on a frozen install" do
+        with_docs_storage_fixture do |source, destination|
+          File.touch(destination, Time.unix(1_700_000_000))
+          before = File.info(destination).modification_time
+          run "shards install --frozen --local --skip-ai-assistant"
+          File.info(destination).modification_time.should eq(before)
+          File.read(destination).should eq(File.read(source))
+        end
+      end
+    end
+
+    context "just past the boundary of installed documentation" do
+      it "reports an unknown shard without changing an installed payload" do
+        with_docs_storage_fixture do |source, destination|
+          ex = expect_raises(FailedCommand) { run "shards ai-docs update storage_docs_missing --no-color" }
+          ex.stdout.should contain(%(Shard "storage_docs_missing" is not installed))
+          File.read(destination).should eq(File.read(source))
+        end
+      end
     end
   end
 

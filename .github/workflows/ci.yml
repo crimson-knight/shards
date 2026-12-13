@@ -124,7 +124,7 @@ jobs:
         shell: bash
         run: |
           # Only this older formatter rewrites the vendored assembly. Verify
-          # its exact bytes from BERYL_VENDORED.json and format every other file.
+          # its exact bytes from BERYL_VENDORED.json and format every other tracked source.
           assembly=src/vendor/beryl/crypto/field_arithmetic/fields_in_assembly.cr
           echo "e01fc626acc95d1f464f98153d42f7be21e03a1070131eaac5959f74018872bb  $assembly" | sha256sum -c -
-          find src spec -type f -name '*.cr' ! -path "$assembly" -print0 | xargs -0 "$CRYSTAL" tool format --check
+          git ls-files -z -- 'src/*.cr' 'spec/*.cr' ":(exclude)$assembly" | xargs -0 "$CRYSTAL" tool format --check

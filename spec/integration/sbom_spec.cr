@@ -1,7 +1,41 @@
 require "./spec_helper"
 require "json"
 
-describe "sbom" do
+describe "Shards::Commands::SBOM" do
+  describe "#run" do
+    it "writes SPDX to the compliance server's standard output destination" do
+      with_shard({dependencies: {web: "*"}}) do
+        run "shards install"
+        output = run "shards sbom --output=/dev/stdout --no-color"
+        output.should contain("SPDX-2.3")
+        File.exists?("test.spdx.json").should be_false
+      end
+    end
+
+    context "at the boundary of the second supported format" do
+      it "streams CycloneDX without writing the default file" do
+        with_shard({dependencies: {web: "*"}}) do
+          run "shards install"
+          output = run "shards sbom --format=cyclonedx --output=/dev/stdout --no-color"
+          output.should contain("CycloneDX")
+          output.should contain("bomFormat")
+          File.exists?("test.cdx.json").should be_false
+        end
+      end
+    end
+
+    context "just past the boundary of supported formats" do
+      it "refuses an unknown format before streaming any packages" do
+        with_shard({dependencies: {web: "*"}}) do
+          run "shards install"
+          ex = expect_raises(FailedCommand) { run "shards sbom --format=unknown --output=/dev/stdout --no-color" }
+          ex.stdout.should contain("Unknown SBOM format: unknown")
+          ex.stdout.should_not contain("SPDXRef-RootPackage")
+        end
+      end
+    end
+  end
+
   it "generates SPDX 2.3 JSON by default" do
     metadata = {
       dependencies: {web: "*", orm: "*"},
