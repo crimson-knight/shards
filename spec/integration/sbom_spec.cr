@@ -34,8 +34,15 @@ struct SPDXPackage
   getter copyright_text : String
   @[JSON::Field(key: "filesAnalyzed")]
   getter? files_analyzed : Bool
-  @[JSON::Field(key: "externalRefs")]
+  @[JSON::Field(key: "externalRefs", presence: true)]
   getter list_of_external_refs : Array(SPDXReference)?
+
+  @[JSON::Field(ignore: true)]
+  @list_of_external_refs_present : Bool = false
+
+  def external_refs_present? : Bool
+    @list_of_external_refs_present
+  end
 end
 
 struct SPDXRelationship
@@ -94,7 +101,15 @@ struct CycloneComponent
   @[JSON::Field(key: "bom-ref")]
   getter bom_ref : String
   getter version : String
+  @[JSON::Field(presence: true)]
   getter purl : String?
+
+  @[JSON::Field(ignore: true)]
+  @purl_present : Bool = false
+
+  def purl_present? : Bool
+    @purl_present
+  end
 end
 
 struct CycloneMetadata
@@ -404,6 +419,7 @@ describe "sbom" do
       packages = json.list_of_packages
       foo_pkg = packages.find { |package| package.package_name == "foo" } || raise "Missing expected SBOM entry"
       foo_pkg.list_of_external_refs.should be_nil
+      foo_pkg.external_refs_present?.should be_false
     end
   end
 
@@ -419,6 +435,7 @@ describe "sbom" do
       components = json.list_of_components
       foo_comp = components.find { |component| component.component_name == "foo" } || raise "Missing expected SBOM entry"
       foo_comp.purl.should be_nil
+      foo_comp.purl_present?.should be_false
     end
   end
 

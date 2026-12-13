@@ -122,6 +122,32 @@ module Shards
       # Track which files we install this round (to detect removed files)
       installed_files = Set(String).new
 
+      install_bundled_docs(package, shard_entry, installed_files, exclude_patterns)
+      install_references(package, shard_entry, installed_files, exclude_patterns)
+
+      # Handle .mcp.json (Phase 4)
+      mcp_json = File.join(shard_path, ".mcp.json")
+      if File.exists?(mcp_json) && !excluded?(".mcp.json", exclude_patterns)
+        install_mcp_config(package, mcp_json)
+      end
+
+      # Security: warn about settings files
+      SECURITY_SKIP_FILES.each do |skip_file|
+        if File.exists?(File.join(shard_path, skip_file))
+          Log.warn { "Skipping #{skip_file} from #{shard_name} (security: settings files are not distributed)" }
+        end
+      end
+
+      info.shards[shard_name] = shard_entry
+
+      unless installed_files.empty?
+        Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
+      end
+    end
+
+    private def install_bundled_docs(package : Package, shard_entry : AIDocsInfo::ShardEntry, installed_files : Set(String), exclude_patterns : Array(String)) : Nil
+      shard_name = package.name
+      shard_path = package.install_path
       # Auto-detect and install skills
       skills_dir = File.join(shard_path, ".claude", "skills")
       if Dir.exists?(skills_dir)
@@ -163,11 +189,17 @@ module Shards
           install_file(src, dest, shard_entry, installed_files)
         end
       end
+    end
 
+    private def install_references(package : Package, shard_entry : AIDocsInfo::ShardEntry, installed_files : Set(String), exclude_patterns : Array(String)) : Nil
+      shard_name = package.name
+      shard_path = package.install_path
+      ai_docs = package.spec.ai_docs
+      skills_dir = File.join(shard_path, ".claude", "skills")
       # Handle CLAUDE.md
       claude_md = File.join(shard_path, "CLAUDE.md")
       if File.exists?(claude_md) && !excluded?("CLAUDE.md", exclude_patterns)
-        has_skills = Dir.exists?(skills_dir) && Dir.children(skills_dir).any? { |c| File.directory?(File.join(skills_dir, c)) }
+        has_skills = Dir.exists?(skills_dir) && Dir.children(skills_dir).any? { |child| File.directory?(File.join(skills_dir, child)) }
 
         if has_skills
           # Place as reference doc within docs skill
@@ -198,25 +230,6 @@ module Shards
           dest = File.join(@project_path, ".claude", "skills", "#{shard_name}--docs", "reference", File.basename(include_path))
           install_file(src, dest, shard_entry, installed_files)
         end
-      end
-
-      # Handle .mcp.json (Phase 4)
-      mcp_json = File.join(shard_path, ".mcp.json")
-      if File.exists?(mcp_json) && !excluded?(".mcp.json", exclude_patterns)
-        install_mcp_config(package, mcp_json)
-      end
-
-      # Security: warn about settings files
-      SECURITY_SKIP_FILES.each do |skip_file|
-        if File.exists?(File.join(shard_path, skip_file))
-          Log.warn { "Skipping #{skip_file} from #{shard_name} (security: settings files are not distributed)" }
-        end
-      end
-
-      info.shards[shard_name] = shard_entry
-
-      unless installed_files.empty?
-        Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
       end
     end
 
@@ -280,8 +293,9 @@ module Shards
     end
 
     private def excluded?(path : String, exclude_patterns : Array(String)) : Bool
+      portable_path = path.tr("\\", "/")
       exclude_patterns.any? do |pattern|
-        path.starts_with?(pattern.rstrip('/'))
+        portable_path.starts_with?(pattern.tr("\\", "/").rstrip('/'))
       end
     end
 
@@ -330,6 +344,10 @@ module Shards
       end
     end
 
+    private def relative_reference?(path : String) : Bool
+      path.starts_with?("./") || path.starts_with?("../")
+    end
+
     # Installs MCP server configuration from a shard's `.mcp.json` into the
     # project's `.mcp-shards.json`. Server names are namespaced as
     # `<shard>/<server_name>` and relative command/args paths are rewritten
@@ -368,7 +386,7 @@ module Shards
 
         # Rewrite relative command paths
         if command = config_hash["command"]?.try(&.as_s?)
-          if command.starts_with?("./") || command.starts_with?("../")
+          if relative_reference?(command)
             config_hash["command"] = JSON::Any.new(Path["lib", shard_name, command].normalize.to_s)
           end
         end
@@ -377,7 +395,7 @@ module Shards
         if args = config_hash["args"]?.try(&.as_a?)
           rewritten_args = args.map do |arg|
             str = arg.as_s?
-            if str && (str.starts_with?("./") || str.starts_with?("../"))
+            if str && relative_reference?(str)
               JSON::Any.new(Path["lib", shard_name, str].normalize.to_s)
             else
               arg
