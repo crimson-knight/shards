@@ -66,7 +66,7 @@ license: MIT
 | Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
 | Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
-| Scripts | `run-script` | Postinstall scripts are tracked by content hash; a changed script warns instead of running. |
+| Scripts | `run-script` | Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass. |
 | Docs | `docs` | Generates themed Crystal API documentation. |
 
 ```mermaid
@@ -83,7 +83,7 @@ flowchart LR
     verify -- mismatch --> stop(["Stop with a checksum error"])
     verify -- new --> record["Warn and compute first checksum"]
     record --> scripts
-    verify -- match --> scripts["Run permitted first-time scripts automatically<br/>Hold changed scripts for approval"]
+    verify -- match --> scripts["Check postinstall policy and command history"]
     scripts --> docs["Install AI docs and MCP configuration"]
     classDef step fill:#FBF8F2,stroke:#8A6A1F,color:#23293A
     classDef gold fill:#DAB56E,stroke:#8A6A1F,color:#23293A
@@ -164,8 +164,14 @@ minecart mcp logs <name>  # Tail server logs
 
 ### Postinstall Script Tracking
 
-Postinstall scripts are tracked by content hash. Changed scripts emit a
-warning instead of running automatically, requiring explicit approval:
+Minecart hashes the `scripts.postinstall` command string in `shard.yml`.
+For example, editing `build.sh` while keeping the command `sh build.sh`
+leaves that hash unchanged. Dependency source checksums are a separate check.
+
+A permitted command can run automatically on first install. If this
+installation records a previous run for the shard, Minecart skips an
+unchanged command. If the command changed, Minecart warns, marks it
+pending and skips it on that pass. Review the command before running it:
 
 ```sh
 minecart run-script              # Run all pending postinstall scripts
