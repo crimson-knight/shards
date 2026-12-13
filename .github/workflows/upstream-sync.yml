@@ -214,7 +214,7 @@ jobs:
         id: compatibility
         continue-on-error: true
         env:
-          AMBER_CLI_REF: main
+          AMBER_CLI_REF: 187a50126258191538b6be5e9ad9fd2fe5e8f3d3
         run: |
           set -o pipefail
           ./scripts/validate_amber_cli_compatibility.sh | tee /tmp/compatibility.log

@@ -4,6 +4,13 @@ require "../../src/assistant_config"
 module Shards
   describe AssistantVersions do
     describe ".current_files" do
+      it "uses portable keys for every version, including the removal list" do
+        AssistantVersions::VERSIONS.each_value do |files|
+          files.keys.all? { |path| path.starts_with?("./") && !path.includes?("\\") }.should be_true
+        end
+        AssistantVersions::VERSIONS["2025.11.25.3"].has_key?("./removed-files.txt").should be_true
+      end
+
       it "returns a non-empty hash of files" do
         files = AssistantVersions.current_files
         files.size.should eq(14)

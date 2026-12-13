@@ -30,6 +30,4 @@ jobs:
           crystal: latest
 
       - name: Validate amber_cli compatibility
-        env:
-          AMBER_CLI_REF: main
         run: ./scripts/validate_amber_cli_compatibility.sh

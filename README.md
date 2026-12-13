@@ -449,7 +449,9 @@ Reports are automatically archived to `.minecart/audit/reports/`.
 
 These requirements are only necessary for compiling Minecart.
 
-* Crystal
+* Crystal 1.15.1 or newer in the 1.x series
+
+  The pinned `mcprotocol` dependency requires at least 1.15.1. CI tests that minimum, the latest stable release, nightly and `crystal-alpha`.
 
   crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the recommended compiler for development. The [release workflow](.github/workflows/release.yml) uses stock Crystal 1.21.0. See
   <https://crystal-lang.org/install/>.
