@@ -69,6 +69,24 @@ private def cleanup_mcp_processes : Nil
   read_servers_json.servers_by_key.each_value { |entry| terminate_test_server(entry.pid) }
 end
 
+private def expect_managed_ping(request_id : String) : Nil
+  runtime = File.join(Shards.state_directory_path(application_path), "mcp")
+  endpoint = File.join(runtime, "tools--compliance.stdin")
+  log = File.join(runtime, "tools--compliance.log")
+  File.exists?(endpoint).should be_true
+  # Opening the FIFO for read/write also bounds the check if a reader died.
+  mode = {{ flag?(:win32) }} ? "a" : "r+"
+  File.open(endpoint, mode) do |input|
+    input.puts %({"jsonrpc":"2.0","id":"#{request_id}","method":"ping","params":{}})
+  end
+  expected = %({"jsonrpc":"2.0","id":"#{request_id}","result":{}})
+  100_u8.times do
+    return if File.read(log).includes?(expected)
+    sleep 50.milliseconds
+  end
+  fail "Missing managed ping response after five seconds: #{expected}"
+end
+
 describe TestMCPProcess do
   it "accepts both positive PID boundaries without terminating a process" do
     validated_server_pid(1_u32).should eq(1_u32)
@@ -259,14 +277,14 @@ describe "Shards::MCPManager" do
         (run "shards mcp").should contain("[stopped]")
         run "shards mcp start", input: Process::Redirect::Close
         first_pid = read_servers_json.servers_by_key["tools--compliance"].pid
-        sleep 500.milliseconds
+        expect_managed_ping("first")
         (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
         (run "shards mcp").should contain("[running]")
 
         run "shards mcp restart", input: Process::Redirect::Close
         second_pid = read_servers_json.servers_by_key["tools--compliance"].pid
         second_pid.should_not eq(first_pid)
-        sleep 500.milliseconds
+        expect_managed_ping("second")
         Process.exists?(first_pid).should be_false
         (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
         (run "shards mcp").should contain("[running]")
@@ -392,3 +410,14 @@ describe "Shards::MCPManager" do
     end
   end
 end
+
+{% if flag?(:win32) %}
+  describe "Windows MCP input relay" do
+    it "rejects a missing, zero, malformed or overflowing pid and non-file input" do
+      ["", "0", "invalid", "4294967296", "1", "4294967295"].each do |argument|
+        ex = expect_raises(FailedCommand) { run "minecart --forward-mcp-input #{argument}", input: Process::Redirect::Close }
+        ex.stderr.should contain("Expected a positive server PID and an input file")
+      end
+    end
+  end
+{% end %}

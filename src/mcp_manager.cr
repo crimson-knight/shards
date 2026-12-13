@@ -290,19 +290,29 @@ module Shards
       {% end %}
     end
 
-    # Keep a writer open for the server's lifetime so a stdio reader blocks
-    # between requests even after the launching CLI exits.
+    # Windows exposes an append-only input file in place of a Unix FIFO.
+    # Its reader owns the only pipe writer and exits with the managed server.
     private def with_server_input(transport : String, runtime_dir : String, key : String, & : IO::FileDescriptor | Process::Redirect -> Process) : Process
       return yield Process::Redirect::Close unless transport == "stdio"
 
       {% if flag?(:win32) %}
+        executable = Process.executable_path || raise Error.new("Missing Minecart executable path")
+        endpoint = File.join(runtime_dir, "#{key}.stdin")
         IO.pipe(read_blocking: true, write_blocking: true) do |reader, writer|
-          # The child inherits the write end in addition to its stdin reader.
-          # Closing both parent handles after spawning leaves ownership with it.
-          if LibC.SetHandleInformation(LibC::HANDLE.new(writer.fd), 1_u32, 1_u32) == 0
-            raise IO::Error.from_winerror("SetHandleInformation for server stdin")
+          File.delete?(endpoint)
+          server = yield reader
+          begin
+            File.open(endpoint, "w+") do |requests|
+              Process.new(executable, ["--forward-mcp-input", server.pid.to_s],
+                input: requests, output: writer, error: Process::Redirect::Close)
+            end
+          rescue ex : IO::Error
+            server.terminate(graceful: false)
+            server.wait
+            File.delete?(endpoint)
+            raise ex
           end
-          yield reader
+          server
         end
       {% else %}
         fifo = create_stdio_fifo(runtime_dir, key)
@@ -328,9 +338,9 @@ module Shards
 
       env = config.env.empty? ? nil : config.env
       process = File.open(log_path, "w") do |log_file|
-        with_server_input(config.transport, runtime_dir, key) do |input_io|
-          with_private_pipe(STDOUT) do
-            with_private_pipe(STDERR) do
+        with_private_pipe(STDOUT) do
+          with_private_pipe(STDERR) do
+            with_server_input(config.transport, runtime_dir, key) do |input_io|
               Process.new(
                 cmd,
                 args: cmd_args,

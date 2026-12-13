@@ -162,6 +162,14 @@ minecart mcp restart      # Restart servers
 minecart mcp logs <name>  # Tail server logs
 ```
 
+To send a managed stdio server a request after startup, append one newline-terminated
+JSON-RPC message to its input endpoint. For `tools/compliance`, use
+`.minecart/mcp/tools--compliance.stdin` and read the response from
+`.minecart/mcp/tools--compliance.log`. Unix uses a FIFO. Windows uses a file
+that a Minecart process forwards to the server. On Windows the file holds
+request text until stop or restart. Keep the runtime directory private.
+The server log survives a stop. Restart creates a fresh input and log.
+
 ### Postinstall Script Tracking
 
 Minecart hashes the `scripts.postinstall` command string in `shard.yml`.

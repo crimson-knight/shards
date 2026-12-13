@@ -12,9 +12,11 @@ module Shards
   {% end %}
 end
 
+# Select the diagnostic stream before a locked dependency can trigger a fetch.
+streaming_sbom = ARGV.includes?("sbom") && ARGV.includes?("--output=/dev/stdout")
 Log.setup_from_env(
   default_sources: "shards.*",
-  backend: Log::IOBackend.new(formatter: Shards::FORMATTER)
+  backend: Log::IOBackend.new(streaming_sbom ? STDERR : STDOUT, formatter: Shards::FORMATTER)
 )
 
 module Shards

@@ -29,8 +29,8 @@ describe "Shards::Commands::SBOM" do
         with_shard({dependencies: {web: "*"}}) do
           run "shards install"
           ex = expect_raises(FailedCommand) { run "shards sbom --format=unknown --output=/dev/stdout --no-color" }
-          ex.stdout.should contain("Unknown SBOM format: unknown")
-          ex.stdout.should_not contain("SPDXRef-RootPackage")
+          ex.stderr.should contain("Unknown SBOM format: unknown")
+          ex.stdout.should be_empty
         end
       end
     end
@@ -59,7 +59,7 @@ describe "Shards::Commands::SBOM" do
 
       # Packages
       packages = json["packages"].as_a
-      names = packages.map { |p| p["name"].as_s }
+      names = packages.map(&.["name"].as_s)
 
       # Root package + dependencies
       names.should contain("test")
@@ -68,13 +68,13 @@ describe "Shards::Commands::SBOM" do
       names.should contain("pg") # transitive dep of orm
 
       # Root package details
-      root = packages.find { |p| p["SPDXID"].as_s == "SPDXRef-RootPackage" }.not_nil!
+      root = packages.find { |package| package["SPDXID"].as_s == "SPDXRef-RootPackage" } || raise "Missing expected SBOM entry"
       root["name"].should eq("test")
-      root["filesAnalyzed"].should eq(false)
+      root["filesAnalyzed"].as_bool.should be_false
       root["copyrightText"].should eq("NOASSERTION")
 
       # All dependency packages should have download locations
-      dep_packages = packages.select { |p| p["SPDXID"].as_s != "SPDXRef-RootPackage" }
+      dep_packages = packages.select { |package| package["SPDXID"].as_s != "SPDXRef-RootPackage" }
       dep_packages.each do |pkg|
         pkg["downloadLocation"].as_s.should_not be_empty
         pkg["versionInfo"].as_s.should_not be_empty
@@ -94,28 +94,28 @@ describe "Shards::Commands::SBOM" do
       relationships = json["relationships"].as_a
 
       # DOCUMENT DESCRIBES root
-      describes = relationships.find { |r|
-        r["spdxElementId"].as_s == "SPDXRef-DOCUMENT" &&
-          r["relationshipType"].as_s == "DESCRIBES"
-      }
-      describes.should_not be_nil
-      describes.not_nil!["relatedSpdxElement"].should eq("SPDXRef-RootPackage")
+      describes = relationships.find do |relationship|
+        relationship["spdxElementId"].as_s == "SPDXRef-DOCUMENT" &&
+          relationship["relationshipType"].as_s == "DESCRIBES"
+      end
+      raise "Missing DESCRIBES relationship" unless describes
+      describes["relatedSpdxElement"].should eq("SPDXRef-RootPackage")
 
       # Root DEPENDS_ON direct deps
-      root_deps = relationships.select { |r|
-        r["spdxElementId"].as_s == "SPDXRef-RootPackage" &&
-          r["relationshipType"].as_s == "DEPENDS_ON"
-      }
-      root_dep_names = root_deps.map { |r| r["relatedSpdxElement"].as_s }
+      root_deps = relationships.select do |relationship|
+        relationship["spdxElementId"].as_s == "SPDXRef-RootPackage" &&
+          relationship["relationshipType"].as_s == "DEPENDS_ON"
+      end
+      root_dep_names = root_deps.map(&.["relatedSpdxElement"].as_s)
       root_dep_names.should contain("SPDXRef-Package-web")
       root_dep_names.should contain("SPDXRef-Package-orm")
 
       # orm DEPENDS_ON pg (transitive)
-      orm_deps = relationships.select { |r|
-        r["spdxElementId"].as_s == "SPDXRef-Package-orm" &&
-          r["relationshipType"].as_s == "DEPENDS_ON"
-      }
-      orm_dep_names = orm_deps.map { |r| r["relatedSpdxElement"].as_s }
+      orm_deps = relationships.select do |relationship|
+        relationship["spdxElementId"].as_s == "SPDXRef-Package-orm" &&
+          relationship["relationshipType"].as_s == "DEPENDS_ON"
+      end
+      orm_dep_names = orm_deps.map(&.["relatedSpdxElement"].as_s)
       orm_dep_names.should contain("SPDXRef-Package-pg")
     end
   end
@@ -143,7 +143,7 @@ describe "Shards::Commands::SBOM" do
 
       # Components
       components = json["components"].as_a
-      component_names = components.map { |c| c["name"].as_s }
+      component_names = components.map(&.["name"].as_s)
       component_names.should contain("web")
       component_names.should contain("orm")
       component_names.should contain("pg")
@@ -155,7 +155,7 @@ describe "Shards::Commands::SBOM" do
 
       # Dependencies
       deps = json["dependencies"].as_a
-      root_dep = deps.find { |d| d["ref"].as_s == "test" }
+      root_dep = deps.find { |dependency| dependency["ref"].as_s == "test" }
       root_dep.should_not be_nil
     end
   end
@@ -172,7 +172,7 @@ describe "Shards::Commands::SBOM" do
       deps = json["dependencies"].as_a
 
       # Root should depend on web and orm
-      root_dep = deps.find { |d| d["ref"].as_s == "test" }.not_nil!
+      root_dep = deps.find { |dependency| dependency["ref"].as_s == "test" } || raise "Missing expected SBOM entry"
       root_depends_on = root_dep["dependsOn"].as_a.map(&.as_s)
       # Should contain refs for web and orm (could be purls or names)
       root_depends_on.size.should be >= 2
@@ -238,7 +238,7 @@ describe "Shards::Commands::SBOM" do
 
       json = JSON.parse(File.read("test.spdx.json"))
       packages = json["packages"].as_a
-      names = packages.map { |p| p["name"].as_s }
+      names = packages.map(&.["name"].as_s)
       names.should contain("web")
       names.size.should eq(2) # root + web
     end
@@ -293,9 +293,9 @@ describe "Shards::Commands::SBOM" do
 
       json = JSON.parse(File.read("test.spdx.json"))
       packages = json["packages"].as_a
-      foo_pkg = packages.find { |p| p["name"].as_s == "foo" }
-      foo_pkg.should_not be_nil
-      foo_pkg.not_nil!["downloadLocation"].should eq("NOASSERTION")
+      foo_pkg = packages.find { |package| package["name"].as_s == "foo" }
+      raise "Missing foo package" unless foo_pkg
+      foo_pkg["downloadLocation"].should eq("NOASSERTION")
     end
   end
 
@@ -309,7 +309,7 @@ describe "Shards::Commands::SBOM" do
 
       json = JSON.parse(File.read("test.spdx.json"))
       packages = json["packages"].as_a
-      foo_pkg = packages.find { |p| p["name"].as_s == "foo" }.not_nil!
+      foo_pkg = packages.find { |package| package["name"].as_s == "foo" } || raise "Missing expected SBOM entry"
       foo_pkg["externalRefs"]?.should be_nil
     end
   end
@@ -324,7 +324,7 @@ describe "Shards::Commands::SBOM" do
 
       json = JSON.parse(File.read("test.cdx.json"))
       components = json["components"].as_a
-      foo_comp = components.find { |c| c["name"].as_s == "foo" }.not_nil!
+      foo_comp = components.find { |component| component["name"].as_s == "foo" } || raise "Missing expected SBOM entry"
       foo_comp["purl"]?.should be_nil
     end
   end
