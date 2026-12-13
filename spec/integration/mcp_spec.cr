@@ -87,6 +87,22 @@ private def expect_managed_ping(request_id : String) : Nil
   fail "Missing managed ping response after five seconds: #{expected}"
 end
 
+private def leave_stale_server : String
+  write_mcp_shards_json({"my_shard/expired" => TestMCPCommand.new("sleep", ["30"])})
+  endpoint = File.join(Shards.state_directory_path(application_path), "mcp", "my_shard--expired.stdin")
+  File.exists?(endpoint).should be_false
+  run "shards mcp start"
+  pid = read_servers_json.servers_by_key["my_shard--expired"].pid
+  File.exists?(endpoint).should be_true
+  Process.exists?(pid).should be_true
+  terminate_test_server(pid)
+  sleep 200.milliseconds
+  Process.exists?(pid).should be_false
+  read_servers_json.servers_by_key["my_shard--expired"].pid.should eq(pid)
+  File.exists?(endpoint).should be_true
+  endpoint
+end
+
 describe TestMCPProcess do
   it "accepts both positive PID boundaries without terminating a process" do
     validated_server_pid(1_u32).should eq(1_u32)
@@ -112,7 +128,37 @@ describe "Shards::MCPManager" do
     end
   end
 
-  describe "status" do
+  describe "#status" do
+    context "at the boundary of a stopped server with a stale entry" do
+      it "removes the input endpoint before dropping the PID" do
+        with_shard({name: "test"}) do
+          endpoint = leave_stale_server
+          (run "shards mcp").should contain("[stopped]")
+          File.exists?(endpoint).should be_false
+          read_servers_json.servers_by_key.empty?.should be_true
+          (run "shards mcp").should contain("[stopped]")
+        end
+      end
+    end
+
+    context "just past the boundary of a removable endpoint" do
+      it "reports a directory in place of the endpoint and keeps the stale entry for retry" do
+        with_shard({name: "test"}) do
+          endpoint = leave_stale_server
+          File.delete(endpoint)
+          Dir.mkdir_p(endpoint)
+          File.write(File.join(endpoint, "keep"), "owned")
+          ex = expect_raises(FailedCommand) { run "shards mcp --no-color" }
+          (ex.stdout + ex.stderr).should contain("my_shard--expired.stdin")
+          read_servers_json.servers_by_key.has_key?("my_shard--expired").should be_true
+          File.read(File.join(endpoint, "keep")).should eq("owned")
+          Shards::Helpers.rm_rf(endpoint)
+          (run "shards mcp").should contain("[stopped]")
+          read_servers_json.servers_by_key.empty?.should be_true
+        end
+      end
+    end
+
     it "shows no servers when .mcp-shards.json is missing" do
       with_shard({name: "test"}) do
         output = run "shards mcp"
@@ -217,7 +263,29 @@ describe "Shards::MCPManager" do
     end
   end
 
-  describe "stop" do
+  describe "#stop" do
+    context "at the boundary of an already exited process" do
+      it "cleans up its input even when stop runs before status" do
+        with_shard({name: "test"}) do
+          endpoint = leave_stale_server
+          run "shards mcp stop"
+          File.exists?(endpoint).should be_false
+          read_servers_json.servers_by_key.empty?.should be_true
+          (run "shards mcp stop").should contain("not running")
+        end
+      end
+    end
+
+    context "just past the boundary with no configuration" do
+      it "refuses stop without creating state" do
+        with_shard({name: "test"}) do
+          ex = expect_raises(FailedCommand) { run "shards mcp stop --no-color" }
+          ex.stdout.should contain("No MCP servers configured")
+          File.exists?(".minecart/mcp/servers.json").should be_false
+        end
+      end
+    end
+
     it "stops a running server" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
@@ -413,10 +481,21 @@ end
 
 {% if flag?(:win32) %}
   describe "Windows MCP input relay" do
-    it "rejects a missing, zero, malformed or overflowing pid and non-file input" do
-      ["", "0", "invalid", "4294967296", "1", "4294967295"].each do |argument|
+    it "refuses invalid PIDs even when a real input file is available" do
+      with_shard({name: "test"}) do
+        ["", "0", "-1", "invalid", "4294967296", "1 2"].each do |argument|
+          File.open("shard.yml", "r") do |requests|
+            ex = expect_raises(FailedCommand) { run "minecart --forward-mcp-input #{argument}", input: requests }
+            ex.stderr.should contain("Expected a positive server PID")
+          end
+        end
+      end
+    end
+
+    it "accepts both valid PID edges before checking the input type" do
+      ["1", "4294967295"].each do |argument|
         ex = expect_raises(FailedCommand) { run "minecart --forward-mcp-input #{argument}", input: Process::Redirect::Close }
-        ex.stderr.should contain("Expected a positive server PID and an input file")
+        ex.stderr.should contain("Expected an input file")
       end
     end
   end

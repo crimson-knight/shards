@@ -74,7 +74,7 @@ module Shards
             Log.info { "Server #{config.name} is already running (PID #{existing.pid})" }
             next
           end
-          # Stale entry, clean up
+          remove_server_input(key)
           state.servers.delete(key)
         end
 
@@ -158,6 +158,7 @@ module Shards
             started = Time.parse_iso8601(entry.started_at) rescue nil
             ServerStatusInfo.new(config.name, true, entry.pid, entry.transport, started)
           else
+            remove_server_input(key)
             state.servers.delete(key)
             stale_cleaned = true
             ServerStatusInfo.new(config.name, false, nil, config.transport, nil)
@@ -370,9 +371,18 @@ module Shards
       Log.info { "Started #{config.name} (PID #{process.pid})" }
     end
 
+    # Keep the state entry available for retry if removing its input fails.
+    private def remove_server_input(key : String) : Nil
+      File.delete?(File.join(runtime_directory, "#{key}.stdin"))
+    end
+
     private def stop_server(entry : ServerState)
       pid = entry.pid
-      return unless process_alive?(pid)
+      key = sanitize_name(entry.name)
+      unless process_alive?(pid)
+        remove_server_input(key)
+        return
+      end
 
       Log.info { "Stopping #{entry.name} (PID #{pid})..." }
 
@@ -391,10 +401,7 @@ module Shards
         sleep 0.2.seconds
       end
 
-      # Clean up FIFO if present
-      key = sanitize_name(entry.name)
-      fifo_path = File.join(runtime_directory, "#{key}.stdin")
-      File.delete(fifo_path) if File.exists?(fifo_path)
+      remove_server_input(key)
 
       Log.info { "Stopped #{entry.name}" }
     end
