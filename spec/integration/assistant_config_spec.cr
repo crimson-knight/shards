@@ -24,6 +24,38 @@ end
 
 module Shards
   describe "versioned Minecart assistant config" do
+    it "upgrades backslash tracker keys once without removing current or edited files" do
+      project = File.tempname("assistant_windows", "test")
+      Dir.mkdir_p(project)
+      AssistantConfig.install(project)
+      tracker = File.join(project, ".claude", ASSISTANT_CONFIG_FILENAME)
+      info = AssistantConfigInfo.new(tracker)
+      info.files = info.files.transform_keys { |key| key.tr("/", "\\") }
+      current = File.join(project, ".claude", "CLAUDE.md")
+      original = File.read(current)
+      edited = File.join(project, ".claude", "settings.json")
+      File.write(edited, "local settings")
+      obsolete = File.join(project, ".claude", "old.md")
+      File.write(obsolete, "old")
+      info.files[".\\.claude\\old.md"] = AIDocsInfo.checksum("old")
+      info.save
+      info.files.has_key?(".\\.claude\\CLAUDE.md").should be_true
+      File.exists?(obsolete).should be_true
+
+      Dir.cd(project) { run "minecart assistant update" }.should contain("Removed 1 obsolete file")
+      File.read(current).should eq(original)
+      File.read(edited).should eq("local settings")
+      File.exists?(obsolete).should be_false
+      AssistantConfigInfo.new(tracker).files.has_key?("./.claude/CLAUDE.md").should be_true
+      saved = File.read(tracker)
+      Dir.cd(project) { run "minecart assistant update" }.should contain("up to date")
+      File.read(tracker).should eq(saved)
+      File.read(current).should eq(original)
+      File.read(edited).should eq("local settings")
+    ensure
+      Shards::Helpers.rm_rf(project) if project
+    end
+
     it "migrates pristine 2025.11.25.2 files from shards-cli to minecart-cli" do
       project = File.tempname("assistant_upgrade_pristine", "test")
       Dir.mkdir_p(project)

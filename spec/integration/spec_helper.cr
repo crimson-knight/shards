@@ -71,10 +71,10 @@ private def setup_repositories
 
   # dependencies with postinstall scripts:
   create_git_repository "post"
+  # The checksum specs edit this tracked source on every platform.
+  create_file "post", "Makefile", "all:\n\ttouch made.txt\n"
   {% if flag?(:win32) %}
     create_executable "post", "make", %(File.touch("made.txt"))
-  {% else %}
-    create_file "post", "Makefile", "all:\n\ttouch made.txt\n"
   {% end %}
   create_git_release "post", "0.1.0", {scripts: {postinstall: "make"}}
 

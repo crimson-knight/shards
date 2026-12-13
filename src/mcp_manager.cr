@@ -266,10 +266,13 @@ module Shards
       # For stdio servers, create a FIFO for stdin so the process stays
       # alive after the parent exits. Opening the FIFO as read+write
       # prevents EOF when no writers are connected.
-      input_io = if config.transport == "stdio"
-                   create_stdio_fifo(runtime_dir, key)
-                 else
+      input_io = if config.transport != "stdio"
                    Process::Redirect::Close
+                 elsif {{ flag?(:win32) }}
+                   # Windows cannot open an MSYS FIFO as a native file handle.
+                   Process::Redirect::Inherit
+                 else
+                   create_stdio_fifo(runtime_dir, key)
                  end
 
       env = config.env.empty? ? nil : config.env

@@ -84,7 +84,10 @@ checkout_commit() {
   git init -q "$dest"
   git -C "$dest" fetch --depth 1 "$repo" "$ref"
   git -C "$dest" checkout -q --detach FETCH_HEAD
-  test "$(git -C "$dest" rev-parse HEAD)" = "$ref"
+  test "$(git -C "$dest" rev-parse HEAD)" = "$ref" || {
+    echo "Checkout does not match $ref" >&2
+    return 1
+  }
 }
 
 prepare_amber_cli_source() {
@@ -159,6 +162,8 @@ build_generated_app() {
   log_step "Compiling the generated Amber app"
   (
     cd "$app_dir"
+    # copy_tree omits build products, including the output directory.
+    mkdir -p bin
     "$CRYSTAL_BIN" build "src/compat_smoke_app.cr" -o bin/compat_smoke_app
   )
 }
@@ -225,4 +230,6 @@ main() {
   printf '\nCompatibility validation passed.\n'
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

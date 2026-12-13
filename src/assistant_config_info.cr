@@ -46,6 +46,9 @@ module Shards
             when "files"
               pull.each_in_mapping do
                 file_path = pull.read_scalar
+                # Older Windows bundles recorded native separators. Normalize
+                # before comparing the tracker with portable resource keys.
+                file_path = file_path.tr("\\", "/") if file_path.starts_with?(".\\")
                 checksum = ""
                 pull.each_in_mapping do
                   case pull.read_scalar

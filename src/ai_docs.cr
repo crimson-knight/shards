@@ -221,9 +221,9 @@ module Shards
     end
 
     private def install_directory(src_dir : String, dest_dir : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
-      Dir.glob(File.join(src_dir, "**", "*")).each do |src_file|
+      Dir.glob(Path[src_dir, "**", "*"].to_posix.to_s).each do |src_file|
         next if File.directory?(src_file)
-        relative = src_file.sub(src_dir, "").lstrip('/')
+        relative = Path[src_file].relative_to(src_dir).to_posix.to_s
         dest = File.join(dest_dir, relative)
         install_file(src_file, dest, entry, installed_files)
       end
@@ -236,7 +236,7 @@ module Shards
 
     private def install_generated_file(content : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
       upstream_checksum = AIDocsInfo.checksum(content)
-      relative_dest = dest.sub(@project_path, "").lstrip('/')
+      relative_dest = Path[dest].relative_to(@project_path).to_posix.to_s
       installed_files << relative_dest
 
       if File.exists?(dest)

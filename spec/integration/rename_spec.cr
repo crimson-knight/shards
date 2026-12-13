@@ -12,7 +12,7 @@ describe "Minecart public command" do
 
   it "allows suppressing the alias deprecation notice" do
     with_shard({name: "test"}) do
-      output = run "MINECART_NO_DEPRECATION=1 shards-alpha --version"
+      output = run "shards-alpha --version", env: {"MINECART_NO_DEPRECATION" => "1"}
 
       output.should contain("Minecart ")
       output.should_not contain("shards-alpha is now minecart")

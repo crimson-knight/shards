@@ -19,6 +19,14 @@ private def read_servers_json : JSON::Any
   JSON.parse(File.read(path))
 end
 
+private def terminate_test_server(pid : UInt32) : Nil
+  {% if flag?(:win32) %}
+    Process.run("taskkill", ["/PID", pid.to_s, "/T", "/F"])
+  {% else %}
+    Process.run("kill", ["-9", pid.to_s])
+  {% end %}
+end
+
 private def cleanup_mcp_processes
   state_path = File.join(Shards.state_directory_path(application_path), "mcp", "servers.json")
   if File.exists?(state_path)
@@ -27,7 +35,7 @@ private def cleanup_mcp_processes
       if servers = state["servers"]?.try(&.as_h?)
         servers.each do |_, entry|
           if pid = entry["pid"]?.try(&.as_i64?)
-            Process.run("kill", ["-9", pid.to_s]) rescue nil
+            terminate_test_server(pid.to_u32)
           end
         end
       end
@@ -223,7 +231,7 @@ describe "mcp" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
           "my_shard/echoer" => {
-            "command" => "/bin/sh",
+            "command" => "sh",
             "args"    => ["-c", "echo 'hello from mcp server' && sleep 300"],
           } of String => String | Array(String),
         })
@@ -267,7 +275,7 @@ describe "mcp" do
         pid = state["servers"]["my_shard--stale"]["pid"].as_i64
 
         # Kill the process externally
-        Process.run("kill", ["-9", pid.to_s])
+        terminate_test_server(pid.to_u32)
         sleep 200.milliseconds
 
         output = run "shards mcp"

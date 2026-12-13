@@ -798,7 +798,7 @@ describe "checksum pinning" do
 
         run "shards install --frozen --no-color"
         File.read("shard.lock").should eq(project_lock)
-        File.readlink(install_path("lock_symlink", "shard.lock")).should eq("../../shard.lock")
+        File.readlink(install_path("lock_symlink", "shard.lock")).should eq(File.join("..", "..", "shard.lock"))
 
         run "shards install --frozen --no-color"
         File.read("shard.lock").should eq(project_lock)
@@ -913,7 +913,14 @@ describe "checksum pinning" do
       with_shard({dependencies: {removes_itself: "0.1.0"}}, {removes_itself: "0.1.0"}) do
         File.touch("once.flag")
         ex = expect_raises(FailedCommand) { run "shards install --frozen --no-color" }
-        (ex.stdout + ex.stderr).should contain("removed its own copy")
+        {% if flag?(:win32) %}
+          # Windows locks the working directory while make is running.
+          (ex.stdout + ex.stderr).should contain("Failed postinstall of removes_itself")
+          (ex.stdout + ex.stderr).should contain("Device or resource busy")
+        {% else %}
+          (ex.stdout + ex.stderr).should contain("removed its own copy")
+        {% end %}
+        File.exists?(install_path("removes_itself")).should be_false
 
         run "shards install --frozen --no-color"
         assert_installed "removes_itself", "0.1.0"
@@ -931,7 +938,12 @@ describe "checksum pinning" do
         project_lock = File.read("shard.lock")
         File.touch("once.flag")
         ex = expect_raises(FailedCommand) { run "shards install --frozen --no-color" }
-        (ex.stdout + ex.stderr).should contain("removed its own copy")
+        {% if flag?(:win32) %}
+          (ex.stdout + ex.stderr).should contain("Failed postinstall of links_itself")
+          (ex.stdout + ex.stderr).should contain("Device or resource busy")
+        {% else %}
+          (ex.stdout + ex.stderr).should contain("removed its own copy")
+        {% end %}
         File.read("shard.lock").should eq(project_lock)
         File.symlink?(install_path("links_itself")).should be_false
 
@@ -1065,10 +1077,12 @@ describe "checksum pinning" do
     it "the next install fails on a locked file its own script edited" do
       create_git_repository "own_edit"
       create_file "own_edit", "src/own_edit.cr", "# locked\n"
-      create_git_release "own_edit", "0.1.0", {scripts: {postinstall: "echo changed >> src/own_edit.cr"}}
+      create_file "own_edit", "Makefile", "all:\n\techo changed >> src/own_edit.cr\n"
+      create_git_release "own_edit", "0.1.0", {scripts: {postinstall: "make"}}
 
       with_shard({dependencies: {own_edit: "0.1.0"}}) do
         run "shards install --no-color"
+        File.read(install_path("own_edit", "src", "own_edit.cr")).should contain("changed")
         ex = expect_raises(FailedCommand) { run "shards install --frozen --no-color" }
         (ex.stdout + ex.stderr).should contain("own_edit")
       end
@@ -1243,7 +1257,7 @@ describe "checksum pinning" do
 
     with_shard({dependencies: {deadlib: "0.1.0"}}) do
       run "shards install --no-color"
-      File.readlink(install_path("deadlib", "lib")).should eq("/nonexistent/minecart-spec-target")
+      Path[File.readlink(install_path("deadlib", "lib"))].to_posix(mappings: false).to_s.should eq("/nonexistent/minecart-spec-target")
       File.read("shard.lock").should contain("checksum: #{fixture_lock_checksum(git_url(:deadlib), "0.1.0")}")
 
       reset_install("deadlib")

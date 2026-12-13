@@ -41,8 +41,16 @@ module Shards
 
       # --- SPDX 2.3 ---
 
+      private def write_output(output_path : String, & : IO ->) : Nil
+        if output_path == "/dev/stdout"
+          yield STDOUT
+        else
+          File.open(output_path, "w") { |file| yield file }
+        end
+      end
+
       private def generate_spdx(root_spec : Spec, packages : Array(Package), dep_graph : Hash(String, Array(String)), output_path : String)
-        File.open(output_path, "w") do |file|
+        write_output(output_path) do |file|
           JSON.build(file, indent: 2) do |json|
             json.object do
               json.field "spdxVersion", "SPDX-2.3"
@@ -165,7 +173,7 @@ module Shards
       private def generate_cyclonedx(root_spec : Spec, packages : Array(Package), dep_graph : Hash(String, Array(String)), output_path : String)
         root_bom_ref = root_spec.name
 
-        File.open(output_path, "w") do |file|
+        write_output(output_path) do |file|
           JSON.build(file, indent: 2) do |json|
             json.object do
               json.field "bomFormat", "CycloneDX"

@@ -460,7 +460,8 @@ module Shards
     private def self.cleanup_empty_parent_dirs(path : String, root : String)
       current = File.dirname(File.expand_path(path))
       root = File.expand_path(root)
-      while current != root && current.starts_with?(root + File::SEPARATOR)
+      prefix = Path[root].to_posix.to_s + "/"
+      while current != root && Path[current].to_posix.to_s.starts_with?(prefix)
         break unless Dir.exists?(current) && Dir.empty?(current)
         Dir.delete(current)
         current = File.dirname(current)

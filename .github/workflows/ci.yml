@@ -66,11 +66,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install fossil mercurial
 
+      - name: Select Python for the Mercurial wheel
+        if: runner.os == 'macOS'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+
       - name: Install Fossil and Mercurial
-        if: ${{ runner.os == 'macOS' }}
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}
         run: |
-          brew update
-          brew install fossil mercurial
+          case "$RUNNER_ARCH" in
+            ARM64) arch=arm; digest=f0956c7ab8b4eef63997d33d7f55a4b547447e7a9de7f8ab19222743a743fca3 ;;
+            X64) arch=x64; digest=39475d5a763363e0bdccdfafa0c7f46f7946bb4ae7381b4346924400c5bd9fc1 ;;
+            *) echo "Unsupported Mac architecture: $RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          curl -fsSL --retry 3 "https://fossil-scm.org/home/uv/fossil-mac-$arch-2.28.tar.gz" -o fossil.tar.gz
+          echo "$digest  fossil.tar.gz" | shasum -a 256 -c -
+          python -m venv vcs
+          tar -xzf fossil.tar.gz -C vcs/bin fossil
+          echo 'mercurial==7.2.6 --hash=sha256:5867af7515f405066baeafd8f49ccf774633327321baf90c4970965e67f169bf' > hg.txt
+          vcs/bin/python -m pip install --only-binary=:all: --require-hashes -r hg.txt
+          vcs/bin/fossil version
+          vcs/bin/hg --version
+          echo "$RUNNER_TEMP/vcs/bin" >> "$GITHUB_PATH"
 
       - name: Install Fossil and Mercurial
         if: ${{ runner.os == 'Windows' }}
@@ -89,8 +108,23 @@ jobs:
         timeout-minutes: 14
         run: make -f ${{ runner.os == 'Windows' && 'Makefile.win' || 'Makefile' }}
 
+      - name: Check terminal and redirected log output
+        if: matrix.crystal == '1.15.1' || matrix.crystal == 'crystal-alpha'
+        run: ruby scripts/ci_compilers_test.rb --check-colors
+
       - name: Run specs
         run: make -f ${{ runner.os == 'Windows' && 'Makefile.win' || 'Makefile' }} test
 
       - name: Check formatting
+        if: matrix.crystal != '1.15.1'
         run: ${{ env.CRYSTAL }} tool format --check src spec
+
+      - name: Check formatting and the pinned Beryl assembly on Crystal 1.15.1
+        if: matrix.crystal == '1.15.1'
+        shell: bash
+        run: |
+          # Only this older formatter rewrites the vendored assembly. Verify
+          # its exact bytes from BERYL_VENDORED.json and format every other file.
+          assembly=src/vendor/beryl/crypto/field_arithmetic/fields_in_assembly.cr
+          echo "e01fc626acc95d1f464f98153d42f7be21e03a1070131eaac5959f74018872bb  $assembly" | sha256sum -c -
+          find src spec -type f -name '*.cr' ! -path "$assembly" -print0 | xargs -0 "$CRYSTAL" tool format --check
