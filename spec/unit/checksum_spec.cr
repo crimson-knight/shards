@@ -352,13 +352,13 @@ module Shards
           File.symlink("does/not/exist", File.join(path, "dangling"))
 
           # Windows stores backslashes in paths and link text, and run.sh is 100644.
-          {% if flag?(:win32) %}
+          if {{ flag?(:win32) }}
             expected = "sha256:2c0b615479401fb540807b2195ab69be817b9010d631c152a0c13b79c6b6987b"
             expected_v2 = "sha256-v2:b8e93709a02fd94c7cee7939b7adf596455c5e1716c0b2a6be41afd091bcb599"
-          {% else %}
+          else
             expected = "sha256:a6bc346dfc626c85b1249a5c5b9f2278290a668d1f789f3283e59df1e7c55da4"
             expected_v2 = "sha256-v2:0c0eb6bb42dd9c2ab5a2e31e95ea09596cc211dad2ad60bde84b236721602c01"
-          {% end %}
+          end
           Checksum.compute_legacy_sha256(path).should eq(expected)
           Checksum.verify(path, expected).should be_true
           # Worked out from the documented sha256-v2 rule (mode NUL path NUL size NUL bytes,

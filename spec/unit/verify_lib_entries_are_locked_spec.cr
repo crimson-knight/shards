@@ -100,12 +100,12 @@ module Shards
           File.chmod(parent, 0o555)
 
           begin
-            {% if flag?(:win32) %}
+            if {{ flag?(:win32) }}
               # Windows locks a process's current directory against deletion.
               ex = Dir.cd(entry) { expect_raises(PathNotRemoved) { Helpers.rm_rf!(entry) } }
-            {% else %}
+            else
               ex = expect_raises(PathNotRemoved) { Helpers.rm_rf!(entry) }
-            {% end %}
+            end
             ex.message.to_s.should contain(entry)
           ensure
             File.chmod(parent, 0o755)

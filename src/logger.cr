@@ -2,7 +2,14 @@ require "colorize"
 require "log"
 
 module Shards
-  class_property? colors : Bool = Colorize.default_enabled?(STDOUT, STDERR)
+  {% if compare_versions(Crystal::VERSION, "1.17.0") >= 0 %}
+    class_property? colors : Bool = Colorize.default_enabled?(STDOUT, STDERR)
+  {% else %}
+    # Mirror Colorize.default_enabled? for the two standard streams on 1.15 and 1.16.
+    class_property? colors : Bool = STDOUT.tty? && STDERR.tty? &&
+                                    ENV["TERM"]? != "dumb" &&
+                                    (!ENV.has_key?("NO_COLOR") || ENV["NO_COLOR"]? == "")
+  {% end %}
 end
 
 Log.setup_from_env(
