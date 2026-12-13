@@ -55,9 +55,9 @@ body:
       label: Versions
       description: "Minecart (`minecart --version`), Crystal (`crystal-alpha --version`), and the operating system with its version."
       placeholder: |
-        Minecart: 2025.11.25.10
-        Crystal: 1.22.3-incremental-10
-        Operating system: macOS 26.1, arm64
+        Minecart: paste the output of minecart --version
+        Crystal: paste the output of crystal-alpha --version
+        Operating system: name, version and CPU architecture
     validations:
       required: true
   - type: textarea

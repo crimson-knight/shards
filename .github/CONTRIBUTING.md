@@ -53,4 +53,4 @@ Every pull request is reviewed by a fresh reviewer who did not write it, whoever
 
 - [Crystal coding style](https://crystal-lang.org/reference/latest/conventions/coding_style.html), enforced by `crystal-alpha tool format --check src spec`.
 - Install Git, Fossil and Mercurial and set `export CRYSTAL=crystal-alpha` before running the tests. Unit specs live in `spec/unit/`, integration specs in `spec/integration/`; `make CRYSTAL=crystal-alpha test_unit` and `make CRYSTAL=crystal-alpha test_integration` run them.
-- A release changes the version in `VERSION` only, then `ruby scripts/version_references.rb write`; CI checks every reference.
+- For a release, edit `VERSION` and run `ruby scripts/version_references.rb write` to update `shard.yml`. Run `ruby scripts/version_references.rb check` to verify the manifest and scan `README.md` and `docs/*.md` for current and previous version numbers. See the [version reference configuration](../scripts/version_references.yml) for exceptions.
