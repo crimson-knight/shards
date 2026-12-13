@@ -30,7 +30,7 @@ See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew p
 
 The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. If a fetched dependency lacks a checksum, follow the [lock migration steps](#integrity-verification) before running its scripts.
 
-To build from source, follow [Developers](#developers): `make CRYSTAL=crystal-alpha bin/minecart release=1`, then `make CRYSTAL=crystal-alpha install`.
+For a source installation, follow [Developers](#developers). Set `export CRYSTAL=crystal-alpha` before building and in every shell that runs the source-installed binary.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/brand/minecart-terminal-dark.svg">
@@ -62,7 +62,7 @@ license: MIT
 
 | Area | Commands | What it does |
 |---|---|---|
-| Integrity | `install`, `lock --update-checksums` | Newly fetched dependencies get a `sha256-v2:` checksum in `shard.lock`. Local path dependencies use the path policy instead. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
+| Integrity | `install`, `lock --update-checksums` | Newly fetched dependencies get a `sha256-v2:` checksum in `shard.lock`. Path policy applies to local sources. Frozen installs also verify recorded path checksums. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
 | Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
 | Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
@@ -75,7 +75,11 @@ flowchart LR
     resolve --> policy["Check policy and required lock checksums"]
     policy --> fetch["Fetch or reuse sources"]
     fetch -->|Fetched dependency| verify{"Checksum status?"}
-    fetch -->|Permitted local path| scripts
+    fetch -->|Permitted local path| frozen{"Frozen install with a<br/>recorded path checksum?"}
+    frozen -- yes --> localcheck{"Local checksum matches?"}
+    localcheck -- no --> stop
+    localcheck -- yes --> scripts
+    frozen -- no --> scripts
     verify -- mismatch --> stop(["Stop with a checksum error"])
     verify -- new --> record["Warn and compute first checksum"]
     record --> scripts
@@ -94,7 +98,7 @@ flowchart LR
 
 ## Compatibility promise
 
-This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Use a disposable worktree for `CRYSTAL_BIN=crystal-alpha make compatibility`. Its `make clean` step removes both tracked manpages from the working tree. Keep your development checkout separate. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
+This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Use a disposable worktree for `CRYSTAL=crystal-alpha CRYSTAL_BIN=crystal-alpha make compatibility`. Its `make clean` step removes both tracked manpages from the working tree. Keep your development checkout separate. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
 
 ## Minecart Features
 
@@ -301,7 +305,7 @@ Suppressions can be managed in `.minecart-audit-ignore`. The legacy
 
 Each newly fetched dependency gets a `sha256-v2:<hash>` checksum in `shard.lock`: a
 SHA-256 over each file's path, bytes and mode, with symlinks recorded by their
-link text. Minecart verifies fetched sources before running postinstall scripts. Local path dependencies use the path policy. Stock
+link text. Minecart verifies fetched sources before running postinstall scripts. Local paths follow the path policy. Ordinary installs skip local checksum comparison. A frozen install checks a recorded path checksum and stops on a mismatch. A local path without a recorded checksum can still be installed in frozen mode. Stock
 `shards` safely ignores this additive checksum field.
 
 - A missing checksum on a locked, fetched dependency stops `minecart install`.
@@ -462,7 +466,7 @@ These requirements are only necessary for compiling Minecart.
 It is strongly recommended to use `make` for building Minecart and developing it.
 The [`Makefile`](./Makefile) contains recipes for compiling and testing.
 
-Run `make CRYSTAL=crystal-alpha bin/minecart` to build the binary.
+Set `export CRYSTAL=crystal-alpha` in your development shell. The source-installed binary reads `CRYSTAL` again at runtime, so keep it set in shells and CI jobs that run Minecart. Build with `make CRYSTAL=crystal-alpha bin/minecart`. The following Make options are available.
 * `release=1` for a release build (applies optimizations)
 * `static=1` for static linking (only works with musl-libc)
 * `debug=1` for full symbolic debug info
