@@ -28,7 +28,7 @@ minecart --version
 
 See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases require a source build. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
 
-The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. For a fetched dependency whose lock entry lacks a checksum, review its source and run `minecart update <name>` before installation. Review any version changes and commit the resulting lock. See [integrity verification](#integrity-verification).
+The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. If a fetched dependency lacks a checksum, follow the [lock migration steps](#integrity-verification) before running its scripts.
 
 To build from source, follow [Developers](#developers): `make CRYSTAL=crystal-alpha bin/minecart release=1`, then `make CRYSTAL=crystal-alpha install`.
 
@@ -56,7 +56,7 @@ development_dependencies:
 license: MIT
 ```
 
-`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock`; later installs use the locked versions on every computer. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
+`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock` to reuse the resolved versions. For `sha256-v2:` checksums, keep [separate Windows and Unix locks](docs/compliance-guide.md#2-integrity-verification). File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
 ## What it adds to shards
 
@@ -304,8 +304,14 @@ SHA-256 over each file's path, bytes and mode, with symlinks recorded by their
 link text. Minecart verifies fetched sources before running postinstall scripts. Local path dependencies use the path policy. Stock
 `shards` safely ignores this additive checksum field.
 
-- A fetched dependency with a `shard.lock` entry missing its checksum fails `minecart install`; run
-  `minecart update <name>` to record one.
+- A missing checksum on a locked, fetched dependency stops `minecart install`.
+  To migrate a stock lock, first pin the version you intend to keep.
+  In a clean checkout, use `minecart update --skip-postinstall <name>` for
+  the affected dependency. An update resolves and installs dependencies and
+  can change versions. By default it can also run postinstall scripts.
+  With those scripts held back, compare the new lock and sources with
+  the releases you trust. Review the scripts before allowing them to run.
+  Commit the verified lock.
 - Older entries (`sha256:` and `git-tree:<hash>`) keep verifying under their
   original rules, `--frozen` included. `minecart update` rewrites an entry as
   `sha256-v2:` when it re-resolves that dependency, and
