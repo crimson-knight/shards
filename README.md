@@ -28,7 +28,7 @@ minecart --version
 
 See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases require a source build. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
 
-The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads what stock `shards` wrote.
+The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. For a fetched dependency whose lock entry lacks a checksum, review its source and run `minecart update <name>` before installation. Review any version changes and commit the resulting lock. See [integrity verification](#integrity-verification).
 
 To build from source, follow [Developers](#developers): `make CRYSTAL=crystal-alpha bin/minecart release=1`, then `make CRYSTAL=crystal-alpha install`.
 
@@ -94,7 +94,7 @@ flowchart LR
 
 ## Compatibility promise
 
-This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Minecart is a drop-in replacement for `shards` dependency management, and we check that promise against `amber_cli` before treating upstream syncs or release-facing changes as safe. See [docs/upstream-compatibility.md](docs/upstream-compatibility.md) for the workflow, including `make compatibility`.
+This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Run `CRYSTAL_BIN=crystal-alpha make compatibility`. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
 
 ## Minecart Features
 
@@ -299,12 +299,12 @@ Suppressions can be managed in `.minecart-audit-ignore`. The legacy
 
 ### Integrity Verification
 
-Every fetched dependency gets a `sha256-v2:<hash>` checksum in `shard.lock`: a
+Each newly fetched dependency gets a `sha256-v2:<hash>` checksum in `shard.lock`: a
 SHA-256 over each file's path, bytes and mode, with symlinks recorded by their
-link text. All sources are verified before any postinstall script runs. Stock
+link text. Minecart verifies fetched sources before running postinstall scripts. Local path dependencies use the path policy. Stock
 `shards` safely ignores this additive checksum field.
 
-- A `shard.lock` entry without a checksum fails `minecart install`; run
+- A fetched dependency with a `shard.lock` entry missing its checksum fails `minecart install`; run
   `minecart update <name>` to record one.
 - Older entries (`sha256:` and `git-tree:<hash>`) keep verifying under their
   original rules, `--frozen` included. `minecart update` rewrites an entry as
@@ -459,7 +459,7 @@ Run `make CRYSTAL=crystal-alpha bin/minecart` to build the binary.
 
 Run `make CRYSTAL=crystal-alpha install` to install the binary. Target path can be adjusted with `PREFIX` (default: `PREFIX=/usr/local`).
 
-Run `make CRYSTAL=crystal-alpha test` to run the test suites:
+Install Git, Fossil and Mercurial so the resolver fixtures can invoke `git`, `fossil` and `hg`. Run `make CRYSTAL=crystal-alpha test` for both suites.
 * `make CRYSTAL=crystal-alpha test_unit` runs unit tests (`./spec/unit`)
 * `make CRYSTAL=crystal-alpha test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
 
