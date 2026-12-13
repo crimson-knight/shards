@@ -94,7 +94,7 @@ flowchart LR
 
 ## Compatibility promise
 
-This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Run `CRYSTAL_BIN=crystal-alpha make compatibility`. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
+This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Use a disposable worktree for `CRYSTAL_BIN=crystal-alpha make compatibility`. Its `make clean` step removes both tracked manpages from the working tree. Keep your development checkout separate. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
 
 ## Minecart Features
 
@@ -306,12 +306,16 @@ link text. Minecart verifies fetched sources before running postinstall scripts.
 
 - A missing checksum on a locked, fetched dependency stops `minecart install`.
   To migrate a stock lock, first pin the version you intend to keep.
-  In a clean checkout, use `minecart update --skip-postinstall <name>` for
-  the affected dependency. An update resolves and installs dependencies and
+  In a separate, clean checkout, run
+  `minecart update --skip-postinstall --skip-executables <name>`, replacing
+  `<name>` with the dependency name. This holds back both scripts and
+  executables that depend on them. An update resolves and installs dependencies and
   can change versions. By default it can also run postinstall scripts.
-  With those scripts held back, compare the new lock and sources with
+  Compare the new lock and sources with
   the releases you trust. Review the scripts before allowing them to run.
-  Commit the verified lock.
+  Commit the verified manifest and lock, then run `minecart install --frozen`
+  in a fresh checkout of that commit so new installations can run approved
+  scripts and install the resulting executables.
 - Older entries (`sha256:` and `git-tree:<hash>`) keep verifying under their
   original rules, `--frozen` included. `minecart update` rewrites an entry as
   `sha256-v2:` when it re-resolves that dependency, and
