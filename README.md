@@ -1,17 +1,45 @@
-# Minecart
+<a href="#install">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/hero-dark.svg">
+  <img src="docs/brand/hero-light.svg" width="100%" alt="Minecart: shards, with every dependency checked. A gold mine cart carrying gems rolls in on rails, and a sha256-v2 checksum tag appears below it. Install with brew install amberframework/amber_cli/minecart.">
+</picture>
+</a>
 
-[![CI](https://github.com/crystal-lang/shards/workflows/CI/badge.svg)](https://github.com/crystal-lang/shards/actions?query=workflow%3ACI+event%3Apush+branch%3Amaster)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/badges-dark.svg">
+    <img src="docs/brand/badges-light.svg" width="860" alt="Drop-in for shards · sha256-v2 lock checksums · SPDX and CycloneDX SBOMs · macOS and Linux bottles · Apache-2.0">
+  </picture>
+</p>
 
-Minecart is a drop-in compatible fork of Crystal's [`shards`](https://crystal-lang.org)
-dependency manager, with additional supply-chain and developer tooling. It was
-formerly distributed as `shards-alpha`; that command remains as a deprecated
-alias. Existing `shard.yml`, `shard.lock`, and `lib/` workflows remain readable
-by stock `shards`.
+<p align="center">
+  <b>Minecart is the Crystal dependency manager that checks what it installs.</b><br>
+  A drop-in compatible fork of <a href="https://github.com/crystal-lang/shards"><code>shards</code></a>, formerly distributed as <code>shards-alpha</code>.
+</p>
 
-## Usage
+<br>
 
-Crystal applications and libraries are expected to have a `shard.yml` file
-at their root looking like this:
+## Install
+
+```sh
+brew install amberframework/amber_cli/minecart
+minecart --version
+```
+
+See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases require a source build. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
+
+The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. If a fetched dependency lacks a checksum, follow the [lock migration steps](#integrity-verification) before running its scripts.
+
+For a source installation, follow [Developers](#developers). Set `export CRYSTAL=crystal-alpha` before building and in every shell that runs the source-installed binary.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/minecart-terminal-dark.svg">
+  <img src="docs/brand/minecart-terminal-light.svg" width="100%" alt="A terminal: minecart install fetches beryl 0.2.12 from GitHub and records its sha256-v2 checksum in shard.lock with a trust-on-first-use warning; minecart install --frozen then reuses the locked version; minecart sbom writes demo.spdx.json. One warning line is shortened.">
+</picture>
+
+## Use it
+
+Crystal applications and libraries have a `shard.yml` at their root:
 
 ```yaml
 name: amberverse_app
@@ -28,63 +56,49 @@ development_dependencies:
 license: MIT
 ```
 
-When libraries are installed from Git repositories, the repository is expected
-to have version tags following a [semver](http://semver.org/)-like format,
-prefixed with a `v`. Examples: `v1.2.3`, `v2.0.0-rc1` or `v2017.04.1`.
+`minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock` to reuse the resolved versions. For `sha256-v2:` checksums, keep [separate Windows and Unix locks](docs/compliance-guide.md#2-integrity-verification). File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
-Please see the [SPEC](docs/shard.yml.adoc) for more details about the
-`shard.yml` format.
+## What it adds to shards
 
+| Area | Commands | What it does |
+|---|---|---|
+| Integrity | `install`, `lock --update-checksums` | Newly fetched dependencies get a `sha256-v2:` checksum in `shard.lock`. Path policy applies to local sources. Frozen installs also verify recorded path checksums. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
+| Supply chain | `audit`, `licenses`, `policy`, `diff` | Scans locked dependencies against [OSV](https://osv.dev/), lists and checks licenses, enforces a `.minecart-policy.yml`, compares lockfile states. |
+| Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
+| AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
+| Scripts | `run-script` | Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass. |
+| Docs | `docs` | Generates themed Crystal API documentation. |
 
-## Install
+```mermaid
+flowchart LR
+    yml["shard.yml"] --> resolve["Resolve versions"]
+    resolve --> policy["Check policy and required lock checksums"]
+    policy --> fetch["Fetch or reuse sources"]
+    fetch -->|Fetched dependency| verify{"Checksum status?"}
+    fetch -->|Permitted local path| frozen{"Frozen install with a<br/>recorded path checksum?"}
+    frozen -- yes --> localcheck{"Local checksum matches?"}
+    localcheck -- no --> stop
+    localcheck -- yes --> scripts
+    frozen -- no --> scripts
+    verify -- mismatch --> stop(["Stop with a checksum error"])
+    verify -- new --> record["Warn and compute first checksum"]
+    record --> scripts
+    verify -- match --> scripts["Check postinstall policy and command history"]
+    scripts --> docs["Install AI docs and MCP configuration"]
+    classDef step fill:#FBF8F2,stroke:#8A6A1F,color:#23293A
+    classDef gold fill:#DAB56E,stroke:#8A6A1F,color:#23293A
+    classDef halt fill:#F6D5C8,stroke:#9A4F1B,color:#23293A
+    class resolve,fetch,policy,record,scripts,docs step
+    class yml,verify gold
+    class stop halt
+```
 
-Upstream Shards is usually distributed with Crystal itself. Minecart uses the
-`minecart` command. The old `shards-alpha` alias prints a one-line deprecation
-notice; set `MINECART_NO_DEPRECATION=1` to suppress it.
+> [!NOTE]
+> The product and the command are both **Minecart** (`minecart`). The manifest's shard name stays `shards-alpha` so existing package references keep their identity. Docs publishing: [docs/crystal-docs-gap-analysis.md](docs/crystal-docs-gap-analysis.md).
 
-You can download a source tarball from the same page (or clone the repository)
-then run `make release=1` and copy `bin/minecart` and `bin/shards-alpha` into
-your `PATH`. For example `/usr/local/bin`.
+## Compatibility promise
 
-You are now ready to create a `shard.yml` for your projects (see details in
-[SPEC](docs/shard.yml.adoc)). You can type `minecart init` to have an example
-`shard.yml` file created for your project.
-
-Run `minecart install` to install your dependencies, which will lock your
-dependencies into a `shard.lock` file. You should check both `shard.yml` and
-`shard.lock` into version control, so further `minecart install` will always
-install locked versions, achieving reproducible installations across computers.
-
-Run `minecart --help` to list other commands with their options.
-
-Happy Hacking!
-
-## Project and command names
-
-The product and command are both named **Minecart** (`minecart`). The manifest's
-shard name remains `shards-alpha` so existing package references keep their
-identity. The deprecated `shards-alpha` executable runs the same command.
-
-For the docs publishing story, see
-[docs/crystal-docs-gap-analysis.md](docs/crystal-docs-gap-analysis.md). It
-explains what Crystal Docs already provides and what Minecart adds on top.
-
-## Compatibility Promise
-
-This repository has two operating modes:
-
-- `master` mirrors upstream `crystal-lang/shards`
-- `alpha` carries additive tooling currently distributed as `minecart`
-
-Minecart is a drop-in replacement for `shards` dependency management. It reads
-stock manifests and locks, and stock `shards` reads Minecart-written manifests
-and locks. The goal is to preserve normal Shards behavior while adding
-additional tooling.
-
-We now validate that promise against `amber_cli` before treating upstream syncs
-or release-facing changes as safe. See
-[docs/upstream-compatibility.md](docs/upstream-compatibility.md) for the local
-and CI workflow, including `make compatibility`.
+This repository has two branches: `master` mirrors upstream `crystal-lang/shards`, and `alpha` carries the additive tooling distributed as `minecart`. Before syncing upstream or preparing a release, compare the resolved dependency graphs and test a generated app. Use a disposable worktree for `CRYSTAL=crystal-alpha CRYSTAL_BIN=crystal-alpha make compatibility`. Its `make clean` step removes both tracked manpages from the working tree. Keep your development checkout separate. The [compatibility check](scripts/validate_amber_cli_compatibility.sh) reads `CRYSTAL_BIN` separately from the Makefile’s `CRYSTAL` setting.
 
 ## Minecart Features
 
@@ -150,8 +164,14 @@ minecart mcp logs <name>  # Tail server logs
 
 ### Postinstall Script Tracking
 
-Postinstall scripts are tracked by content hash. Changed scripts emit a
-warning instead of running automatically, requiring explicit approval:
+Minecart hashes the `scripts.postinstall` command string in `shard.yml`.
+For example, editing `build.sh` while keeping the command `sh build.sh`
+leaves that hash unchanged. Dependency source checksums are a separate check.
+
+A permitted command can run automatically on first install. If this
+installation records a previous run for the shard, Minecart skips an
+unchanged command. If the command changed, Minecart warns, marks it
+pending and skips it on that pass. Review the command before running it:
 
 ```sh
 minecart run-script              # Run all pending postinstall scripts
@@ -289,13 +309,23 @@ Suppressions can be managed in `.minecart-audit-ignore`. The legacy
 
 ### Integrity Verification
 
-Every fetched dependency gets a `sha256-v2:<hash>` checksum in `shard.lock`: a
+Each newly fetched dependency gets a `sha256-v2:<hash>` checksum in `shard.lock`: a
 SHA-256 over each file's path, bytes and mode, with symlinks recorded by their
-link text. All sources are verified before any postinstall script runs. Stock
+link text. Minecart verifies fetched sources before running postinstall scripts. Local paths follow the path policy. Ordinary installs skip local checksum comparison. A frozen install checks a recorded path checksum and stops on a mismatch. A local path without a recorded checksum can still be installed in frozen mode. Stock
 `shards` safely ignores this additive checksum field.
 
-- A `shard.lock` entry without a checksum fails `minecart install`; run
-  `minecart update <name>` to record one.
+- A missing checksum on a locked, fetched dependency stops `minecart install`.
+  To migrate a stock lock, first pin the version you intend to keep.
+  In a separate, clean checkout, run
+  `minecart update --skip-postinstall --skip-executables <name>`, replacing
+  `<name>` with the dependency name. This holds back both scripts and
+  executables that depend on them. An update resolves and installs dependencies and
+  can change versions. By default it can also run postinstall scripts.
+  Compare the new lock and sources with
+  the releases you trust. Review the scripts before allowing them to run.
+  Commit the verified manifest and lock, then run `minecart install --frozen`
+  in a fresh checkout of that commit so new installations can run approved
+  scripts and install the resulting executables.
 - Older entries (`sha256:` and `git-tree:<hash>`) keep verifying under their
   original rules, `--frozen` included. `minecart update` rewrites an entry as
   `sha256-v2:` when it re-resolves that dependency, and
@@ -421,10 +451,10 @@ These requirements are only necessary for compiling Minecart.
 
 * Crystal
 
-  Please refer to <https://crystal-lang.org/install/> for
-  instructions for your operating system.
+  crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the recommended compiler for development. The [release workflow](.github/workflows/release.yml) uses stock Crystal 1.21.0. See
+  <https://crystal-lang.org/install/>.
 
-* libyaml
+* libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)
 
   On Debian/Ubuntu Linux you may install the `libyaml-dev` package.
 
@@ -442,16 +472,16 @@ These requirements are only necessary for compiling Minecart.
 It is strongly recommended to use `make` for building Minecart and developing it.
 The [`Makefile`](./Makefile) contains recipes for compiling and testing.
 
-Run `make bin/minecart` to build the binary.
+Set `export CRYSTAL=crystal-alpha` in your development shell. The source-installed binary reads `CRYSTAL` again at runtime, so keep it set in shells and CI jobs that run Minecart. Build with `make CRYSTAL=crystal-alpha bin/minecart`. The following Make options are available.
 * `release=1` for a release build (applies optimizations)
 * `static=1` for static linking (only works with musl-libc)
 * `debug=1` for full symbolic debug info
 
-Run `make install` to install the binary. Target path can be adjusted with `PREFIX` (default: `PREFIX=/usr/bin`).
+Run `make CRYSTAL=crystal-alpha install` to install the binary. Target path can be adjusted with `PREFIX` (default: `PREFIX=/usr/local`).
 
-Run `make test` to run the test suites:
-* `make test_unit` runs unit tests (`./spec/unit`)
-* `make test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
+Install Git, Fossil and Mercurial so the resolver fixtures can invoke `git`, `fossil` and `hg`. Run `make CRYSTAL=crystal-alpha test` for both suites.
+* `make CRYSTAL=crystal-alpha test_unit` runs unit tests (`./spec/unit`)
+* `make CRYSTAL=crystal-alpha test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
 
 Run `make docs` to build the manpages.
 
@@ -468,7 +498,19 @@ A hook for [automatic shell activation](https://devenv.sh/automatic-shell-activa
 is also included. If you have `direnv` installed, the devenv environment loads
 automatically upon entering the repo folder.
 
+## Contributing
+
+Discuss your plan on the issue, then link it from your pull request for a fresh review. The steps are in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md). Something off? [Open an issue](../../issues/new/choose). Help is in [.github/SUPPORT.md](.github/SUPPORT.md), and security problems go privately to [SECURITY.md](SECURITY.md).
+
 ## License
 
 Licensed under the Apache License, Version 2.0. See [LICENSE](./LICENSE) for
 details.
+
+<br>
+
+<p align="center"><sub>Built and maintained by</sub></p>
+<p align="center"><a href="https://agentc.consulting"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.png">
+  <img src="docs/brand/wordmark-light.png" alt="AgentC Consulting" width="220">
+</picture></a></p>
