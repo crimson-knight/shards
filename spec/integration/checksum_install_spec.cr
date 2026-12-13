@@ -446,11 +446,11 @@ describe "checksum pinning" do
 
   describe "with the require_checksum policy" do
     require_checksum_policy = <<-YAML
-    version: 1
-    rules:
-      security:
-        require_checksum: true
-    YAML
+      version: 1
+      rules:
+        security:
+          require_checksum: true
+      YAML
 
     it "fails when a lock entry has no checksum, even with --allow-missing-checksums" do
       with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}, lock_checksum_kind: :none) do
@@ -1064,13 +1064,11 @@ describe "checksum pinning" do
       source_directory = git_path("readonly_source")
 
       with_shard({dependencies: {readonly_source: {path: rel_path(:readonly_source)}}}) do
-        begin
-          run "shards install --no-color"
-          File.exists?(File.join(source_directory, "shard.lock")).should be_false
-          (File.info(source_directory).permissions.value & 0o777).should eq(0o555)
-        ensure
-          File.chmod(source_directory, 0o755)
-        end
+        run "shards install --no-color"
+        File.exists?(File.join(source_directory, "shard.lock")).should be_false
+        (File.info(source_directory).permissions.value & 0o777).should eq(0o555)
+      ensure
+        File.chmod(source_directory, 0o755)
       end
     end
 
@@ -1262,7 +1260,7 @@ describe "checksum pinning" do
 
       reset_install("deadlib")
       run "shards install --frozen --no-color"
-      File.readlink(install_path("deadlib", "lib")).should eq("/nonexistent/minecart-spec-target")
+      Path[File.readlink(install_path("deadlib", "lib"))].to_posix(mappings: false).to_s.should eq("/nonexistent/minecart-spec-target")
     end
   end
 
@@ -1488,11 +1486,11 @@ describe "checksum pinning" do
         run "shards install"
         File.delete(install_path("post", "made.txt"))
         File.write ".minecart-policy.yml", <<-YAML
-        version: 1
-        rules:
-          security:
-            block_postinstall: true
-        YAML
+          version: 1
+          rules:
+            security:
+              block_postinstall: true
+          YAML
 
         ex = expect_raises(FailedCommand) { run "shards run-script post --no-color" }
         (ex.stdout + ex.stderr).should contain("block_postinstall")

@@ -49,8 +49,13 @@ private def read_servers_json : TestMCPState
   TestMCPState.from_json(File.read(path))
 end
 
-private def terminate_test_server(pid : UInt32) : Nil
+private def validated_server_pid(pid : UInt32) : UInt32
   raise ArgumentError.new("Expected a positive server PID") if pid.zero?
+  pid
+end
+
+private def terminate_test_server(process_id : UInt32) : Nil
+  pid = validated_server_pid(process_id)
   {% if flag?(:win32) %}
     Process.run("taskkill", ["/PID", pid.to_s, "/T", "/F"])
   {% else %}
@@ -65,6 +70,11 @@ private def cleanup_mcp_processes : Nil
 end
 
 describe TestMCPProcess do
+  it "accepts both positive PID boundaries without terminating a process" do
+    validated_server_pid(1_u32).should eq(1_u32)
+    validated_server_pid(UInt32::MAX).should eq(UInt32::MAX)
+  end
+
   it "accepts the largest Windows PID in the state file" do
     TestMCPProcess.from_json(%({"name":"test","pid":4294967295})).pid.should eq(UInt32::MAX)
   end
@@ -73,7 +83,7 @@ describe TestMCPProcess do
     expect_raises(JSON::SerializableError, /Missing JSON attribute: pid/) { TestMCPProcess.from_json(%({"name":"test"})) }
     expect_raises(JSON::SerializableError, /UInt32/) { TestMCPProcess.from_json(%({"name":"test","pid":4294967296})) }
     expect_raises(JSON::SerializableError, /UInt32/) { TestMCPProcess.from_json(%({"name":"test","pid":-1})) }
-    expect_raises(ArgumentError, "Expected a positive server PID") { terminate_test_server(0_u32) }
+    expect_raises(ArgumentError, "Expected a positive server PID") { validated_server_pid(0_u32) }
   end
 end
 
@@ -109,9 +119,10 @@ describe "Shards::MCPManager" do
     it "starts a server and shows running status" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/sleeper" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/sleeper" => TestMCPCommand.new("sleep", ["30"]),
         })
 
+        (run "shards mcp").should contain("[stopped]")
         run "shards mcp start"
         output = run "shards mcp"
         output.should contain("my_shard/sleeper")
@@ -134,8 +145,8 @@ describe "Shards::MCPManager" do
       it "starts a specific server by name" do
         with_shard({name: "test"}) do
           write_mcp_shards_json({
-            "shard_a/server1" => TestMCPCommand.new("sleep", ["300"]),
-            "shard_b/server2" => TestMCPCommand.new("sleep", ["300"]),
+            "shard_a/server1" => TestMCPCommand.new("sleep", ["30"]),
+            "shard_b/server2" => TestMCPCommand.new("sleep", ["30"]),
           })
 
           run "shards mcp start shard_a/server1"
@@ -151,7 +162,7 @@ describe "Shards::MCPManager" do
     it "starts a server by partial name" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/explorer" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/explorer" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start explorer"
@@ -164,7 +175,7 @@ describe "Shards::MCPManager" do
     it "creates log file in .minecart/mcp/" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/logger" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/logger" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start"
@@ -176,7 +187,7 @@ describe "Shards::MCPManager" do
     it "creates servers.json state file" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/tracker" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/tracker" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start"
@@ -192,7 +203,7 @@ describe "Shards::MCPManager" do
     it "stops a running server" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/stopper" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/stopper" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start"
@@ -208,7 +219,7 @@ describe "Shards::MCPManager" do
     it "handles already-stopped server gracefully" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/already" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/already" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         # Stop without starting should not error
@@ -223,7 +234,7 @@ describe "Shards::MCPManager" do
       it "starts the first process" do
         with_shard({name: "test"}) do
           write_mcp_shards_json({
-            "my_shard/restart" => TestMCPCommand.new("sleep", ["300"]),
+            "my_shard/restart" => TestMCPCommand.new("sleep", ["30"]),
           })
           (run "shards mcp").should contain("[stopped]")
           run "shards mcp restart"
@@ -242,10 +253,36 @@ describe "Shards::MCPManager" do
       end
     end
 
+    it "keeps a real stdio reader alive across launcher exit and restart" do
+      with_shard({name: "test"}) do
+        write_mcp_shards_json({"tools/compliance" => TestMCPCommand.new("minecart", ["mcp-server"])})
+        (run "shards mcp").should contain("[stopped]")
+        run "shards mcp start", input: Process::Redirect::Close
+        first_pid = read_servers_json.servers_by_key["tools--compliance"].pid
+        sleep 500.milliseconds
+        (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
+        (run "shards mcp").should contain("[running]")
+
+        run "shards mcp restart", input: Process::Redirect::Close
+        second_pid = read_servers_json.servers_by_key["tools--compliance"].pid
+        second_pid.should_not eq(first_pid)
+        sleep 500.milliseconds
+        Process.exists?(first_pid).should be_false
+        (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
+        (run "shards mcp").should contain("[running]")
+
+        run "shards mcp stop"
+        Process.exists?(second_pid).should be_false
+        read_servers_json.servers_by_key.empty?.should be_true
+        (run "shards mcp").should contain("[stopped]")
+        File.exists?(File.join(Shards.state_directory_path(application_path), "mcp", "tools--compliance.stdin")).should be_false
+      end
+    end
+
     it "restarts a server with a new PID" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/restarter" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/restarter" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start"
@@ -264,11 +301,11 @@ describe "Shards::MCPManager" do
     end
   end
 
-  describe "logs" do
+  describe "#logs" do
     it "shows log content with --no-follow" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/echoer" => TestMCPCommand.new("sh", ["-c", "echo 'hello from mcp server' && exec sleep 300"]),
+          "my_shard/echoer" => TestMCPCommand.new("sh", ["-c", "echo 'hello from mcp server' && exec sleep 30"]),
         })
 
         run "shards mcp start"
@@ -280,10 +317,32 @@ describe "Shards::MCPManager" do
       end
     end
 
+    context "at the boundary of a one-line log" do
+      it "reads the last line by exact name" do
+        with_shard({name: "test"}) do
+          write_mcp_shards_json({"my_shard/echoer" => TestMCPCommand.new("sleep", ["30"])})
+          directory = File.join(Shards.state_directory_path(application_path), "mcp")
+          Dir.mkdir_p(directory)
+          File.write(File.join(directory, "my_shard--echoer.log"), "only line\n")
+          (run "shards mcp logs my_shard/echoer --lines=1 --no-follow").should contain("only line")
+        end
+      end
+    end
+
+    context "just past the boundary of a configured server without a log" do
+      it "reports a missing log for the resolved name" do
+        with_shard({name: "test"}) do
+          write_mcp_shards_json({"my_shard/echoer" => TestMCPCommand.new("sleep", ["30"])})
+          ex = expect_raises(FailedCommand) { run "shards mcp logs echoer --no-follow --no-color" }
+          ex.stdout.should contain("No log file found for my_shard/echoer")
+        end
+      end
+    end
+
     it "errors when server name is missing" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/any" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/any" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         ex = expect_raises(FailedCommand) { run "shards mcp logs --no-color" }
@@ -296,7 +355,7 @@ describe "Shards::MCPManager" do
     it "detects externally killed process as stopped" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/stale" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/stale" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         run "shards mcp start"
@@ -317,7 +376,7 @@ describe "Shards::MCPManager" do
     it "errors on unknown server name" do
       with_shard({name: "test"}) do
         write_mcp_shards_json({
-          "my_shard/real" => TestMCPCommand.new("sleep", ["300"]),
+          "my_shard/real" => TestMCPCommand.new("sleep", ["30"]),
         })
 
         ex = expect_raises(FailedCommand) { run "shards mcp start nonexistent --no-color" }

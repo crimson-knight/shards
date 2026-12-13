@@ -72,6 +72,11 @@ module Shards
                   when "files"
                     pull.each_in_mapping do
                       file_path = pull.read_scalar
+                      # Legacy Windows installs sometimes retained the separator
+                      # after the project root. Preserve both recorded checksums.
+                      if file_path.starts_with?("\\.claude\\") || file_path.starts_with?(".claude\\")
+                        file_path = file_path.lstrip('\\').tr("\\", "/")
+                      end
                       upstream = ""
                       installed = ""
                       pull.each_in_mapping do

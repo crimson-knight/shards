@@ -118,7 +118,7 @@ module Shards
           end
         end
 
-        Log.info { "Generated SPDX SBOM: #{output_path}" }
+        Log.info { "Generated SPDX SBOM: #{output_path}" } unless output_path == "/dev/stdout"
       end
 
       private def write_spdx_package(json : JSON::Builder, spdx_id : String, name : String, version : String,
@@ -170,6 +170,28 @@ module Shards
 
       # --- CycloneDX 1.6 ---
 
+      private def write_cyclonedx_details(json : JSON::Builder, manifest : Spec) : Nil
+        if description = manifest.description
+          json.field "description", description unless description.empty?
+        end
+
+        if license = manifest.license
+          unless license.empty?
+            json.field "licenses" do
+              json.array do
+                json.object do
+                  json.field "license" do
+                    json.object do
+                      json.field "id", license
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+
       private def generate_cyclonedx(root_spec : Spec, packages : Array(Package), dep_graph : Hash(String, Array(String)), output_path : String)
         root_bom_ref = root_spec.name
 
@@ -205,25 +227,7 @@ module Shards
                       json.field "version", root_spec.version.to_s
                       json.field "bom-ref", root_bom_ref
 
-                      if description = root_spec.description
-                        json.field "description", description unless description.empty?
-                      end
-
-                      if license = root_spec.license
-                        unless license.empty?
-                          json.field "licenses" do
-                            json.array do
-                              json.object do
-                                json.field "license" do
-                                  json.object do
-                                    json.field "id", license
-                                  end
-                                end
-                              end
-                            end
-                          end
-                        end
-                      end
+                      write_cyclonedx_details(json, root_spec)
 
                       unless root_spec.authors.empty?
                         json.field "authors" do
@@ -257,25 +261,7 @@ module Shards
                         json.field "purl", purl
                       end
 
-                      if description = pkg.installed_spec.description
-                        json.field "description", description unless description.empty?
-                      end
-
-                      if license = pkg.installed_spec.license
-                        unless license.empty?
-                          json.field "licenses" do
-                            json.array do
-                              json.object do
-                                json.field "license" do
-                                  json.object do
-                                    json.field "id", license
-                                  end
-                                end
-                              end
-                            end
-                          end
-                        end
-                      end
+                      write_cyclonedx_details(json, pkg.installed_spec)
 
                       source_url = download_location(pkg)
                       if source_url != "NOASSERTION"
@@ -321,7 +307,7 @@ module Shards
                         json.array do
                           if deps
                             deps.each do |dep_name|
-                              dep_pkg = packages.find { |p| p.name == dep_name }
+                              dep_pkg = packages.find { |package| package.name == dep_name }
                               if dep_pkg
                                 json.string(PurlGenerator.generate(dep_pkg) || dep_name)
                               end
@@ -337,7 +323,7 @@ module Shards
           end
         end
 
-        Log.info { "Generated CycloneDX SBOM: #{output_path}" }
+        Log.info { "Generated CycloneDX SBOM: #{output_path}" } unless output_path == "/dev/stdout"
       end
 
       # --- Helpers ---

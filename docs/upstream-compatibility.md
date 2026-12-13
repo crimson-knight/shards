@@ -45,7 +45,7 @@ Useful environment overrides:
 
 - `AMBER_CLI_PATH` selects a local checkout. It takes precedence over the adjacent `../amber_cli` checkout. Both take precedence over remote sources.
 - `AMBER_CLI_REF` selects the remote Amber CLI commit (default `187a50126258191538b6be5e9ad9fd2fe5e8f3d3`).
-- `UPSTREAM_REF` selects the upstream Shards commit (default `f4595e712fb362eb447998981cbf03073d7136a0`). Both remote references require a full 40-character lowercase hexadecimal commit ID.
+- `UPSTREAM_REF` selects the upstream Shards commit (default `f4595e712fb362eb447998981cbf03073d7136a0`). Upstream Sync overrides the default with the exact upstream commit used for the rebase and checks it against the fetched branch. Both remote references require a full 40-character lowercase hexadecimal commit ID.
 - `KEEP_WORKDIR=1` to preserve the temporary work directory for debugging
 - `WORK_DIR=/path/to/tmp` to control where the temporary workspace is created
 

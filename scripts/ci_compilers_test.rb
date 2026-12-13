@@ -5,6 +5,7 @@ require "rubygems"
 require "minitest/autorun"
 require "pty"
 require "tmpdir"
+require "open3"
 
 class CICompilersTest < Minitest::Test
   ROOT = File.expand_path("..", __dir__)
@@ -28,6 +29,31 @@ class CICompilersTest < Minitest::Test
     assert supported.satisfied_by?(Gem::Version.new("1.15.1"))
     assert supported.satisfied_by?(Gem::Version.new("1.999.999"))
     refute supported.satisfied_by?(Gem::Version.new("2.0.0"))
+  end
+
+  def test_sync_compares_the_rebased_upstream_commit
+    steps = read_yaml(".github/workflows/upstream-sync.yml").fetch("jobs").fetch("sync").fetch("steps")
+    validation = steps.find { |step| step["id"] == "compatibility" }
+    assert_equal '${{ steps.check.outputs.upstream_head }}', validation.fetch("env").fetch("UPSTREAM_REF")
+    # Execute the actual sync guard with a local fetch result and a stand-in
+    # for the expensive compatibility build.
+    script = validation.fetch("run").dup
+    assert script.sub!("./scripts/validate_amber_cli_compatibility.sh | tee /tmp/compatibility.log",
+                       'echo "validated $UPSTREAM_REF"')
+    fetched = "a" * 40
+    stub = 'git() { test "$*" = "rev-parse upstream/master" && echo "$FETCHED"; }'
+    [fetched, "b" * 40, "", nil].each do |ref|
+      env = { "UPSTREAM_REF" => ref, "FETCHED" => fetched }
+      out, err, status = Open3.capture3(env, "bash", "-e", "-c", "#{stub}\n#{script}")
+      if ref == fetched
+        assert status.success?, err
+        assert_equal "validated #{fetched}\n", out
+      else
+        assert_equal 1, status.exitstatus
+        assert_empty out
+        assert_equal "Expected the fetched upstream commit\n", err
+      end
+    end
   end
 
   def test_matrix_covers_the_dependency_floor_and_both_channels

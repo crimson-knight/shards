@@ -4,7 +4,8 @@ set -euo pipefail
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 unset AMBER_CLI_REF UPSTREAM_REF
-source "$(dirname "$0")/validate_amber_cli_compatibility.sh"
+script="$(cd "$(dirname "$0")" && pwd)/validate_amber_cli_compatibility.sh"
+source "$script"
 
 cd "$WORK_DIR"
 [[ "$AMBER_CLI_REF" =~ ^[0-9a-f]{40}$ ]]
@@ -12,6 +13,23 @@ cd "$WORK_DIR"
 git init -q source
 git -C source -c user.name=Fixture -c user.email=fixture@example.org commit -qm initial --allow-empty
 commit=$(git -C source rev-parse HEAD)
+for setting in AMBER_CLI_REF UPSTREAM_REF; do
+  for override in "" "not-a-commit" "$commit"; do
+    (
+      export "$setting=$override"
+      source "$script"
+      if [ "$override" = "$commit" ]; then
+        checkout_commit "$PWD/source" "${!setting}" "$setting"
+        test "$(git -C "$setting" rev-parse HEAD)" = "$commit"
+      else
+        if checkout_commit "$PWD/source" "${!setting}" invalid 2> error; then exit 1; fi
+        grep -Fxq "Expected a full commit for $PWD/source" error
+        test ! -e invalid
+      fi
+    )
+  done
+done
+
 checkout_commit "$PWD/source" "$commit" copy
 test "$(git -C copy rev-parse HEAD)" = "$commit"
 for invalid in "" "${commit:1}" "${commit}0" "g${commit:1}" "F${commit:1}"; do

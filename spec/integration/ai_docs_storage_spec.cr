@@ -98,3 +98,60 @@ describe "Shards::AIDocsInstaller" do
     end
   end
 end
+
+describe Shards::AIDocsInfo do
+  describe "#load" do
+    it "migrates a Windows agent key before comparing local and upstream edits" do
+      create_path_repository "agent_docs", "1.0.0"
+      source = create_file("agent_docs", ".claude/agents/test.md", "first")
+      with_shard({dependencies: {agent_docs: {path: rel_path(:agent_docs)}}}) do
+        run "shards install --local --skip-ai-assistant"
+        tracker_path = File.join(application_path, ".claude/.ai-docs-info.yml")
+        tracker = Shards::AIDocsInfo.new(tracker_path)
+        entry = tracker.shards["agent_docs"]
+        portable = ".claude/agents/agent_docs--test.md"
+        destination = File.join(application_path, portable)
+        File.read(destination).should eq("first")
+        entry.files = entry.files.transform_keys { |key| "\\" + key.tr("/", "\\") }
+        entry.files.has_key?("\\.claude\\agents\\agent_docs--test.md").should be_true
+        tracker.save
+        File.write(destination, "my edit")
+        File.write(source, "second")
+
+        run "shards install --frozen --local --skip-ai-assistant"
+        File.read(destination).should eq("my edit")
+        File.read("#{destination}.upstream").should eq("second")
+        migrated = Shards::AIDocsInfo.new(tracker_path).shards["agent_docs"].files
+        migrated.keys.should eq([portable])
+        migrated[portable].user_modified?.should be_true
+        saved = File.read(tracker_path)
+        run "shards install --frozen --local --skip-ai-assistant"
+        File.read(destination).should eq("my edit")
+        File.read("#{destination}.upstream").should eq("second")
+        File.read(tracker_path).should eq(saved)
+      end
+    end
+
+    context "at the boundary of an unprefixed Windows key" do
+      it "retains the original checksum for a portable lookup" do
+        with_docs_storage_fixture do |source, _destination|
+          tracker_path = File.join(application_path, ".claude/.ai-docs-info.yml")
+          tracker = Shards::AIDocsInfo.new(tracker_path)
+          entry = tracker.shards["storage_docs"]
+          entry.files = entry.files.transform_keys(&.tr("/", "\\"))
+          tracker.save
+          loaded = Shards::AIDocsInfo.new(tracker_path).shards["storage_docs"]
+          loaded.files[".claude/skills/storage_docs--probe/payload.png"].installed_checksum.should eq(Shards::AIDocsInfo.checksum_file(source))
+        end
+      end
+    end
+
+    context "just past the boundary of a readable tracker" do
+      it "reports an absent file on explicit load" do
+        tracker = Shards::AIDocsInfo.new(File.join(application_path, "absent.yml"))
+        tracker.shards.empty?.should be_true
+        expect_raises(File::NotFoundError, /absent.yml/) { tracker.load }
+      end
+    end
+  end
+end

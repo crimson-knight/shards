@@ -214,9 +214,14 @@ jobs:
         id: compatibility
         continue-on-error: true
         env:
+          UPSTREAM_REF: ${{ steps.check.outputs.upstream_head }}
           AMBER_CLI_REF: 187a50126258191538b6be5e9ad9fd2fe5e8f3d3
         run: |
           set -o pipefail
+          if [[ -z "$UPSTREAM_REF" || "$UPSTREAM_REF" != "$(git rev-parse upstream/master)" ]]; then
+            echo "Expected the fetched upstream commit" >&2
+            exit 1
+          fi
           ./scripts/validate_amber_cli_compatibility.sh | tee /tmp/compatibility.log
 
       # ── Step 5: Push rebased alpha ──────────────────────────────────
