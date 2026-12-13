@@ -1,27 +1,30 @@
 require "./spec_helper"
 require "json"
 
-private struct TestMCPCommand
+# Crystal 1.15 expands JSON::Serializable outside this file, so the nested
+# value types must be visible to the generated deserializer.
+struct TestMCPCommand
   include JSON::Serializable
 
   getter command : String
-  getter args : Array(String)
+  @[JSON::Field(key: "args")]
+  getter list_of_arguments : Array(String)
 
-  def initialize(@command : String, @args : Array(String))
+  def initialize(@command : String, @list_of_arguments : Array(String))
   end
 end
 
-private struct TestMCPConfig
+struct TestMCPConfig
   include JSON::Serializable
 
   @[JSON::Field(key: "mcpServers")]
-  getter servers : Hash(String, TestMCPCommand)
+  getter servers_by_key : Hash(String, TestMCPCommand)
 
-  def initialize(@servers : Hash(String, TestMCPCommand))
+  def initialize(@servers_by_key : Hash(String, TestMCPCommand))
   end
 end
 
-private struct TestMCPProcess
+struct TestMCPProcess
   include JSON::Serializable
 
   @[JSON::Field(key: "name")]
@@ -29,11 +32,12 @@ private struct TestMCPProcess
   getter pid : UInt32
 end
 
-private struct TestMCPState
+struct TestMCPState
   include JSON::Serializable
 
   getter version : String
-  getter servers : Hash(String, TestMCPProcess)
+  @[JSON::Field(key: "servers")]
+  getter servers_by_key : Hash(String, TestMCPProcess)
 end
 
 private def write_mcp_shards_json(servers : Hash(String, TestMCPCommand)) : Nil
@@ -57,7 +61,7 @@ end
 private def cleanup_mcp_processes : Nil
   state_path = File.join(Shards.state_directory_path(application_path), "mcp", "servers.json")
   return unless File.exists?(state_path)
-  read_servers_json.servers.each_value { |entry| terminate_test_server(entry.pid) }
+  read_servers_json.servers_by_key.each_value { |entry| terminate_test_server(entry.pid) }
 end
 
 describe TestMCPProcess do
@@ -178,8 +182,8 @@ describe "Shards::MCPManager" do
         run "shards mcp start"
         state = read_servers_json
         state.version.should eq("1.0")
-        state.servers["my_shard--tracker"].server_name.should eq("my_shard/tracker")
-        state.servers["my_shard--tracker"].pid.should be > 0_u32
+        state.servers_by_key["my_shard--tracker"].server_name.should eq("my_shard/tracker")
+        state.servers_by_key["my_shard--tracker"].pid.should be > 0_u32
       end
     end
   end
@@ -246,14 +250,14 @@ describe "Shards::MCPManager" do
 
         run "shards mcp start"
         state1 = read_servers_json
-        pid1 = state1.servers["my_shard--restarter"].pid
+        pid1 = state1.servers_by_key["my_shard--restarter"].pid
 
         # Small delay to ensure new process gets different PID
         sleep 200.milliseconds
 
         run "shards mcp restart"
         state2 = read_servers_json
-        pid2 = state2.servers["my_shard--restarter"].pid
+        pid2 = state2.servers_by_key["my_shard--restarter"].pid
 
         pid2.should_not eq(pid1)
       end
@@ -297,7 +301,7 @@ describe "Shards::MCPManager" do
 
         run "shards mcp start"
         state = read_servers_json
-        pid = state.servers["my_shard--stale"].pid
+        pid = state.servers_by_key["my_shard--stale"].pid
 
         # Kill the process externally
         terminate_test_server(pid)
