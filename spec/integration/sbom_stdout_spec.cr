@@ -27,6 +27,29 @@ describe "SBOM standard output" do
   end
 end
 
+struct SBOMToolRequest
+  include JSON::Serializable
+
+  struct Params
+    include JSON::Serializable
+
+    @[JSON::Field(key: "name")]
+    @tool_name = "sbom"
+    @arguments = {} of String => String
+
+    def initialize
+    end
+  end
+
+  @jsonrpc = "2.0"
+  @id = "sbom"
+  @method = "tools/call"
+  @params = Params.new
+
+  def initialize
+  end
+end
+
 struct StructuredSBOMResponse
   include JSON::Serializable
 
@@ -44,7 +67,7 @@ describe "compliance server SBOM response" do
   it "publishes the streamed document as structured content" do
     with_shard({dependencies: {web: "*"}}) do
       run "minecart install --no-color"
-      request = %({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sbom","arguments":{}}})
+      request = SBOMToolRequest.new.to_json
       output = run "minecart mcp-server", input: IO::Memory.new(request + "\n")
       response = output.lines.find(&.starts_with?("{")) || raise "Missing SBOM response"
       StructuredSBOMResponse.from_json(response).result.structured_content.spdx_version.should eq("SPDX-2.3")
@@ -74,7 +97,7 @@ describe "SBOM from a lock without installed dependencies" do
   it "returns structured content when the compliance server resolves a locked dependency" do
     with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
       File.exists?(install_path("web")).should be_false
-      request = %({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"sbom","arguments":{}}})
+      request = SBOMToolRequest.new.to_json
       output = run "minecart mcp-server", input: IO::Memory.new(request + "\n")
       response = output.lines.find(&.starts_with?("{")) || raise "Missing SBOM response"
       StructuredSBOMResponse.from_json(response).result.structured_content.spdx_version.should eq("SPDX-2.3")
@@ -137,6 +160,96 @@ describe "CycloneDX component details" do
       output = run "shards sbom --format=cyclonedx --output=/dev/stdout"
       output.should_not contain(%("licenses":))
       output.should_not contain(%("description":))
+    end
+  end
+end
+
+describe "Shards" do
+  describe ".run" do
+    it "uses SHARDS_OPTS when the command omits a destination" do
+      with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+        document = IO::Memory.new
+        diagnostics = IO::Memory.new
+        status = Process.run("minecart", ["sbom"], env: {"SHARDS_OPTS" => "--output=/dev/stdout"},
+          output: document, error: diagnostics)
+        status.success?.should be_true
+        diagnostics.to_s.should contain("Fetching")
+        StreamedSPDX.from_json(document.to_s).spdx_version.should eq("SPDX-2.3")
+      end
+    end
+
+    context "at the boundary of repeated output options" do
+      it "uses the last destination when a file follows stdout" do
+        with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+          output = IO::Memory.new
+          diagnostics = IO::Memory.new
+          status = Process.run("minecart", ["sbom", "--output=/dev/stdout", "--output=report.json"],
+            output: output, error: diagnostics)
+          status.success?.should be_true
+          output.to_s.should contain("Generated SPDX SBOM: report.json")
+          diagnostics.to_s.should be_empty
+          StreamedSPDX.from_json(File.read("report.json")).spdx_version.should eq("SPDX-2.3")
+        end
+      end
+
+      it "uses the last destination when stdout follows a file" do
+        with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+          document = IO::Memory.new
+          diagnostics = IO::Memory.new
+          status = Process.run("minecart", ["sbom", "--output=report.json", "--output=/dev/stdout"],
+            output: document, error: diagnostics)
+          status.success?.should be_true
+          diagnostics.to_s.should contain("Fetching")
+          StreamedSPDX.from_json(document.to_s).spdx_version.should eq("SPDX-2.3")
+          File.exists?("report.json").should be_false
+        end
+      end
+    end
+    context "just past the boundary of supported formats from SHARDS_OPTS" do
+      it "routes a rejected stream to stderr without writing JSON" do
+        with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+          ex = expect_raises(FailedCommand) do
+            run "minecart sbom --no-color", env: {"SHARDS_OPTS" => "--format=unknown --output=/dev/stdout"}
+          end
+          ex.stderr.should contain("Unknown SBOM format: unknown")
+          ex.stdout.should be_empty
+        end
+      end
+    end
+  end
+end
+
+describe "Shards::Commands::SBOM" do
+  describe "#run" do
+    it "writes SPDX to the compliance server's standard output destination" do
+      with_shard({dependencies: {web: "*"}}) do
+        run "shards install"
+        output = run "shards sbom --output=/dev/stdout --no-color"
+        StreamedSPDX.from_json(output).spdx_version.should eq("SPDX-2.3")
+        File.exists?("test.spdx.json").should be_false
+      end
+    end
+
+    context "at the boundary of the second supported format" do
+      it "streams CycloneDX without writing the default file" do
+        with_shard({dependencies: {web: "*"}}) do
+          run "shards install"
+          output = run "shards sbom --format=cyclonedx --output=/dev/stdout --no-color"
+          StreamedCycloneDX.from_json(output).bom_format.should eq("CycloneDX")
+          File.exists?("test.cdx.json").should be_false
+        end
+      end
+    end
+
+    context "just past the boundary of supported formats" do
+      it "refuses an unknown format before streaming any packages" do
+        with_shard({dependencies: {web: "*"}}) do
+          run "shards install"
+          ex = expect_raises(FailedCommand) { run "shards sbom --format=unknown --output=/dev/stdout --no-color" }
+          ex.stderr.should contain("Unknown SBOM format: unknown")
+          ex.stdout.should be_empty
+        end
+      end
     end
   end
 end

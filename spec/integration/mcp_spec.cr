@@ -69,6 +69,26 @@ private def cleanup_mcp_processes : Nil
   read_servers_json.servers_by_key.each_value { |entry| terminate_test_server(entry.pid) }
 end
 
+struct ManagedPing
+  include JSON::Serializable
+
+  @jsonrpc = "2.0"
+  @method = "ping"
+  @params = {} of String => String
+  @id : String
+
+  def initialize(@id : String)
+  end
+end
+
+struct ManagedPingReply
+  include JSON::Serializable
+
+  getter jsonrpc : String
+  getter id : String
+  getter result : Hash(String, String)
+end
+
 private def expect_managed_ping(request_id : String) : Nil
   runtime = File.join(Shards.state_directory_path(application_path), "mcp")
   endpoint = File.join(runtime, "tools--compliance.stdin")
@@ -77,14 +97,19 @@ private def expect_managed_ping(request_id : String) : Nil
   # Opening the FIFO for read/write also bounds the check if a reader died.
   mode = {{ flag?(:win32) }} ? "a" : "r+"
   File.open(endpoint, mode) do |input|
-    input.puts %({"jsonrpc":"2.0","id":"#{request_id}","method":"ping","params":{}})
+    input.puts ManagedPing.new(request_id).to_json
   end
-  expected = %({"jsonrpc":"2.0","id":"#{request_id}","result":{}})
   100_u8.times do
-    return if File.read(log).includes?(expected)
+    if line = File.read(log).lines.find { |text| text.starts_with?("{") && text.ends_with?("}") }
+      reply = ManagedPingReply.from_json(line)
+      reply.jsonrpc.should eq("2.0")
+      reply.id.should eq(request_id)
+      reply.result.empty?.should be_true
+      return
+    end
     sleep 50.milliseconds
   end
-  fail "Missing managed ping response after five seconds: #{expected}"
+  fail "Missing managed ping response after five seconds for #{request_id}"
 end
 
 private def leave_stale_server : String
@@ -345,7 +370,7 @@ describe "Shards::MCPManager" do
         (run "shards mcp").should contain("[stopped]")
         run "shards mcp start", input: Process::Redirect::Close
         first_pid = read_servers_json.servers_by_key["tools--compliance"].pid
-        expect_managed_ping("first")
+        expect_managed_ping("first\"request")
         (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
         (run "shards mcp").should contain("[running]")
 

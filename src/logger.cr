@@ -10,13 +10,13 @@ module Shards
                                     ENV["TERM"]? != "dumb" &&
                                     (!ENV.has_key?("NO_COLOR") || ENV["NO_COLOR"]? == "")
   {% end %}
+
+  CLI_LOG_BACKEND = ::Log::IOBackend.new(formatter: FORMATTER)
 end
 
-# Select the diagnostic stream before a locked dependency can trigger a fetch.
-streaming_sbom = ARGV.includes?("sbom") && ARGV.includes?("--output=/dev/stdout")
 Log.setup_from_env(
   default_sources: "shards.*",
-  backend: Log::IOBackend.new(streaming_sbom ? STDERR : STDOUT, formatter: Shards::FORMATTER)
+  backend: Shards::CLI_LOG_BACKEND
 )
 
 module Shards

@@ -129,6 +129,16 @@ describe Shards::AIDocsInfo do
         File.read(destination).should eq("my edit")
         File.read("#{destination}.upstream").should eq("second")
         File.read(tracker_path).should eq(saved)
+
+        run "shards ai-docs reset agent_docs #{portable}"
+        File.read(destination).should eq("second")
+        File.exists?("#{destination}.upstream").should be_false
+        reset = Shards::AIDocsInfo.new(tracker_path).shards["agent_docs"].files
+        reset[portable].user_modified?.should be_false
+        reset[portable].installed_checksum.should eq(Shards::AIDocsInfo.checksum_file(source))
+        ex = expect_raises(FailedCommand) { run "shards ai-docs reset agent_docs #{portable} --no-color" }
+        ex.stdout.should contain("No upstream version available for #{portable}")
+        File.read(destination).should eq("second")
       end
     end
 

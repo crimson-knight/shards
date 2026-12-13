@@ -174,37 +174,45 @@ module Shards
       struct CycloneDXComponent
         include JSON::Serializable
 
+        # Carries the license identifier in the CycloneDX license object.
         struct License
           include JSON::Serializable
           getter id : String
 
+          # Assigns the license identifier.
           def initialize(@id : String)
           end
         end
 
+        # Wraps a declared license as a CycloneDX license choice.
         struct LicenseChoice
           include JSON::Serializable
           getter license : License
 
+          # Assigns a license to its choice.
           def initialize(@license : License)
           end
         end
 
+        # Reports the author name from the application manifest.
         struct Author
           include JSON::Serializable
           @[JSON::Field(key: "name")]
           getter full_name : String
 
+          # Assigns the display name.
           def initialize(@full_name : String)
           end
         end
 
+        # Identifies the source repository for a dependency.
         struct Reference
           include JSON::Serializable
           @[JSON::Field(key: "type")]
           getter reference_type : String = "vcs"
           getter url : String
 
+          # Assigns the version control URL.
           def initialize(@url : String)
           end
         end
