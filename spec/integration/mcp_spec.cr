@@ -89,7 +89,20 @@ struct ManagedPingReply
   getter result : Hash(String, String)
 end
 
-private def expect_managed_ping(request_id : String) : Nil
+# Reads every JSON reply line in the server log, in the order written.
+private def managed_reply_ids(log : String) : Array(String)
+  File.read(log).lines.compact_map do |text|
+    next unless text.starts_with?("{") && text.ends_with?("}")
+    reply = ManagedPingReply.from_json(text)
+    reply.jsonrpc.should eq("2.0")
+    reply.result.empty?.should be_true
+    reply.id
+  end
+end
+
+# Sends one ping to the running managed server and waits until its log holds
+# exactly the expected reply IDs, in order, ending with this request's reply.
+private def expect_managed_ping(request_id : String, list_of_reply_ids : Array(String) = [request_id]) : Nil
   runtime = File.join(Shards.state_directory_path(application_path), "mcp")
   endpoint = File.join(runtime, "tools--compliance.stdin")
   log = File.join(runtime, "tools--compliance.log")
@@ -100,16 +113,14 @@ private def expect_managed_ping(request_id : String) : Nil
     input.puts ManagedPing.new(request_id).to_json
   end
   100_u8.times do
-    if line = File.read(log).lines.find { |text| text.starts_with?("{") && text.ends_with?("}") }
-      reply = ManagedPingReply.from_json(line)
-      reply.jsonrpc.should eq("2.0")
-      reply.id.should eq(request_id)
-      reply.result.empty?.should be_true
+    reply_ids = managed_reply_ids(log)
+    if reply_ids.size >= list_of_reply_ids.size
+      reply_ids.should eq(list_of_reply_ids)
       return
     end
     sleep 50.milliseconds
   end
-  fail "Missing managed ping response after five seconds for #{request_id}"
+  fail "Missing managed ping response after five seconds for #{request_id.size} character ID #{request_id[0, 40]}"
 end
 
 private def leave_stale_server : String
@@ -371,6 +382,16 @@ describe "Shards::MCPManager" do
         run "shards mcp start", input: Process::Redirect::Close
         first_pid = read_servers_json.servers_by_key["tools--compliance"].pid
         expect_managed_ping("first\"request")
+        # The Windows relay has read to the end of its input file and is
+        # polling every 50 ms; later requests must still reach this server.
+        sleep 200.milliseconds
+        expect_managed_ping("second-on-same-server", ["first\"request", "second-on-same-server"])
+        # A request longer than the relay's 4,096-byte read arrives whole.
+        long_request_id = "x" * 5_000
+        ManagedPing.new(long_request_id).to_json.bytesize.should be > 4_096
+        expect_managed_ping(long_request_id, ["first\"request", "second-on-same-server", long_request_id])
+        read_servers_json.servers_by_key["tools--compliance"].pid.should eq(first_pid)
+        Process.exists?(first_pid).should be_true
         (run "shards mcp logs compliance --no-follow").should contain("Waiting for JSON-RPC messages on stdin")
         (run "shards mcp").should contain("[running]")
 

@@ -163,9 +163,12 @@ minecart mcp logs <name>  # Tail server logs
 ```
 
 To send a managed stdio server a request after startup, append one newline-terminated
-JSON-RPC message to its input endpoint. For `tools/compliance`, use
-`.minecart/mcp/tools--compliance.stdin` and read the response from
-`.minecart/mcp/tools--compliance.log`. Unix uses a FIFO. Windows uses a file
+JSON-RPC message to its input endpoint in the MCP runtime directory. That directory
+is `.minecart/mcp/`, or the legacy `.shards/mcp/` in a project that has a `.shards/`
+directory and no `.minecart/` directory (`.minecart/` wins when both exist).
+For `tools/compliance`, use `.minecart/mcp/tools--compliance.stdin` and read the
+response from `.minecart/mcp/tools--compliance.log` (or the same names under
+`.shards/mcp/` in a legacy project). Unix uses a FIFO. Windows uses a file
 that a Minecart process forwards to the server. On Windows the file holds
 request text until stop or restart. Keep the runtime directory private.
 The server log survives a stop. Restart creates a fresh input and log.
