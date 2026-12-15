@@ -29,6 +29,7 @@ require "./docs"
       else
         STDOUT.write(buffer[0, bytes_read])
         STDOUT.flush
+        break # MUTATION: stop forwarding after the first request
       end
     end
     LibC.CloseHandle(server_handle)
