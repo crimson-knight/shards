@@ -274,7 +274,7 @@ end
 def create_executable(project, filename, source)
   path = create_file(project, filename + ".cr", source)
   Dir.cd(File.dirname(path)) do
-    run "crystal build #{Process.quote(File.basename(path))}"
+    run "#{Process.quote(Shards.crystal_bin)} build #{Process.quote(File.basename(path))}"
   end
   File.delete(path)
 end

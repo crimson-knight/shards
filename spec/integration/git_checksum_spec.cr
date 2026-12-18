@@ -112,6 +112,11 @@ describe "Git dependency lock checksums" do
 
     with_shard({dependencies: {modeflip: "0.1.0"}}) do
       run "shards install --no-color"
+      {% if flag?(:win32) %}
+        # NTFS has no Unix execute bit. A Git tree pin preserves the mode.
+        File.write("shard.lock", to_lock_yaml({modeflip: "0.1.0"}, :git_tree))
+        File.read("shard.lock").should contain("checksum: git-tree:")
+      {% end %}
 
       Dir.cd(git_path("modeflip")) do
         run "git update-index --chmod=+x tool.sh"

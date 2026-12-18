@@ -41,8 +41,16 @@ module Shards
 
       # --- SPDX 2.3 ---
 
+      private def write_output(output_path : String, & : IO ->) : Nil
+        if output_path == "/dev/stdout"
+          yield STDOUT
+        else
+          File.open(output_path, "w") { |file| yield file }
+        end
+      end
+
       private def generate_spdx(root_spec : Spec, packages : Array(Package), dep_graph : Hash(String, Array(String)), output_path : String)
-        File.open(output_path, "w") do |file|
+        write_output(output_path) do |file|
           JSON.build(file, indent: 2) do |json|
             json.object do
               json.field "spdxVersion", "SPDX-2.3"
@@ -110,7 +118,7 @@ module Shards
           end
         end
 
-        Log.info { "Generated SPDX SBOM: #{output_path}" }
+        Log.info { "Generated SPDX SBOM: #{output_path}" } unless output_path == "/dev/stdout"
       end
 
       private def write_spdx_package(json : JSON::Builder, spdx_id : String, name : String, version : String,
@@ -162,10 +170,105 @@ module Shards
 
       # --- CycloneDX 1.6 ---
 
+      # Shared wire format for the project and its installed dependencies.
+      struct CycloneDXComponent
+        include JSON::Serializable
+
+        # Carries the license identifier in the CycloneDX license object.
+        struct License
+          include JSON::Serializable
+          getter id : String
+
+          # Assigns the license identifier.
+          def initialize(@id : String)
+          end
+        end
+
+        # Wraps a declared license as a CycloneDX license choice.
+        struct LicenseChoice
+          include JSON::Serializable
+          getter license : License
+
+          # Assigns a license to its choice.
+          def initialize(@license : License)
+          end
+        end
+
+        # Reports the author name from the application manifest.
+        struct Author
+          include JSON::Serializable
+          @[JSON::Field(key: "name")]
+          getter full_name : String
+
+          # Assigns the display name.
+          def initialize(@full_name : String)
+          end
+        end
+
+        # Identifies the source repository for a dependency.
+        struct Reference
+          include JSON::Serializable
+          @[JSON::Field(key: "type")]
+          getter reference_type : String = "vcs"
+          getter url : String
+
+          # Assigns the version control URL.
+          def initialize(@url : String)
+          end
+        end
+
+        @[JSON::Field(key: "type")]
+        getter component_type : String
+        @[JSON::Field(key: "name")]
+        getter package_name : String
+        getter version : String
+        @[JSON::Field(key: "bom-ref")]
+        getter bom_ref : String
+        getter purl : String?
+        getter description : String?
+        @[JSON::Field(key: "licenses")]
+        getter list_of_licenses : Array(LicenseChoice)?
+        @[JSON::Field(key: "authors")]
+        getter list_of_authors : Array(Author)?
+        @[JSON::Field(key: "externalReferences")]
+        getter list_of_references : Array(Reference)?
+
+        # Builds the application entry, including the manifest's authors.
+        def initialize(manifest : Spec)
+          @component_type = "application"
+          @package_name = @bom_ref = manifest.name
+          @version = manifest.version.to_s
+          unless manifest.authors.empty?
+            @list_of_authors = manifest.authors.map { |author| Author.new(author.name) }
+          end
+          copy_details(manifest)
+        end
+
+        # Uses the locked dependency identity and its installed manifest.
+        def initialize(package : Package, source_url : String)
+          @component_type = "library"
+          @package_name = package.name
+          @version = package.version.to_s
+          @purl = PurlGenerator.generate(package)
+          @bom_ref = @purl || @package_name
+          @list_of_references = [Reference.new(source_url)] unless source_url == "NOASSERTION"
+          copy_details(package.installed_spec)
+        end
+
+        private def copy_details(manifest : Spec) : Nil
+          if description = manifest.description
+            @description = description unless description.empty?
+          end
+          if license = manifest.license
+            @list_of_licenses = [LicenseChoice.new(License.new(license))] unless license.empty?
+          end
+        end
+      end
+
       private def generate_cyclonedx(root_spec : Spec, packages : Array(Package), dep_graph : Hash(String, Array(String)), output_path : String)
         root_bom_ref = root_spec.name
 
-        File.open(output_path, "w") do |file|
+        write_output(output_path) do |file|
           JSON.build(file, indent: 2) do |json|
             json.object do
               json.field "bomFormat", "CycloneDX"
@@ -190,97 +293,14 @@ module Shards
                     end
                   end
 
-                  json.field "component" do
-                    json.object do
-                      json.field "type", "application"
-                      json.field "name", root_spec.name
-                      json.field "version", root_spec.version.to_s
-                      json.field "bom-ref", root_bom_ref
-
-                      if description = root_spec.description
-                        json.field "description", description unless description.empty?
-                      end
-
-                      if license = root_spec.license
-                        unless license.empty?
-                          json.field "licenses" do
-                            json.array do
-                              json.object do
-                                json.field "license" do
-                                  json.object do
-                                    json.field "id", license
-                                  end
-                                end
-                              end
-                            end
-                          end
-                        end
-                      end
-
-                      unless root_spec.authors.empty?
-                        json.field "authors" do
-                          json.array do
-                            root_spec.authors.each do |author|
-                              json.object do
-                                json.field "name", author.name
-                              end
-                            end
-                          end
-                        end
-                      end
-                    end
-                  end
+                  json.field "component", CycloneDXComponent.new(root_spec)
                 end
               end
 
               json.field "components" do
                 json.array do
                   packages.each do |pkg|
-                    purl = PurlGenerator.generate(pkg)
-                    bom_ref = purl || pkg.name
-
-                    json.object do
-                      json.field "type", "library"
-                      json.field "name", pkg.name
-                      json.field "version", pkg.version.to_s
-                      json.field "bom-ref", bom_ref
-
-                      if purl
-                        json.field "purl", purl
-                      end
-
-                      if description = pkg.installed_spec.description
-                        json.field "description", description unless description.empty?
-                      end
-
-                      if license = pkg.installed_spec.license
-                        unless license.empty?
-                          json.field "licenses" do
-                            json.array do
-                              json.object do
-                                json.field "license" do
-                                  json.object do
-                                    json.field "id", license
-                                  end
-                                end
-                              end
-                            end
-                          end
-                        end
-                      end
-
-                      source_url = download_location(pkg)
-                      if source_url != "NOASSERTION"
-                        json.field "externalReferences" do
-                          json.array do
-                            json.object do
-                              json.field "type", "vcs"
-                              json.field "url", source_url
-                            end
-                          end
-                        end
-                      end
-                    end
+                    CycloneDXComponent.new(pkg, download_location(pkg)).to_json(json)
                   end
                 end
               end
@@ -313,7 +333,7 @@ module Shards
                         json.array do
                           if deps
                             deps.each do |dep_name|
-                              dep_pkg = packages.find { |p| p.name == dep_name }
+                              dep_pkg = packages.find { |package| package.name == dep_name }
                               if dep_pkg
                                 json.string(PurlGenerator.generate(dep_pkg) || dep_name)
                               end
@@ -329,7 +349,7 @@ module Shards
           end
         end
 
-        Log.info { "Generated CycloneDX SBOM: #{output_path}" }
+        Log.info { "Generated CycloneDX SBOM: #{output_path}" } unless output_path == "/dev/stdout"
       end
 
       # --- Helpers ---

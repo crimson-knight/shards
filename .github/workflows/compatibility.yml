@@ -29,7 +29,8 @@ jobs:
         with:
           crystal: latest
 
+      - name: Check lockfile comparison and build directory
+        run: bash scripts/validate_amber_cli_compatibility_test.sh
+
       - name: Validate amber_cli compatibility
-        env:
-          AMBER_CLI_REF: main
         run: ./scripts/validate_amber_cli_compatibility.sh

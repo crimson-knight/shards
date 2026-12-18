@@ -75,7 +75,10 @@ module Shards
       path = Dir.current
 
       opts.on("--no-color", "Disable colored output.") { self.colors = false }
-      opts.on("--version", "Print the Minecart version.") { puts self.version_string; exit }
+      opts.on("--version", "Print the Minecart version.") do
+        STDOUT << version_string << '\n'
+        exit
+      end
       opts.on("--strict-pinning", "Treat unpinned root dependencies as errors.") { self.strict_pinning = true }
       opts.on("--frozen", "Strictly installs locked versions from shard.lock.") do
         self.frozen = true
@@ -103,11 +106,11 @@ module Shards
         self.skip_ai_assistant = true
       end
       opts.on("--local", "Don't update remote repositories, use the local cache only.") { self.local = true }
-      opts.on("--jobs=N", "Number of repository downloads to perform in parallel (default: 8). Currently only for git.") { |n| self.jobs = n.to_i }
+      opts.on("--jobs=N", "Number of repository downloads to perform in parallel (default: 8). Currently only for git.") { |job_count| self.jobs = job_count.to_i }
       # TODO: remove in the future
       opts.on("--ignore-crystal-version", "Has no effect. Kept for compatibility, to be removed in the future.") { }
-      opts.on("-v", "--verbose", "Increase the log verbosity, printing all debug statements.") { self.set_debug_log_level }
-      opts.on("-q", "--quiet", "Decrease the log verbosity, printing only warnings and errors.") { self.set_warning_log_level }
+      opts.on("-v", "--verbose", "Increase the log verbosity, printing all debug statements.") { set_debug_log_level }
+      opts.on("-q", "--quiet", "Decrease the log verbosity, printing only warnings and errors.") { set_warning_log_level }
       opts.on("-h", "--help", "Print usage synopsis.") { display_help = true }
 
       opts.unknown_args do |args, options|
@@ -118,134 +121,7 @@ module Shards
             display_help_and_exit(opts)
           end
 
-          case command
-          when "build"
-            targets, build_options = parse_args(args[1..-1])
-            check_and_install_dependencies(path)
-            Commands::Build.run(path, targets, build_options)
-          when "run"
-            targets, run_options = parse_args(args[1..-1])
-            check_and_install_dependencies(path)
-            Commands::Run.run(path, targets, run_options, options)
-          when "check"
-            Commands::Check.run(path)
-          when "init"
-            Commands::Init.run(path)
-          when "install"
-            Commands::Install.run(path)
-          when "list"
-            Commands::List.run(path, tree: args.includes?("--tree"))
-          when "lock"
-            Commands::Lock.run(
-              path,
-              args[1..-1].reject(&.starts_with?("--")),
-              print: args.includes?("--print"),
-              update: args.includes?("--update"),
-              rekey: args.includes?("--rekey"),
-              update_checksums: args.includes?("--update-checksums")
-            )
-          when "outdated"
-            Commands::Outdated.run(
-              path,
-              prereleases: args.includes?("--pre")
-            )
-          when "prune"
-            Commands::Prune.run(path)
-          when "update"
-            Commands::Update.run(
-              path,
-              args[1..-1].reject(&.starts_with?("--"))
-            )
-          when "version"
-            Commands::Version.run(args[1]? || path)
-          when "run-script"
-            Commands::RunScript.run(
-              path,
-              args[1..-1].reject(&.starts_with?("--"))
-            )
-          when "ai-docs"
-            Commands::AIDocs.run(
-              path,
-              args[1..-1].reject(&.starts_with?("--"))
-            )
-          when "docs"
-            Commands::Docs.run(
-              path,
-              args[1..-1]
-            )
-          when "mcp"
-            Commands::MCP.run(
-              path,
-              args[1..-1]
-            )
-          when "sbom"
-            sbom_format = "spdx"
-            sbom_output = nil : String?
-            sbom_include_dev = false
-            args[1..-1].each do |arg|
-              case arg
-              when .starts_with?("--format=") then sbom_format = arg.split("=", 2).last
-              when .starts_with?("--output=") then sbom_output = arg.split("=", 2).last
-              when "--include-dev"            then sbom_include_dev = true
-              end
-            end
-            Commands::SBOM.run(path, sbom_format, sbom_output, sbom_include_dev)
-          when "audit"
-            audit_format = "terminal"
-            audit_severity : String? = nil
-            audit_ignore_ids = [] of String
-            audit_ignore_file : String? = nil
-            audit_fail_above : String? = nil
-            audit_offline = false
-            audit_update_db = false
-            args[1..-1].each do |arg|
-              case arg
-              when .starts_with?("--format=")      then audit_format = arg.split("=", 2).last
-              when .starts_with?("--severity=")    then audit_severity = arg.split("=", 2).last
-              when .starts_with?("--ignore=")      then audit_ignore_ids = arg.split("=", 2).last.split(",")
-              when .starts_with?("--ignore-file=") then audit_ignore_file = arg.split("=", 2).last
-              when .starts_with?("--fail-above=")  then audit_fail_above = arg.split("=", 2).last
-              when "--offline"                     then audit_offline = true
-              when "--update-db"                   then audit_update_db = true
-              end
-            end
-            Commands::Audit.run(path, audit_format, audit_severity, audit_ignore_ids,
-              audit_ignore_file, audit_fail_above, audit_offline, audit_update_db)
-          when "licenses"
-            lic_format = "terminal"
-            lic_policy : String? = nil
-            lic_check = false
-            lic_include_dev = false
-            lic_detect = false
-            args[1..-1].each do |arg|
-              case arg
-              when .starts_with?("--format=") then lic_format = arg.split("=", 2).last
-              when .starts_with?("--policy=") then lic_policy = arg.split("=", 2).last
-              when "--check"                  then lic_check = true
-              when "--include-dev"            then lic_include_dev = true
-              when "--detect"                 then lic_detect = true
-              end
-            end
-            Commands::Licenses.run(path, lic_format, lic_policy, lic_check, lic_include_dev, lic_detect)
-          when "policy"
-            Commands::Policy.run(path, args[1..-1])
-          when "compliance-report"
-            Commands::ComplianceReport.run(path, args[1..-1])
-          when "diff"
-            Commands::Diff.run(path, args[1..-1])
-          when "mcp-server"
-            mcp_args = args[1..-1]
-            mcp_args << "--help" if display_help
-            ComplianceMCPServer.run(path, mcp_args)
-          when "assistant"
-            assistant_args = args[1..-1]
-            if display_help
-              assistant_args << "--help"
-            end
-            Commands::Assistant.run(path, assistant_args)
-          else
-            raise "BUG: unknown command #{command}"
-          end
+          run_builtin(command, path, args, options, display_help)
         else
           program_name = "shards-#{command}"
           if program_path = Process.find_executable(program_name)
@@ -260,9 +136,168 @@ module Shards
     end
   end
 
+  private def self.run_sbom(path : String, args : Array(String)) : Nil
+    sbom_format = "spdx"
+    sbom_output = nil : String?
+    sbom_include_dev = false
+    args[1..-1].each do |arg|
+      case arg
+      when .starts_with?("--format=") then sbom_format = arg.split("=", 2).last
+      when .starts_with?("--output=") then sbom_output = arg.split("=", 2).last
+      when "--include-dev"            then sbom_include_dev = true
+      end
+    end
+    # Routing follows the effective destination, including SHARDS_OPTS.
+    CLI_LOG_BACKEND.io = STDERR if sbom_output == "/dev/stdout"
+    Commands::SBOM.run(path, sbom_format, sbom_output, sbom_include_dev)
+  end
+
+  private def self.run_audit(path : String, args : Array(String)) : Nil
+    audit_format = "terminal"
+    audit_severity : String? = nil
+    audit_ignore_ids = [] of String
+    audit_ignore_file : String? = nil
+    audit_fail_above : String? = nil
+    audit_offline = false
+    audit_update_db = false
+    args[1..-1].each do |arg|
+      case arg
+      when .starts_with?("--format=")      then audit_format = arg.split("=", 2).last
+      when .starts_with?("--severity=")    then audit_severity = arg.split("=", 2).last
+      when .starts_with?("--ignore=")      then audit_ignore_ids = arg.split("=", 2).last.split(",")
+      when .starts_with?("--ignore-file=") then audit_ignore_file = arg.split("=", 2).last
+      when .starts_with?("--fail-above=")  then audit_fail_above = arg.split("=", 2).last
+      when "--offline"                     then audit_offline = true
+      when "--update-db"                   then audit_update_db = true
+      end
+    end
+    Commands::Audit.run(path, audit_format, audit_severity, audit_ignore_ids,
+      audit_ignore_file, audit_fail_above, audit_offline, audit_update_db)
+  end
+
+  private def self.run_licenses(path : String, args : Array(String)) : Nil
+    lic_format = "terminal"
+    lic_policy : String? = nil
+    lic_check = false
+    lic_include_dev = false
+    lic_detect = false
+    args[1..-1].each do |arg|
+      case arg
+      when .starts_with?("--format=") then lic_format = arg.split("=", 2).last
+      when .starts_with?("--policy=") then lic_policy = arg.split("=", 2).last
+      when "--check"                  then lic_check = true
+      when "--include-dev"            then lic_include_dev = true
+      when "--detect"                 then lic_detect = true
+      end
+    end
+    Commands::Licenses.run(path, lic_format, lic_policy, lic_check, lic_include_dev, lic_detect)
+  end
+
+  private def self.run_builtin(command : String, path : String, args : Array(String), options : Array(String), display_help : Bool) : Nil
+    case command
+    when "build"
+      targets, build_options = parse_args(args[1..-1])
+      check_and_install_dependencies(path)
+      Commands::Build.run(path, targets, build_options)
+    when "run"
+      targets, run_options = parse_args(args[1..-1])
+      check_and_install_dependencies(path)
+      Commands::Run.run(path, targets, run_options, options)
+    when "check"
+      Commands::Check.run(path)
+    when "init"
+      Commands::Init.run(path)
+    when "install"
+      Commands::Install.run(path)
+    when "list"
+      Commands::List.run(path, tree: args.includes?("--tree"))
+    when "lock"
+      Commands::Lock.run(
+        path,
+        args[1..-1].reject(&.starts_with?("--")),
+        print: args.includes?("--print"),
+        update: args.includes?("--update"),
+        rekey: args.includes?("--rekey"),
+        update_checksums: args.includes?("--update-checksums")
+      )
+    when "outdated"
+      Commands::Outdated.run(
+        path,
+        prereleases: args.includes?("--pre")
+      )
+    when "prune"
+      Commands::Prune.run(path)
+    when "update"
+      Commands::Update.run(
+        path,
+        args[1..-1].reject(&.starts_with?("--"))
+      )
+    else
+      run_project_command(command, path, args, display_help)
+    end
+  end
+
+  private def self.run_project_command(command : String, path : String, args : Array(String), display_help : Bool) : Nil
+    case command
+    when "version"
+      Commands::Version.run(args[1]? || path)
+    when "run-script"
+      Commands::RunScript.run(
+        path,
+        args[1..-1].reject(&.starts_with?("--"))
+      )
+    when "ai-docs"
+      Commands::AIDocs.run(
+        path,
+        args[1..-1].reject(&.starts_with?("--"))
+      )
+    when "docs"
+      Commands::Docs.run(
+        path,
+        args[1..-1]
+      )
+    when "mcp"
+      Commands::MCP.run(
+        path,
+        args[1..-1]
+      )
+    when "sbom"     then run_sbom(path, args)
+    when "audit"    then run_audit(path, args)
+    when "licenses" then run_licenses(path, args)
+    else
+      run_reporting_or_assistant_command(command, path, args, display_help)
+    end
+  end
+
+  private def self.run_reporting_or_assistant_command(command : String, path : String, args : Array(String), display_help : Bool) : Nil
+    case command
+    when "policy"
+      Commands::Policy.run(path, args[1..-1])
+    when "compliance-report"
+      Commands::ComplianceReport.run(path, args[1..-1])
+    when "diff"
+      Commands::Diff.run(path, args[1..-1])
+    when "mcp-server"
+      mcp_args = args[1..-1]
+      mcp_args << "--help" if display_help
+      ComplianceMCPServer.run(path, mcp_args)
+    when "assistant"
+      assistant_args = args[1..-1]
+      if display_help
+        assistant_args << "--help"
+      end
+      Commands::Assistant.run(path, assistant_args)
+    else
+      raise Error.new("BUG: unknown command #{command}")
+    end
+  end
+
   private def self.reject_verification_bypass_flags
-    if option = ARGV.find { |arg| arg == "--skip-verify" || arg.starts_with?("--skip-verify=") ||
-       arg == "--checksum-warn" || arg.starts_with?("--checksum-warn=") }
+    option = ARGV.find do |arg|
+      arg == "--skip-verify" || arg.starts_with?("--skip-verify=") ||
+        arg == "--checksum-warn" || arg.starts_with?("--checksum-warn=")
+    end
+    if option
       raise Error.new("#{option} is no longer supported; checksum verification always fails closed")
     end
   end
@@ -320,7 +355,7 @@ rescue ex : OptionParser::InvalidOption
 rescue ex : Shards::ParseError
   ex.to_s(STDERR)
   exit 1
-rescue ex : Shards::PinningError
+rescue Shards::PinningError
   exit 1
 rescue ex : Shards::Error
   Shards::Log.error(exception: ex) { ex.message }

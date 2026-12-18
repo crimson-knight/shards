@@ -1,6 +1,13 @@
 require "json"
 require "./config"
 
+{% if flag?(:win32) %}
+  lib LibC
+    fun GetHandleInformation(handle : HANDLE, flags : DWORD*) : BOOL
+    fun SetHandleInformation(handle : HANDLE, mask : DWORD, flags : DWORD) : BOOL
+  end
+{% end %}
+
 module Shards
   class MCPManager
     Log = ::Log.for("shards.mcp")
@@ -67,7 +74,7 @@ module Shards
             Log.info { "Server #{config.name} is already running (PID #{existing.pid})" }
             next
           end
-          # Stale entry, clean up
+          remove_server_input(key)
           state.servers.delete(key)
         end
 
@@ -121,7 +128,14 @@ module Shards
 
     struct ServerStatusInfo
       getter name : String
-      getter running : Bool
+      # Returns whether the server was running at the last status check.
+      getter? running : Bool
+
+      # Retains the existing status reader for callers of the original API.
+      def running : Bool
+        running?
+      end
+
       getter pid : Int64?
       getter transport : String
       getter started_at : Time?
@@ -144,6 +158,7 @@ module Shards
             started = Time.parse_iso8601(entry.started_at) rescue nil
             ServerStatusInfo.new(config.name, true, entry.pid, entry.transport, started)
           else
+            remove_server_input(key)
             state.servers.delete(key)
             stale_cleaned = true
             ServerStatusInfo.new(config.name, false, nil, config.transport, nil)
@@ -177,9 +192,9 @@ module Shards
           sleep 0.5.seconds
           current_size = File.size(log_path)
           if current_size > last_size
-            File.open(log_path) do |f|
-              f.seek(last_size)
-              while line = f.gets
+            File.open(log_path) do |log_file|
+              log_file.seek(last_size)
+              while line = log_file.gets
                 puts line
               end
             end
@@ -249,6 +264,67 @@ module Shards
 
     # --- Process lifecycle ---
 
+    # CreateProcess inherits every inheritable handle, including a caller's
+    # capture pipes, even when the child's output is redirected to a log.
+    # Keep the original pipe private until the server has been spawned.
+    private def with_private_pipe(stream : IO::FileDescriptor, & : -> Process) : Process
+      {% if flag?(:win32) %}
+        handle = LibC::HANDLE.new(stream.fd)
+        return yield unless LibC.GetFileType(handle) == LibC::FILE_TYPE_PIPE
+        if LibC.GetHandleInformation(handle, out flags) == 0
+          raise IO::Error.from_winerror("GetHandleInformation")
+        end
+        inherit = 1_u32 # HANDLE_FLAG_INHERIT
+        return yield if (flags & inherit).zero?
+        if LibC.SetHandleInformation(handle, inherit, 0_u32) == 0
+          raise IO::Error.from_winerror("SetHandleInformation")
+        end
+        begin
+          yield
+        ensure
+          if LibC.SetHandleInformation(handle, inherit, inherit) == 0
+            Log.warn(exception: IO::Error.from_winerror("SetHandleInformation")) { "Could not restore output pipe inheritance" }
+          end
+        end
+      {% else %}
+        yield
+      {% end %}
+    end
+
+    # Windows exposes an append-only input file in place of a Unix FIFO.
+    # Its reader owns the only pipe writer and exits with the managed server.
+    private def with_server_input(transport : String, runtime_dir : String, key : String, & : IO::FileDescriptor | Process::Redirect -> Process) : Process
+      return yield Process::Redirect::Close unless transport == "stdio"
+
+      {% if flag?(:win32) %}
+        executable = Process.executable_path || raise Error.new("Missing Minecart executable path")
+        endpoint = File.join(runtime_dir, "#{key}.stdin")
+        IO.pipe(read_blocking: true, write_blocking: true) do |reader, writer|
+          File.delete?(endpoint)
+          server = yield reader
+          begin
+            File.open(endpoint, "w+") do |requests|
+              Process.new(executable, ["--forward-mcp-input", server.pid.to_s],
+                input: requests, output: writer, error: Process::Redirect::Close)
+            end
+          rescue ex : IO::Error
+            server.terminate(graceful: false)
+            server.wait
+            File.delete?(endpoint)
+            raise ex
+          end
+          server
+        end
+      {% else %}
+        fifo = create_stdio_fifo(runtime_dir, key)
+        begin
+          yield fifo
+        ensure
+          fifo.close
+        end
+      {% end %}
+    end
+
     private def start_server(config : ServerConfig, state : StateFile)
       key = sanitize_name(config.name)
       runtime_dir = runtime_directory
@@ -259,29 +335,26 @@ module Shards
 
       # Truncate log file
       log_path = File.join(runtime_dir, "#{key}.log")
-      log_file = File.open(log_path, "w")
-
       Log.info { "Starting #{config.name}: #{cmd} #{cmd_args.join(' ')}" }
 
-      # For stdio servers, create a FIFO for stdin so the process stays
-      # alive after the parent exits. Opening the FIFO as read+write
-      # prevents EOF when no writers are connected.
-      input_io = if config.transport == "stdio"
-                   create_stdio_fifo(runtime_dir, key)
-                 else
-                   Process::Redirect::Close
-                 end
-
       env = config.env.empty? ? nil : config.env
-      process = Process.new(
-        cmd,
-        args: cmd_args,
-        input: input_io,
-        output: log_file,
-        error: log_file,
-        env: env,
-        chdir: path
-      )
+      process = File.open(log_path, "w") do |log_file|
+        with_private_pipe(STDOUT) do
+          with_private_pipe(STDERR) do
+            with_server_input(config.transport, runtime_dir, key) do |input_io|
+              Process.new(
+                cmd,
+                args: cmd_args,
+                input: input_io,
+                output: log_file,
+                error: log_file,
+                env: env,
+                chdir: path
+              )
+            end
+          end
+        end
+      end
 
       entry = ServerState.new(
         name: config.name,
@@ -298,9 +371,18 @@ module Shards
       Log.info { "Started #{config.name} (PID #{process.pid})" }
     end
 
+    # Keep the state entry available for retry if removing its input fails.
+    private def remove_server_input(key : String) : Nil
+      File.delete?(File.join(runtime_directory, "#{key}.stdin"))
+    end
+
     private def stop_server(entry : ServerState)
       pid = entry.pid
-      return unless process_alive?(pid)
+      key = sanitize_name(entry.name)
+      unless process_alive?(pid)
+        remove_server_input(key)
+        return
+      end
 
       Log.info { "Stopping #{entry.name} (PID #{pid})..." }
 
@@ -319,10 +401,7 @@ module Shards
         sleep 0.2.seconds
       end
 
-      # Clean up FIFO if present
-      key = sanitize_name(entry.name)
-      fifo_path = File.join(runtime_directory, "#{key}.stdin")
-      File.delete(fifo_path) if File.exists?(fifo_path)
+      remove_server_input(key)
 
       Log.info { "Stopped #{entry.name}" }
     end
@@ -418,15 +497,15 @@ module Shards
 
     private def resolve_single(configs : Array(ServerConfig), name : String) : ServerConfig
       # Try exact match first
-      if exact = configs.find { |c| c.name == name }
+      if exact = configs.find { |config| config.name == name }
         return exact
       end
 
       # Try partial match (just the server part after /)
-      matches = configs.select { |c|
-        parts = c.name.split("/")
+      matches = configs.select do |config|
+        parts = config.name.split("/")
         parts.size > 1 && parts.last == name
-      }
+      end
 
       case matches.size
       when 0
