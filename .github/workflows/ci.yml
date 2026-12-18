@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15-intel, macos-15]
+        os: [ubuntu-24.04, macos-15] # macOS: Apple Silicon only; Intel Macs are not supported (2026-12-18)
         crystal: [latest, nightly]
         include:
           - os: windows-2022
