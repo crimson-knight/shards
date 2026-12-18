@@ -27,6 +27,6 @@ targets:
   shards-alpha:
     main: src/shards.cr
 
-crystal: ">= 0.35.0, < 2.0.0"
+crystal: ">= 1.15.1, < 2.0.0"
 
 license: Apache-2.0

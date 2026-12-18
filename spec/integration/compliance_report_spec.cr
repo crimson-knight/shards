@@ -82,7 +82,7 @@ describe "compliance-report" do
       state_directory = Shards.state_directory_path(application_path)
       reports_directory = File.join(state_directory, "audit", "reports")
       Dir.exists?(reports_directory).should be_true
-      archived = Dir.glob(File.join(reports_directory, "*.json"))
+      archived = Dir.glob(Path[reports_directory, "*.json"].to_posix.to_s)
       archived.size.should be >= 1
     end
   end

@@ -91,11 +91,11 @@ describe "diff command" do
     with_shard({dependencies: {web: "*"}}) do
       run "minecart install --no-color"
       # Initialize a git repo so the git show command has somewhere to look
-      run "git init 2>&1"
-      run "git config user.email test@test.com 2>&1"
-      run "git config user.name Test 2>&1"
+      run "git init"
+      run "git config user.email test@test.com"
+      run "git config user.name Test"
       ex = expect_raises(FailedCommand) do
-        run "minecart diff --from=nonexistent_ref_abc123 --to=current --no-color 2>&1"
+        run "minecart diff --from=nonexistent_ref_abc123 --to=current --no-color"
       end
       (ex.stdout + ex.stderr).should contain("Could not read")
     end

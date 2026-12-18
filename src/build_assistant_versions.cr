@@ -34,7 +34,10 @@ version_dirs.each_with_index do |version_dir, vi|
   files = walk_files(version_dir).sort
   files.each_with_index do |file, fi|
     relative = file.sub(version_dir, "")
-    # Ensure path starts with ./
+    # Removal lists and component filters use portable keys on every host.
+    {% if flag?(:win32) %}
+      relative = relative.tr("\\", "/")
+    {% end %}
     relative = ".#{relative}" unless relative.starts_with?("./")
     print ", " if fi > 0
     print "#{relative.inspect} => #{File.read(file).inspect}"

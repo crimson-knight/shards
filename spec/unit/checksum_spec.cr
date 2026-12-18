@@ -281,7 +281,17 @@ module Shards
           regular_checksum = Checksum.compute(path)
 
           File.chmod(script, 0o755)
-          Checksum.compute(path).should_not eq(regular_checksum)
+          {% if flag?(:win32) %}
+            # Windows chmod changes the read-only attribute, never the execute bit.
+            File.info(script).permissions.owner_execute?.should be_false
+            Checksum.compute(path).should eq(regular_checksum)
+            File.write(script, "echo changed")
+            Checksum.compute(path).should_not eq(regular_checksum)
+          {% else %}
+            Checksum.compute(path).should_not eq(regular_checksum)
+            File.chmod(script, 0o644)
+            Checksum.compute(path).should eq(regular_checksum)
+          {% end %}
         ensure
           Shards::Helpers.rm_rf(path)
         end
@@ -341,13 +351,20 @@ module Shards
           File.symlink("outside/real.txt", File.join(path, "filelink"))
           File.symlink("does/not/exist", File.join(path, "dangling"))
 
-          expected = "sha256:a6bc346dfc626c85b1249a5c5b9f2278290a668d1f789f3283e59df1e7c55da4"
+          # Windows stores backslashes in paths and link text, and run.sh is 100644.
+          if {{ flag?(:win32) }}
+            expected = "sha256:2c0b615479401fb540807b2195ab69be817b9010d631c152a0c13b79c6b6987b"
+            expected_v2 = "sha256-v2:b8e93709a02fd94c7cee7939b7adf596455c5e1716c0b2a6be41afd091bcb599"
+          else
+            expected = "sha256:a6bc346dfc626c85b1249a5c5b9f2278290a668d1f789f3283e59df1e7c55da4"
+            expected_v2 = "sha256-v2:0c0eb6bb42dd9c2ab5a2e31e95ea09596cc211dad2ad60bde84b236721602c01"
+          end
           Checksum.compute_legacy_sha256(path).should eq(expected)
           Checksum.verify(path, expected).should be_true
           # Worked out from the documented sha256-v2 rule (mode NUL path NUL size NUL bytes,
           # entries in path order) by an independent implementation, so the digest engine
           # under Checksum can change only if lock values stay byte for byte the same.
-          Checksum.compute(path).should eq("sha256-v2:0c0eb6bb42dd9c2ab5a2e31e95ea09596cc211dad2ad60bde84b236721602c01")
+          Checksum.compute(path).should eq(expected_v2)
         ensure
           Shards::Helpers.rm_rf(path)
         end
