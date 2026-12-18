@@ -12,9 +12,8 @@
 
 ### `checksum_for(version : Version) : String`
 
-Hash the commit's root tree object from the Git mirror. This is stable
-across machines and does not depend on installed files or postinstall
-output.
+The commit's root tree id from the Git mirror, used to verify legacy
+`git-tree:` lock entries. New lock entries record `sha256:` instead.
 
 ### `commit_sha1_at(ref : GitRef)`
 

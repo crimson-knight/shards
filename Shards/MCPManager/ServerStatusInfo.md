@@ -12,6 +12,12 @@
 
 ### `running`
 
+Retains the existing status reader for callers of the original API.
+
+### `running?`
+
+Returns whether the server was running at the last status check.
+
 ### `started_at`
 
 ### `transport`

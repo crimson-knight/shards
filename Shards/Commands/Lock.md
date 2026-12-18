@@ -2,5 +2,5 @@
 
 ## Instance Methods
 
-### `run(shards : Array(String), print = false, update = false, rekey = false)`
+### `run(shards : Array(String), print = false, update = false, rekey = false, update_checksums = false)`
 

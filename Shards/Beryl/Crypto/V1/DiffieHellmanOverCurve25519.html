@@ -1,0 +1,2532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="">
+<meta name="crystal_docs.project_name" content="Ashard">
+
+
+    <link rel="canonical" href="https://crimson-knight.github.io/shards/Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519.html">
+
+<link href="../../../../css/style.css" rel="stylesheet" type="text/css" />
+<script type="text/javascript" src="../../../../js/doc.js"></script>
+
+  <meta name="repository-name" content="Ashard">
+  <title>Shards::Beryl::Crypto::V1::DiffieHellmanOverCurve25519 - Ashard</title>
+  <script type="text/javascript">
+    CrystalDocs.base_path = "../../../../";
+  </script>
+</head>
+<body>
+
+<svg class="hidden">
+  <symbol id="octicon-link" viewBox="0 0 16 16">
+    <path fill="currentColor" fill-rule="evenodd" d="M4 9h1v1H4c-1.5 0-3-1.69-3-3.5S2.55 3 4 3h4c1.45 0 3 1.69 3 3.5 0 1.41-.91 2.72-2 3.25V8.59c.58-.45 1-1.27 1-2.09C10 5.22 8.98 4 8 4H4c-.98 0-2 1.22-2 2.5S3 9 4 9zm9-3h-1v1h1c1 0 2 1.22 2 2.5S13.98 12 13 12H9c-.98 0-2-1.22-2-2.5 0-.83.42-1.64 1-2.09V6.25c-1.09.53-2 1.84-2 3.25C6 11.31 7.55 13 9 13h4c1.45 0 3-1.69 3-3.5S14.5 6 13 6z"></path>
+  </symbol>
+</svg>
+<input type="checkbox" id="sidebar-btn">
+<label for="sidebar-btn" id="sidebar-btn-label">
+  <svg class="open" xmlns="http://www.w3.org/2000/svg" height="2em" width="2em" viewBox="0 0 512 512"><title>Open Sidebar</title><path fill="currentColor" d="M80 96v64h352V96H80zm0 112v64h352v-64H80zm0 112v64h352v-64H80z"></path></svg>
+  <svg class="close" xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 512 512"><title>Close Sidebar</title><path fill="currentColor" d="m118.6 73.4-45.2 45.2L210.7 256 73.4 393.4l45.2 45.2L256 301.3l137.4 137.3 45.2-45.2L301.3 256l137.3-137.4-45.2-45.2L256 210.7Z"></path></svg>
+</label>
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="search-box">
+      <input type="search" class="search-input" placeholder="Search..." spellcheck="false" aria-label="Search">
+    </div>
+
+    <div class="project-summary">
+      <h1 class="project-name">
+        <a href="../../../../index.html">
+          Ashard
+        </a>
+      </h1>
+
+      <span class="project-version">
+        
+      </span>
+    </div>
+  </div>
+
+  <div class="search-results hidden">
+    <ul class="search-list"></ul>
+  </div>
+
+  <div class="types-list">
+    <ul>
+  
+  <li class=" " data-id="Ashard/toplevel" data-name="top level namespace">
+      <a href="../../../../toplevel.html">Top Level Namespace</a>
+      
+    </li>
+  
+  <li class="parent open current" data-id="Ashard/Shards" data-name="shards">
+      <a href="../../../../Shards.html">Shards</a>
+      
+        <ul>
+  
+  <li class="parent " data-id="Ashard/Shards/AIDocsInfo" data-name="shards::aidocsinfo">
+      <a href="../../../../Shards/AIDocsInfo.html">AIDocsInfo</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
+      <a href="../../../../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/ShardEntry" data-name="shards::aidocsinfo::shardentry">
+      <a href="../../../../Shards/AIDocsInfo/ShardEntry.html">ShardEntry</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/AIDocsInstaller" data-name="shards::aidocsinstaller">
+      <a href="../../../../Shards/AIDocsInstaller.html">AIDocsInstaller</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Any" data-name="shards::any">
+      <a href="../../../../Shards/Any.html">Any</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/AssistantConfig" data-name="shards::assistantconfig">
+      <a href="../../../../Shards/AssistantConfig.html">AssistantConfig</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/AssistantConfigInfo" data-name="shards::assistantconfiginfo">
+      <a href="../../../../Shards/AssistantConfigInfo.html">AssistantConfigInfo</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/AssistantVersions" data-name="shards::assistantversions">
+      <a href="../../../../Shards/AssistantVersions.html">AssistantVersions</a>
+      
+    </li>
+  
+  <li class="parent open current" data-id="Ashard/Shards/Beryl" data-name="shards::beryl">
+      <a href="../../../../Shards/Beryl.html">Beryl</a>
+      
+        <ul>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates" data-name="shards::beryl::certificates">
+      <a href="../../../../Shards/Beryl/Certificates.html">Certificates</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/AuthorityKeyIdentifier" data-name="shards::beryl::certificates::authoritykeyidentifier">
+      <a href="../../../../Shards/Beryl/Certificates/AuthorityKeyIdentifier.html">AuthorityKeyIdentifier</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/BasicConstraints" data-name="shards::beryl::certificates::basicconstraints">
+      <a href="../../../../Shards/Beryl/Certificates/BasicConstraints.html">BasicConstraints</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/Certificate" data-name="shards::beryl::certificates::certificate">
+      <a href="../../../../Shards/Beryl/Certificates/Certificate.html">Certificate</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/Certificate/DER" data-name="shards::beryl::certificates::certificate::der">
+      <a href="../../../../Shards/Beryl/Certificates/Certificate/DER.html">DER</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/CertificateRevocationList" data-name="shards::beryl::certificates::certificaterevocationlist">
+      <a href="../../../../Shards/Beryl/Certificates/CertificateRevocationList.html">CertificateRevocationList</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/CertificateRevocationList/DER" data-name="shards::beryl::certificates::certificaterevocationlist::der">
+      <a href="../../../../Shards/Beryl/Certificates/CertificateRevocationList/DER.html">DER</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/CertificateRevocationList/Entry" data-name="shards::beryl::certificates::certificaterevocationlist::entry">
+      <a href="../../../../Shards/Beryl/Certificates/CertificateRevocationList/Entry.html">Entry</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/ChainVerification" data-name="shards::beryl::certificates::chainverification">
+      <a href="../../../../Shards/Beryl/Certificates/ChainVerification.html">ChainVerification</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/ChainVerification/Limits" data-name="shards::beryl::certificates::chainverification::limits">
+      <a href="../../../../Shards/Beryl/Certificates/ChainVerification/Limits.html">Limits</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/DistinguishedName" data-name="shards::beryl::certificates::distinguishedname">
+      <a href="../../../../Shards/Beryl/Certificates/DistinguishedName.html">DistinguishedName</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/DistinguishedName/Attribute" data-name="shards::beryl::certificates::distinguishedname::attribute">
+      <a href="../../../../Shards/Beryl/Certificates/DistinguishedName/Attribute.html">Attribute</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/Error" data-name="shards::beryl::certificates::error">
+      <a href="../../../../Shards/Beryl/Certificates/Error.html">Error</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/Extension" data-name="shards::beryl::certificates::extension">
+      <a href="../../../../Shards/Beryl/Certificates/Extension.html">Extension</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/FailureReason" data-name="shards::beryl::certificates::failurereason">
+      <a href="../../../../Shards/Beryl/Certificates/FailureReason.html">FailureReason</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/GeneralName" data-name="shards::beryl::certificates::generalname">
+      <a href="../../../../Shards/Beryl/Certificates/GeneralName.html">GeneralName</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/GeneralName/Kind" data-name="shards::beryl::certificates::generalname::kind">
+      <a href="../../../../Shards/Beryl/Certificates/GeneralName/Kind.html">Kind</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/KeyUsage" data-name="shards::beryl::certificates::keyusage">
+      <a href="../../../../Shards/Beryl/Certificates/KeyUsage.html">KeyUsage</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/MalformedCertificate" data-name="shards::beryl::certificates::malformedcertificate">
+      <a href="../../../../Shards/Beryl/Certificates/MalformedCertificate.html">MalformedCertificate</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/NameConstraintCheck" data-name="shards::beryl::certificates::nameconstraintcheck">
+      <a href="../../../../Shards/Beryl/Certificates/NameConstraintCheck.html">NameConstraintCheck</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/NameConstraintCheck/BudgetExhausted" data-name="shards::beryl::certificates::nameconstraintcheck::budgetexhausted">
+      <a href="../../../../Shards/Beryl/Certificates/NameConstraintCheck/BudgetExhausted.html">BudgetExhausted</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/NameConstraints" data-name="shards::beryl::certificates::nameconstraints">
+      <a href="../../../../Shards/Beryl/Certificates/NameConstraints.html">NameConstraints</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/ObjectIdentifiers" data-name="shards::beryl::certificates::objectidentifiers">
+      <a href="../../../../Shards/Beryl/Certificates/ObjectIdentifiers.html">ObjectIdentifiers</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/ObjectIdentifiers/OID" data-name="shards::beryl::certificates::objectidentifiers::oid">
+      <a href="../../../../Shards/Beryl/Certificates/ObjectIdentifiers/OID.html">OID</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/PolicyConstraints" data-name="shards::beryl::certificates::policyconstraints">
+      <a href="../../../../Shards/Beryl/Certificates/PolicyConstraints.html">PolicyConstraints</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/PrivateKeyFile" data-name="shards::beryl::certificates::privatekeyfile">
+      <a href="../../../../Shards/Beryl/Certificates/PrivateKeyFile.html">PrivateKeyFile</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/PrivateKeyFile/DER" data-name="shards::beryl::certificates::privatekeyfile::der">
+      <a href="../../../../Shards/Beryl/Certificates/PrivateKeyFile/DER.html">DER</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/PublicSuffixList" data-name="shards::beryl::certificates::publicsuffixlist">
+      <a href="../../../../Shards/Beryl/Certificates/PublicSuffixList.html">PublicSuffixList</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/PublicSuffixList/Rules" data-name="shards::beryl::certificates::publicsuffixlist::rules">
+      <a href="../../../../Shards/Beryl/Certificates/PublicSuffixList/Rules.html">Rules</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/Purpose" data-name="shards::beryl::certificates::purpose">
+      <a href="../../../../Shards/Beryl/Certificates/Purpose.html">Purpose</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/ServiceIdentity" data-name="shards::beryl::certificates::serviceidentity">
+      <a href="../../../../Shards/Beryl/Certificates/ServiceIdentity.html">ServiceIdentity</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Certificates/SignatureAlgorithm" data-name="shards::beryl::certificates::signaturealgorithm">
+      <a href="../../../../Shards/Beryl/Certificates/SignatureAlgorithm.html">SignatureAlgorithm</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/SignatureAlgorithm/HashFunction" data-name="shards::beryl::certificates::signaturealgorithm::hashfunction">
+      <a href="../../../../Shards/Beryl/Certificates/SignatureAlgorithm/HashFunction.html">HashFunction</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/SignatureAlgorithm/Scheme" data-name="shards::beryl::certificates::signaturealgorithm::scheme">
+      <a href="../../../../Shards/Beryl/Certificates/SignatureAlgorithm/Scheme.html">Scheme</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/SigningKey" data-name="shards::beryl::certificates::signingkey">
+      <a href="../../../../Shards/Beryl/Certificates/SigningKey.html">SigningKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/SubjectPublicKeyInfo" data-name="shards::beryl::certificates::subjectpublickeyinfo">
+      <a href="../../../../Shards/Beryl/Certificates/SubjectPublicKeyInfo.html">SubjectPublicKeyInfo</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/TrustStore" data-name="shards::beryl::certificates::truststore">
+      <a href="../../../../Shards/Beryl/Certificates/TrustStore.html">TrustStore</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/UnsupportedKey" data-name="shards::beryl::certificates::unsupportedkey">
+      <a href="../../../../Shards/Beryl/Certificates/UnsupportedKey.html">UnsupportedKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/VerificationFailed" data-name="shards::beryl::certificates::verificationfailed">
+      <a href="../../../../Shards/Beryl/Certificates/VerificationFailed.html">VerificationFailed</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Certificates/VerificationKey" data-name="shards::beryl::certificates::verificationkey">
+      <a href="../../../../Shards/Beryl/Certificates/VerificationKey.html">VerificationKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent open current" data-id="Ashard/Shards/Beryl/Crypto" data-name="shards::beryl::crypto">
+      <a href="../../../../Shards/Beryl/Crypto.html">Crypto</a>
+      
+        <ul>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Crypto/Compatibility" data-name="shards::beryl::crypto::compatibility">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility.html">Compatibility</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/AdvancedEncryptionStandardInCipherBlockChainingMode" data-name="shards::beryl::crypto::compatibility::advancedencryptionstandardincipherblockchainingmode">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/AdvancedEncryptionStandardInCipherBlockChainingMode.html">AdvancedEncryptionStandardInCipherBlockChainingMode</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/AESCBC" data-name="shards::beryl::crypto::compatibility::aescbc">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/AESCBC.html">AESCBC</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/MD5" data-name="shards::beryl::crypto::compatibility::md5">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/MD5.html">MD5</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/MessageDigest5" data-name="shards::beryl::crypto::compatibility::messagedigest5">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/MessageDigest5.html">MessageDigest5</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/PasswordBasedKeyDerivationFunction2" data-name="shards::beryl::crypto::compatibility::passwordbasedkeyderivationfunction2(d)">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/PasswordBasedKeyDerivationFunction2.html">PasswordBasedKeyDerivationFunction2</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/PBKDF2" data-name="shards::beryl::crypto::compatibility::pbkdf2">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/PBKDF2.html">PBKDF2</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/SecureHashAlgorithm1" data-name="shards::beryl::crypto::compatibility::securehashalgorithm1">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/SecureHashAlgorithm1.html">SecureHashAlgorithm1</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Compatibility/SHA1" data-name="shards::beryl::crypto::compatibility::sha1">
+      <a href="../../../../Shards/Beryl/Crypto/Compatibility/SHA1.html">SHA1</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/DerivedKeySizeIsNegative" data-name="shards::beryl::crypto::derivedkeysizeisnegative">
+      <a href="../../../../Shards/Beryl/Crypto/DerivedKeySizeIsNegative.html">DerivedKeySizeIsNegative</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/DerivedKeyTooLong" data-name="shards::beryl::crypto::derivedkeytoolong">
+      <a href="../../../../Shards/Beryl/Crypto/DerivedKeyTooLong.html">DerivedKeyTooLong</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/Error" data-name="shards::beryl::crypto::error">
+      <a href="../../../../Shards/Beryl/Crypto/Error.html">Error</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/FaultInPrivateKeyOperation" data-name="shards::beryl::crypto::faultinprivatekeyoperation">
+      <a href="../../../../Shards/Beryl/Crypto/FaultInPrivateKeyOperation.html">FaultInPrivateKeyOperation</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/InvalidPrivateKey" data-name="shards::beryl::crypto::invalidprivatekey">
+      <a href="../../../../Shards/Beryl/Crypto/InvalidPrivateKey.html">InvalidPrivateKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/InvalidPublicKey" data-name="shards::beryl::crypto::invalidpublickey">
+      <a href="../../../../Shards/Beryl/Crypto/InvalidPublicKey.html">InvalidPublicKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/IterationCountTooSmall" data-name="shards::beryl::crypto::iterationcounttoosmall">
+      <a href="../../../../Shards/Beryl/Crypto/IterationCountTooSmall.html">IterationCountTooSmall</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/KeySizeMismatch" data-name="shards::beryl::crypto::keysizemismatch">
+      <a href="../../../../Shards/Beryl/Crypto/KeySizeMismatch.html">KeySizeMismatch</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/KeySizeNotSupported" data-name="shards::beryl::crypto::keysizenotsupported">
+      <a href="../../../../Shards/Beryl/Crypto/KeySizeNotSupported.html">KeySizeNotSupported</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/KeyWiped" data-name="shards::beryl::crypto::keywiped">
+      <a href="../../../../Shards/Beryl/Crypto/KeyWiped.html">KeyWiped</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/MalformedPrivateKey" data-name="shards::beryl::crypto::malformedprivatekey">
+      <a href="../../../../Shards/Beryl/Crypto/MalformedPrivateKey.html">MalformedPrivateKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/MessageTooLong" data-name="shards::beryl::crypto::messagetoolong">
+      <a href="../../../../Shards/Beryl/Crypto/MessageTooLong.html">MessageTooLong</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/MessageTooLongForModulus" data-name="shards::beryl::crypto::messagetoolongformodulus">
+      <a href="../../../../Shards/Beryl/Crypto/MessageTooLongForModulus.html">MessageTooLongForModulus</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/NonceSizeMismatch" data-name="shards::beryl::crypto::noncesizemismatch">
+      <a href="../../../../Shards/Beryl/Crypto/NonceSizeMismatch.html">NonceSizeMismatch</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/OutputSizeMismatch" data-name="shards::beryl::crypto::outputsizemismatch">
+      <a href="../../../../Shards/Beryl/Crypto/OutputSizeMismatch.html">OutputSizeMismatch</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/PublicExponentNotSupported" data-name="shards::beryl::crypto::publicexponentnotsupported">
+      <a href="../../../../Shards/Beryl/Crypto/PublicExponentNotSupported.html">PublicExponentNotSupported</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/SaltTooLongForModulus" data-name="shards::beryl::crypto::salttoolongformodulus">
+      <a href="../../../../Shards/Beryl/Crypto/SaltTooLongForModulus.html">SaltTooLongForModulus</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/TagSizeNotSupported" data-name="shards::beryl::crypto::tagsizenotsupported">
+      <a href="../../../../Shards/Beryl/Crypto/TagSizeNotSupported.html">TagSizeNotSupported</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/TruncatedTagTooShort" data-name="shards::beryl::crypto::truncatedtagtooshort">
+      <a href="../../../../Shards/Beryl/Crypto/TruncatedTagTooShort.html">TruncatedTagTooShort</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/UnsupportedProcessor" data-name="shards::beryl::crypto::unsupportedprocessor">
+      <a href="../../../../Shards/Beryl/Crypto/UnsupportedProcessor.html">UnsupportedProcessor</a>
+      
+    </li>
+  
+  <li class="parent open current" data-id="Ashard/Shards/Beryl/Crypto/V1" data-name="shards::beryl::crypto::v1">
+      <a href="../../../../Shards/Beryl/Crypto/V1.html">V1</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AdvancedEncryptionStandardInGaloisCounterMode" data-name="shards::beryl::crypto::v1::advancedencryptionstandardingaloiscountermode">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AdvancedEncryptionStandardInGaloisCounterMode.html">AdvancedEncryptionStandardInGaloisCounterMode</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AEAD" data-name="shards::beryl::crypto::v1::aead">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AEAD.html">AEAD</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AESGCM" data-name="shards::beryl::crypto::v1::aesgcm">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AESGCM.html">AESGCM</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AuthenticatedEncryption" data-name="shards::beryl::crypto::v1::authenticatedencryption">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AuthenticatedEncryption.html">AuthenticatedEncryption</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AuthenticatedEncryptionWithChaCha20AndPoly1305" data-name="shards::beryl::crypto::v1::authenticatedencryptionwithchacha20andpoly1305">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AuthenticatedEncryptionWithChaCha20AndPoly1305.html">AuthenticatedEncryptionWithChaCha20AndPoly1305</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/AuthenticatedEncryptionWithExtendedNonceChaCha20AndPoly1305" data-name="shards::beryl::crypto::v1::authenticatedencryptionwithextendednoncechacha20andpoly1305">
+      <a href="../../../../Shards/Beryl/Crypto/V1/AuthenticatedEncryptionWithExtendedNonceChaCha20AndPoly1305.html">AuthenticatedEncryptionWithExtendedNonceChaCha20AndPoly1305</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/BlockHashFunction" data-name="shards::beryl::crypto::v1::blockhashfunction">
+      <a href="../../../../Shards/Beryl/Crypto/V1/BlockHashFunction.html">BlockHashFunction</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/ChaCha20Poly1305" data-name="shards::beryl::crypto::v1::chacha20poly1305">
+      <a href="../../../../Shards/Beryl/Crypto/V1/ChaCha20Poly1305.html">ChaCha20Poly1305</a>
+      
+    </li>
+  
+  <li class="parent open current" data-id="Ashard/Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519" data-name="shards::beryl::crypto::v1::diffiehellmanovercurve25519">
+      <a href="../../../../Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519.html">DiffieHellmanOverCurve25519</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519/PrivateKey" data-name="shards::beryl::crypto::v1::diffiehellmanovercurve25519::privatekey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519/PrivateKey.html">PrivateKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519/PublicKey" data-name="shards::beryl::crypto::v1::diffiehellmanovercurve25519::publickey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519/PublicKey.html">PublicKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/Ed25519" data-name="shards::beryl::crypto::v1::ed25519">
+      <a href="../../../../Shards/Beryl/Crypto/V1/Ed25519.html">Ed25519</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519" data-name="shards::beryl::crypto::v1::edwardscurvesignaturesovercurve25519">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519.html">EdwardsCurveSignaturesOverCurve25519</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519/SigningKey" data-name="shards::beryl::crypto::v1::edwardscurvesignaturesovercurve25519::signingkey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519/SigningKey.html">SigningKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519/VerificationKey" data-name="shards::beryl::crypto::v1::edwardscurvesignaturesovercurve25519::verificationkey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EdwardsCurveSignaturesOverCurve25519/VerificationKey.html">VerificationKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Crypto/V1/EllipticCurveP256" data-name="shards::beryl::crypto::v1::ellipticcurvep256">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EllipticCurveP256.html">EllipticCurveP256</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/EllipticCurveP256/PrivateKey" data-name="shards::beryl::crypto::v1::ellipticcurvep256::privatekey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EllipticCurveP256/PrivateKey.html">PrivateKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/EllipticCurveP256/PublicKey" data-name="shards::beryl::crypto::v1::ellipticcurvep256::publickey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EllipticCurveP256/PublicKey.html">PublicKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Crypto/V1/EllipticCurveP384" data-name="shards::beryl::crypto::v1::ellipticcurvep384">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EllipticCurveP384.html">EllipticCurveP384</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/EllipticCurveP384/PublicKey" data-name="shards::beryl::crypto::v1::ellipticcurvep384::publickey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/EllipticCurveP384/PublicKey.html">PublicKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/HashBasedKeyDerivationFunction" data-name="shards::beryl::crypto::v1::hashbasedkeyderivationfunction(d)">
+      <a href="../../../../Shards/Beryl/Crypto/V1/HashBasedKeyDerivationFunction.html">HashBasedKeyDerivationFunction</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/HashBasedMessageAuthenticationCode" data-name="shards::beryl::crypto::v1::hashbasedmessageauthenticationcode(d)">
+      <a href="../../../../Shards/Beryl/Crypto/V1/HashBasedMessageAuthenticationCode.html">HashBasedMessageAuthenticationCode</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/HKDF" data-name="shards::beryl::crypto::v1::hkdf">
+      <a href="../../../../Shards/Beryl/Crypto/V1/HKDF.html">HKDF</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/HMAC" data-name="shards::beryl::crypto::v1::hmac">
+      <a href="../../../../Shards/Beryl/Crypto/V1/HMAC.html">HMAC</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/P256" data-name="shards::beryl::crypto::v1::p256">
+      <a href="../../../../Shards/Beryl/Crypto/V1/P256.html">P256</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/P384" data-name="shards::beryl::crypto::v1::p384">
+      <a href="../../../../Shards/Beryl/Crypto/V1/P384.html">P384</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Crypto/V1/RivestShamirAdleman" data-name="shards::beryl::crypto::v1::rivestshamiradleman">
+      <a href="../../../../Shards/Beryl/Crypto/V1/RivestShamirAdleman.html">RivestShamirAdleman</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/RivestShamirAdleman/PrivateKey" data-name="shards::beryl::crypto::v1::rivestshamiradleman::privatekey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/RivestShamirAdleman/PrivateKey.html">PrivateKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/RivestShamirAdleman/PublicKey" data-name="shards::beryl::crypto::v1::rivestshamiradleman::publickey">
+      <a href="../../../../Shards/Beryl/Crypto/V1/RivestShamirAdleman/PublicKey.html">PublicKey</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/RSA" data-name="shards::beryl::crypto::v1::rsa">
+      <a href="../../../../Shards/Beryl/Crypto/V1/RSA.html">RSA</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith224BitDigest" data-name="shards::beryl::crypto::v1::securehashwith224bitdigest">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith224BitDigest.html">SecureHashWith224BitDigest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith256BitDigest" data-name="shards::beryl::crypto::v1::securehashwith256bitdigest">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith256BitDigest.html">SecureHashWith256BitDigest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith32BitWords" data-name="shards::beryl::crypto::v1::securehashwith32bitwords">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith32BitWords.html">SecureHashWith32BitWords</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith384BitDigest" data-name="shards::beryl::crypto::v1::securehashwith384bitdigest">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith384BitDigest.html">SecureHashWith384BitDigest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith512BitDigest" data-name="shards::beryl::crypto::v1::securehashwith512bitdigest">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith512BitDigest.html">SecureHashWith512BitDigest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith512BitStateAnd256BitDigest" data-name="shards::beryl::crypto::v1::securehashwith512bitstateand256bitdigest">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith512BitStateAnd256BitDigest.html">SecureHashWith512BitStateAnd256BitDigest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SecureHashWith64BitWords" data-name="shards::beryl::crypto::v1::securehashwith64bitwords">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SecureHashWith64BitWords.html">SecureHashWith64BitWords</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SHA224" data-name="shards::beryl::crypto::v1::sha224">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SHA224.html">SHA224</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SHA256" data-name="shards::beryl::crypto::v1::sha256">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SHA256.html">SHA256</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SHA384" data-name="shards::beryl::crypto::v1::sha384">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SHA384.html">SHA384</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SHA512" data-name="shards::beryl::crypto::v1::sha512">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SHA512.html">SHA512</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SHA512_256" data-name="shards::beryl::crypto::v1::sha512_256">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SHA512_256.html">SHA512_256</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/SignatureFormat" data-name="shards::beryl::crypto::v1::signatureformat">
+      <a href="../../../../Shards/Beryl/Crypto/V1/SignatureFormat.html">SignatureFormat</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/X25519" data-name="shards::beryl::crypto::v1::x25519">
+      <a href="../../../../Shards/Beryl/Crypto/V1/X25519.html">X25519</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Crypto/V1/XChaCha20Poly1305" data-name="shards::beryl::crypto::v1::xchacha20poly1305">
+      <a href="../../../../Shards/Beryl/Crypto/V1/XChaCha20Poly1305.html">XChaCha20Poly1305</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Encoding" data-name="shards::beryl::encoding">
+      <a href="../../../../Shards/Beryl/Encoding.html">Encoding</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DER" data-name="shards::beryl::encoding::der">
+      <a href="../../../../Shards/Beryl/Encoding/DER.html">DER</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules" data-name="shards::beryl::encoding::distinguishedencodingrules">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules.html">DistinguishedEncodingRules</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/BitString" data-name="shards::beryl::encoding::distinguishedencodingrules::bitstring">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/BitString.html">BitString</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/Element" data-name="shards::beryl::encoding::distinguishedencodingrules::element">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/Element.html">Element</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/Limits" data-name="shards::beryl::encoding::distinguishedencodingrules::limits">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/Limits.html">Limits</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/ObjectIdentifier" data-name="shards::beryl::encoding::distinguishedencodingrules::objectidentifier">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/ObjectIdentifier.html">ObjectIdentifier</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/Reader" data-name="shards::beryl::encoding::distinguishedencodingrules::reader">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/Reader.html">Reader</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/Tag" data-name="shards::beryl::encoding::distinguishedencodingrules::tag">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/Tag.html">Tag</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/DistinguishedEncodingRules/TagClass" data-name="shards::beryl::encoding::distinguishedencodingrules::tagclass">
+      <a href="../../../../Shards/Beryl/Encoding/DistinguishedEncodingRules/TagClass.html">TagClass</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/Error" data-name="shards::beryl::encoding::error">
+      <a href="../../../../Shards/Beryl/Encoding/Error.html">Error</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/LimitExceeded" data-name="shards::beryl::encoding::limitexceeded">
+      <a href="../../../../Shards/Beryl/Encoding/LimitExceeded.html">LimitExceeded</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/MalformedEncoding" data-name="shards::beryl::encoding::malformedencoding">
+      <a href="../../../../Shards/Beryl/Encoding/MalformedEncoding.html">MalformedEncoding</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/PEM" data-name="shards::beryl::encoding::pem">
+      <a href="../../../../Shards/Beryl/Encoding/PEM.html">PEM</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/Encoding/PrivacyEnhancedMail" data-name="shards::beryl::encoding::privacyenhancedmail">
+      <a href="../../../../Shards/Beryl/Encoding/PrivacyEnhancedMail.html">PrivacyEnhancedMail</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Encoding/PrivacyEnhancedMail/Block" data-name="shards::beryl::encoding::privacyenhancedmail::block">
+      <a href="../../../../Shards/Beryl/Encoding/PrivacyEnhancedMail/Block.html">Block</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/Error" data-name="shards::beryl::error">
+      <a href="../../../../Shards/Beryl/Error.html">Error</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS" data-name="shards::beryl::tls">
+      <a href="../../../../Shards/Beryl/TLS.html">TLS</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/AlertDescription" data-name="shards::beryl::tls::alertdescription">
+      <a href="../../../../Shards/Beryl/TLS/AlertDescription.html">AlertDescription</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/AlertLevel" data-name="shards::beryl::tls::alertlevel">
+      <a href="../../../../Shards/Beryl/TLS/AlertLevel.html">AlertLevel</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/CertificateRejected" data-name="shards::beryl::tls::certificaterejected">
+      <a href="../../../../Shards/Beryl/TLS/CertificateRejected.html">CertificateRejected</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/CertificateVerifier" data-name="shards::beryl::tls::certificateverifier">
+      <a href="../../../../Shards/Beryl/TLS/CertificateVerifier.html">CertificateVerifier</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/CertifiedKey" data-name="shards::beryl::tls::certifiedkey">
+      <a href="../../../../Shards/Beryl/TLS/CertifiedKey.html">CertifiedKey</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/CipherSuite" data-name="shards::beryl::tls::ciphersuite">
+      <a href="../../../../Shards/Beryl/TLS/CipherSuite.html">CipherSuite</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/ClientHandshake" data-name="shards::beryl::tls::clienthandshake">
+      <a href="../../../../Shards/Beryl/TLS/ClientHandshake.html">ClientHandshake</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ClientHandshake/ExtensionCodec" data-name="shards::beryl::tls::clienthandshake::extensioncodec">
+      <a href="../../../../Shards/Beryl/TLS/ClientHandshake/ExtensionCodec.html">ExtensionCodec</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ClientHandshake/Offer" data-name="shards::beryl::tls::clienthandshake::offer">
+      <a href="../../../../Shards/Beryl/TLS/ClientHandshake/Offer.html">Offer</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ConnectionClosed" data-name="shards::beryl::tls::connectionclosed">
+      <a href="../../../../Shards/Beryl/TLS/ConnectionClosed.html">ConnectionClosed</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ConnectionFailed" data-name="shards::beryl::tls::connectionfailed">
+      <a href="../../../../Shards/Beryl/TLS/ConnectionFailed.html">ConnectionFailed</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ContentType" data-name="shards::beryl::tls::contenttype">
+      <a href="../../../../Shards/Beryl/TLS/ContentType.html">ContentType</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/Context" data-name="shards::beryl::tls::context">
+      <a href="../../../../Shards/Beryl/TLS/Context.html">Context</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Context/Client" data-name="shards::beryl::tls::context::client">
+      <a href="../../../../Shards/Beryl/TLS/Context/Client.html">Client</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Context/Server" data-name="shards::beryl::tls::context::server">
+      <a href="../../../../Shards/Beryl/TLS/Context/Server.html">Server</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Error" data-name="shards::beryl::tls::error">
+      <a href="../../../../Shards/Beryl/TLS/Error.html">Error</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ExtensionType" data-name="shards::beryl::tls::extensiontype">
+      <a href="../../../../Shards/Beryl/TLS/ExtensionType.html">ExtensionType</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/HandshakeOutcome" data-name="shards::beryl::tls::handshakeoutcome">
+      <a href="../../../../Shards/Beryl/TLS/HandshakeOutcome.html">HandshakeOutcome</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/HandshakeRandomness" data-name="shards::beryl::tls::handshakerandomness">
+      <a href="../../../../Shards/Beryl/TLS/HandshakeRandomness.html">HandshakeRandomness</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/HandshakeTimeout" data-name="shards::beryl::tls::handshaketimeout">
+      <a href="../../../../Shards/Beryl/TLS/HandshakeTimeout.html">HandshakeTimeout</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/HandshakeType" data-name="shards::beryl::tls::handshaketype">
+      <a href="../../../../Shards/Beryl/TLS/HandshakeType.html">HandshakeType</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/HashAlgorithm" data-name="shards::beryl::tls::hashalgorithm">
+      <a href="../../../../Shards/Beryl/TLS/HashAlgorithm.html">HashAlgorithm</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/InsecureVerifier" data-name="shards::beryl::tls::insecureverifier">
+      <a href="../../../../Shards/Beryl/TLS/InsecureVerifier.html">InsecureVerifier</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/KeyExchange" data-name="shards::beryl::tls::keyexchange">
+      <a href="../../../../Shards/Beryl/TLS/KeyExchange.html">KeyExchange</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/KeySchedule" data-name="shards::beryl::tls::keyschedule">
+      <a href="../../../../Shards/Beryl/TLS/KeySchedule.html">KeySchedule</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/KeyUpdateRequest" data-name="shards::beryl::tls::keyupdaterequest">
+      <a href="../../../../Shards/Beryl/TLS/KeyUpdateRequest.html">KeyUpdateRequest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Limits" data-name="shards::beryl::tls::limits">
+      <a href="../../../../Shards/Beryl/TLS/Limits.html">Limits</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/Messages" data-name="shards::beryl::tls::messages">
+      <a href="../../../../Shards/Beryl/TLS/Messages.html">Messages</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/CertificateEntry" data-name="shards::beryl::tls::messages::certificateentry">
+      <a href="../../../../Shards/Beryl/TLS/Messages/CertificateEntry.html">CertificateEntry</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/CertificateMessage" data-name="shards::beryl::tls::messages::certificatemessage">
+      <a href="../../../../Shards/Beryl/TLS/Messages/CertificateMessage.html">CertificateMessage</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/CertificateRequest" data-name="shards::beryl::tls::messages::certificaterequest">
+      <a href="../../../../Shards/Beryl/TLS/Messages/CertificateRequest.html">CertificateRequest</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/CertificateVerify" data-name="shards::beryl::tls::messages::certificateverify">
+      <a href="../../../../Shards/Beryl/TLS/Messages/CertificateVerify.html">CertificateVerify</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/ClientHello" data-name="shards::beryl::tls::messages::clienthello">
+      <a href="../../../../Shards/Beryl/TLS/Messages/ClientHello.html">ClientHello</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/EncryptedExtensions" data-name="shards::beryl::tls::messages::encryptedextensions">
+      <a href="../../../../Shards/Beryl/TLS/Messages/EncryptedExtensions.html">EncryptedExtensions</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/Extension" data-name="shards::beryl::tls::messages::extension">
+      <a href="../../../../Shards/Beryl/TLS/Messages/Extension.html">Extension</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/Messages/ExtensionCodec" data-name="shards::beryl::tls::messages::extensioncodec">
+      <a href="../../../../Shards/Beryl/TLS/Messages/ExtensionCodec.html">ExtensionCodec</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/ExtensionCodec/KeyShareEntry" data-name="shards::beryl::tls::messages::extensioncodec::keyshareentry">
+      <a href="../../../../Shards/Beryl/TLS/Messages/ExtensionCodec/KeyShareEntry.html">KeyShareEntry</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/ExtensionCodec/PskIdentity" data-name="shards::beryl::tls::messages::extensioncodec::pskidentity">
+      <a href="../../../../Shards/Beryl/TLS/Messages/ExtensionCodec/PskIdentity.html">PskIdentity</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/Finished" data-name="shards::beryl::tls::messages::finished">
+      <a href="../../../../Shards/Beryl/TLS/Messages/Finished.html">Finished</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/HasExtensions" data-name="shards::beryl::tls::messages::hasextensions">
+      <a href="../../../../Shards/Beryl/TLS/Messages/HasExtensions.html">HasExtensions</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/KeyUpdate" data-name="shards::beryl::tls::messages::keyupdate">
+      <a href="../../../../Shards/Beryl/TLS/Messages/KeyUpdate.html">KeyUpdate</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/MessageReader" data-name="shards::beryl::tls::messages::messagereader">
+      <a href="../../../../Shards/Beryl/TLS/Messages/MessageReader.html">MessageReader</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/MessageWriter" data-name="shards::beryl::tls::messages::messagewriter">
+      <a href="../../../../Shards/Beryl/TLS/Messages/MessageWriter.html">MessageWriter</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/NewSessionTicket" data-name="shards::beryl::tls::messages::newsessionticket">
+      <a href="../../../../Shards/Beryl/TLS/Messages/NewSessionTicket.html">NewSessionTicket</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Messages/ServerHello" data-name="shards::beryl::tls::messages::serverhello">
+      <a href="../../../../Shards/Beryl/TLS/Messages/ServerHello.html">ServerHello</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/NamedGroup" data-name="shards::beryl::tls::namedgroup">
+      <a href="../../../../Shards/Beryl/TLS/NamedGroup.html">NamedGroup</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/PeerAlert" data-name="shards::beryl::tls::peeralert">
+      <a href="../../../../Shards/Beryl/TLS/PeerAlert.html">PeerAlert</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ProtocolVersion" data-name="shards::beryl::tls::protocolversion">
+      <a href="../../../../Shards/Beryl/TLS/ProtocolVersion.html">ProtocolVersion</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/PskKeyExchangeMode" data-name="shards::beryl::tls::pskkeyexchangemode">
+      <a href="../../../../Shards/Beryl/TLS/PskKeyExchangeMode.html">PskKeyExchangeMode</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/RecordLayer" data-name="shards::beryl::tls::recordlayer">
+      <a href="../../../../Shards/Beryl/TLS/RecordLayer.html">RecordLayer</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/RecordProtection" data-name="shards::beryl::tls::recordprotection">
+      <a href="../../../../Shards/Beryl/TLS/RecordProtection.html">RecordProtection</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/SealedSessionState" data-name="shards::beryl::tls::sealedsessionstate">
+      <a href="../../../../Shards/Beryl/TLS/SealedSessionState.html">SealedSessionState</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Secp256r1Exchange" data-name="shards::beryl::tls::secp256r1exchange">
+      <a href="../../../../Shards/Beryl/TLS/Secp256r1Exchange.html">Secp256r1Exchange</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Server" data-name="shards::beryl::tls::server">
+      <a href="../../../../Shards/Beryl/TLS/Server.html">Server</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/ServerHandshake" data-name="shards::beryl::tls::serverhandshake">
+      <a href="../../../../Shards/Beryl/TLS/ServerHandshake.html">ServerHandshake</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/ServerHandshake/ExtensionCodec" data-name="shards::beryl::tls::serverhandshake::extensioncodec">
+      <a href="../../../../Shards/Beryl/TLS/ServerHandshake/ExtensionCodec.html">ExtensionCodec</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/SessionCache" data-name="shards::beryl::tls::sessioncache">
+      <a href="../../../../Shards/Beryl/TLS/SessionCache.html">SessionCache</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/SessionTicket" data-name="shards::beryl::tls::sessionticket">
+      <a href="../../../../Shards/Beryl/TLS/SessionTicket.html">SessionTicket</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/SignatureScheme" data-name="shards::beryl::tls::signaturescheme">
+      <a href="../../../../Shards/Beryl/TLS/SignatureScheme.html">SignatureScheme</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Beryl/TLS/Socket" data-name="shards::beryl::tls::socket">
+      <a href="../../../../Shards/Beryl/TLS/Socket.html">Socket</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Socket/Client" data-name="shards::beryl::tls::socket::client">
+      <a href="../../../../Shards/Beryl/TLS/Socket/Client.html">Client</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/Socket/Server" data-name="shards::beryl::tls::socket::server">
+      <a href="../../../../Shards/Beryl/TLS/Socket/Server.html">Server</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/TranscriptHash" data-name="shards::beryl::tls::transcripthash">
+      <a href="../../../../Shards/Beryl/TLS/TranscriptHash.html">TranscriptHash</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/UnauthenticatedAlert" data-name="shards::beryl::tls::unauthenticatedalert">
+      <a href="../../../../Shards/Beryl/TLS/UnauthenticatedAlert.html">UnauthenticatedAlert</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/VerifyMode" data-name="shards::beryl::tls::verifymode">
+      <a href="../../../../Shards/Beryl/TLS/VerifyMode.html">VerifyMode</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/WebPkiVerifier" data-name="shards::beryl::tls::webpkiverifier">
+      <a href="../../../../Shards/Beryl/TLS/WebPkiVerifier.html">WebPkiVerifier</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Beryl/TLS/X25519Exchange" data-name="shards::beryl::tls::x25519exchange">
+      <a href="../../../../Shards/Beryl/TLS/X25519Exchange.html">X25519Exchange</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ChangeLogger" data-name="shards::changelogger">
+      <a href="../../../../Shards/ChangeLogger.html">ChangeLogger</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Checksum" data-name="shards::checksum">
+      <a href="../../../../Shards/Checksum.html">Checksum</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ChecksumMismatch" data-name="shards::checksummismatch">
+      <a href="../../../../Shards/ChecksumMismatch.html">ChecksumMismatch</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ClaudeConfig" data-name="shards::claudeconfig">
+      <a href="../../../../Shards/ClaudeConfig.html">ClaudeConfig</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Command" data-name="shards::command">
+      <a href="../../../../Shards/Command.html">Command</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Commands" data-name="shards::commands">
+      <a href="../../../../Shards/Commands.html">Commands</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/AIDocs" data-name="shards::commands::aidocs">
+      <a href="../../../../Shards/Commands/AIDocs.html">AIDocs</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Assistant" data-name="shards::commands::assistant">
+      <a href="../../../../Shards/Commands/Assistant.html">Assistant</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Audit" data-name="shards::commands::audit">
+      <a href="../../../../Shards/Commands/Audit.html">Audit</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Build" data-name="shards::commands::build">
+      <a href="../../../../Shards/Commands/Build.html">Build</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Check" data-name="shards::commands::check">
+      <a href="../../../../Shards/Commands/Check.html">Check</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/ComplianceReport" data-name="shards::commands::compliancereport">
+      <a href="../../../../Shards/Commands/ComplianceReport.html">ComplianceReport</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Diff" data-name="shards::commands::diff">
+      <a href="../../../../Shards/Commands/Diff.html">Diff</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Commands/Docs" data-name="shards::commands::docs">
+      <a href="../../../../Shards/Commands/Docs.html">Docs</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Docs/AgentFileEntry" data-name="shards::commands::docs::agentfileentry">
+      <a href="../../../../Shards/Commands/Docs/AgentFileEntry.html">AgentFileEntry</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Init" data-name="shards::commands::init">
+      <a href="../../../../Shards/Commands/Init.html">Init</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Install" data-name="shards::commands::install">
+      <a href="../../../../Shards/Commands/Install.html">Install</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Licenses" data-name="shards::commands::licenses">
+      <a href="../../../../Shards/Commands/Licenses.html">Licenses</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/List" data-name="shards::commands::list">
+      <a href="../../../../Shards/Commands/List.html">List</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Lock" data-name="shards::commands::lock">
+      <a href="../../../../Shards/Commands/Lock.html">Lock</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/MCP" data-name="shards::commands::mcp">
+      <a href="../../../../Shards/Commands/MCP.html">MCP</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Outdated" data-name="shards::commands::outdated">
+      <a href="../../../../Shards/Commands/Outdated.html">Outdated</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Policy" data-name="shards::commands::policy">
+      <a href="../../../../Shards/Commands/Policy.html">Policy</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Prune" data-name="shards::commands::prune">
+      <a href="../../../../Shards/Commands/Prune.html">Prune</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Run" data-name="shards::commands::run">
+      <a href="../../../../Shards/Commands/Run.html">Run</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/RunScript" data-name="shards::commands::runscript">
+      <a href="../../../../Shards/Commands/RunScript.html">RunScript</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Commands/SBOM" data-name="shards::commands::sbom">
+      <a href="../../../../Shards/Commands/SBOM.html">SBOM</a>
+      
+        <ul>
+  
+  <li class="parent " data-id="Ashard/Shards/Commands/SBOM/CycloneDXComponent" data-name="shards::commands::sbom::cyclonedxcomponent">
+      <a href="../../../../Shards/Commands/SBOM/CycloneDXComponent.html">CycloneDXComponent</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/SBOM/CycloneDXComponent/Author" data-name="shards::commands::sbom::cyclonedxcomponent::author">
+      <a href="../../../../Shards/Commands/SBOM/CycloneDXComponent/Author.html">Author</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/SBOM/CycloneDXComponent/License" data-name="shards::commands::sbom::cyclonedxcomponent::license">
+      <a href="../../../../Shards/Commands/SBOM/CycloneDXComponent/License.html">License</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/SBOM/CycloneDXComponent/LicenseChoice" data-name="shards::commands::sbom::cyclonedxcomponent::licensechoice">
+      <a href="../../../../Shards/Commands/SBOM/CycloneDXComponent/LicenseChoice.html">LicenseChoice</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/SBOM/CycloneDXComponent/Reference" data-name="shards::commands::sbom::cyclonedxcomponent::reference">
+      <a href="../../../../Shards/Commands/SBOM/CycloneDXComponent/Reference.html">Reference</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Update" data-name="shards::commands::update">
+      <a href="../../../../Shards/Commands/Update.html">Update</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Commands/Version" data-name="shards::commands::version">
+      <a href="../../../../Shards/Commands/Version.html">Version</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Compliance" data-name="shards::compliance">
+      <a href="../../../../Shards/Compliance.html">Compliance</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/Attestation" data-name="shards::compliance::attestation">
+      <a href="../../../../Shards/Compliance/Attestation.html">Attestation</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/HtmlTemplate" data-name="shards::compliance::htmltemplate">
+      <a href="../../../../Shards/Compliance/HtmlTemplate.html">HtmlTemplate</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/ProjectInfo" data-name="shards::compliance::projectinfo">
+      <a href="../../../../Shards/Compliance/ProjectInfo.html">ProjectInfo</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/ReportBuilder" data-name="shards::compliance::reportbuilder">
+      <a href="../../../../Shards/Compliance/ReportBuilder.html">ReportBuilder</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/ReportData" data-name="shards::compliance::reportdata">
+      <a href="../../../../Shards/Compliance/ReportData.html">ReportData</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/ReportFormatter" data-name="shards::compliance::reportformatter">
+      <a href="../../../../Shards/Compliance/ReportFormatter.html">ReportFormatter</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/SectionData" data-name="shards::compliance::sectiondata">
+      <a href="../../../../Shards/Compliance/SectionData.html">SectionData</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/Summary" data-name="shards::compliance::summary">
+      <a href="../../../../Shards/Compliance/Summary.html">Summary</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Compliance/VulnerabilityCounts" data-name="shards::compliance::vulnerabilitycounts">
+      <a href="../../../../Shards/Compliance/VulnerabilityCounts.html">VulnerabilityCounts</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ComplianceMCPServer" data-name="shards::compliancemcpserver">
+      <a href="../../../../Shards/ComplianceMCPServer.html">ComplianceMCPServer</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Conflict" data-name="shards::conflict">
+      <a href="../../../../Shards/Conflict.html">Conflict</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/CrystalResolver" data-name="shards::crystalresolver">
+      <a href="../../../../Shards/CrystalResolver.html">CrystalResolver</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Dependency" data-name="shards::dependency">
+      <a href="../../../../Shards/Dependency.html">Dependency</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/DiffReport" data-name="shards::diffreport">
+      <a href="../../../../Shards/DiffReport.html">DiffReport</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Docs" data-name="shards::docs">
+      <a href="../../../../Shards/Docs.html">Docs</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/AIDocumentation" data-name="shards::docs::aidocumentation">
+      <a href="../../../../Shards/Docs/AIDocumentation.html">AIDocumentation</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/CLIReference" data-name="shards::docs::clireference">
+      <a href="../../../../Shards/Docs/CLIReference.html">CLIReference</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/DocsGeneration" data-name="shards::docs::docsgeneration">
+      <a href="../../../../Shards/Docs/DocsGeneration.html">DocsGeneration</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/MCPDistribution" data-name="shards::docs::mcpdistribution">
+      <a href="../../../../Shards/Docs/MCPDistribution.html">MCPDistribution</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/MCPLifecycle" data-name="shards::docs::mcplifecycle">
+      <a href="../../../../Shards/Docs/MCPLifecycle.html">MCPLifecycle</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/PostinstallScripts" data-name="shards::docs::postinstallscripts">
+      <a href="../../../../Shards/Docs/PostinstallScripts.html">PostinstallScripts</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/PublishingGuide" data-name="shards::docs::publishingguide">
+      <a href="../../../../Shards/Docs/PublishingGuide.html">PublishingGuide</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/SBOMGeneration" data-name="shards::docs::sbomgeneration">
+      <a href="../../../../Shards/Docs/SBOMGeneration.html">SBOMGeneration</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Docs/ShardYmlFormat" data-name="shards::docs::shardymlformat">
+      <a href="../../../../Shards/Docs/ShardYmlFormat.html">ShardYmlFormat</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Error" data-name="shards::error">
+      <a href="../../../../Shards/Error.html">Error</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/FossilBranchRef" data-name="shards::fossilbranchref">
+      <a href="../../../../Shards/FossilBranchRef.html">FossilBranchRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/FossilCommitRef" data-name="shards::fossilcommitref">
+      <a href="../../../../Shards/FossilCommitRef.html">FossilCommitRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/FossilRef" data-name="shards::fossilref">
+      <a href="../../../../Shards/FossilRef.html">FossilRef</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/FossilResolver" data-name="shards::fossilresolver">
+      <a href="../../../../Shards/FossilResolver.html">FossilResolver</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/FossilResolver/FossilVersion" data-name="shards::fossilresolver::fossilversion">
+      <a href="../../../../Shards/FossilResolver/FossilVersion.html">FossilVersion</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/FossilTagRef" data-name="shards::fossiltagref">
+      <a href="../../../../Shards/FossilTagRef.html">FossilTagRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/FossilTrunkRef" data-name="shards::fossiltrunkref">
+      <a href="../../../../Shards/FossilTrunkRef.html">FossilTrunkRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/GitBranchRef" data-name="shards::gitbranchref">
+      <a href="../../../../Shards/GitBranchRef.html">GitBranchRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/GitCommitRef" data-name="shards::gitcommitref">
+      <a href="../../../../Shards/GitCommitRef.html">GitCommitRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/GitHeadRef" data-name="shards::githeadref">
+      <a href="../../../../Shards/GitHeadRef.html">GitHeadRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/GitRef" data-name="shards::gitref">
+      <a href="../../../../Shards/GitRef.html">GitRef</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/GitResolver" data-name="shards::gitresolver">
+      <a href="../../../../Shards/GitResolver.html">GitResolver</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/GitResolver/GitVersion" data-name="shards::gitresolver::gitversion">
+      <a href="../../../../Shards/GitResolver/GitVersion.html">GitVersion</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/GitTagRef" data-name="shards::gittagref">
+      <a href="../../../../Shards/GitTagRef.html">GitTagRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HandProjectLockToScript" data-name="shards::handprojectlocktoscript">
+      <a href="../../../../Shards/HandProjectLockToScript.html">HandProjectLockToScript</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Helpers" data-name="shards::helpers">
+      <a href="../../../../Shards/Helpers.html">Helpers</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgBookmarkRef" data-name="shards::hgbookmarkref">
+      <a href="../../../../Shards/HgBookmarkRef.html">HgBookmarkRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgBranchRef" data-name="shards::hgbranchref">
+      <a href="../../../../Shards/HgBranchRef.html">HgBranchRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgCommitRef" data-name="shards::hgcommitref">
+      <a href="../../../../Shards/HgCommitRef.html">HgCommitRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgCurrentRef" data-name="shards::hgcurrentref">
+      <a href="../../../../Shards/HgCurrentRef.html">HgCurrentRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgRef" data-name="shards::hgref">
+      <a href="../../../../Shards/HgRef.html">HgRef</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/HgResolver" data-name="shards::hgresolver">
+      <a href="../../../../Shards/HgResolver.html">HgResolver</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/HgResolver/HgVersion" data-name="shards::hgresolver::hgversion">
+      <a href="../../../../Shards/HgResolver/HgVersion.html">HgVersion</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/HgTagRef" data-name="shards::hgtagref">
+      <a href="../../../../Shards/HgTagRef.html">HgTagRef</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/IgnoreRule" data-name="shards::ignorerule">
+      <a href="../../../../Shards/IgnoreRule.html">IgnoreRule</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Info" data-name="shards::info">
+      <a href="../../../../Shards/Info.html">Info</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/InstalledCopyChangedByScript" data-name="shards::installedcopychangedbyscript">
+      <a href="../../../../Shards/InstalledCopyChangedByScript.html">InstalledCopyChangedByScript</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
+      <a href="../../../../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
+      <a href="../../../../Shards/InvalidLock.html">InvalidLock</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LibEntryAddedByScript" data-name="shards::libentryaddedbyscript">
+      <a href="../../../../Shards/LibEntryAddedByScript.html">LibEntryAddedByScript</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/LicensePolicy" data-name="shards::licensepolicy">
+      <a href="../../../../Shards/LicensePolicy.html">LicensePolicy</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/DependencyResult" data-name="shards::licensepolicy::dependencyresult">
+      <a href="../../../../Shards/LicensePolicy/DependencyResult.html">DependencyResult</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/Override" data-name="shards::licensepolicy::override">
+      <a href="../../../../Shards/LicensePolicy/Override.html">Override</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/PolicyConfig" data-name="shards::licensepolicy::policyconfig">
+      <a href="../../../../Shards/LicensePolicy/PolicyConfig.html">PolicyConfig</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/PolicyReport" data-name="shards::licensepolicy::policyreport">
+      <a href="../../../../Shards/LicensePolicy/PolicyReport.html">PolicyReport</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/Summary" data-name="shards::licensepolicy::summary">
+      <a href="../../../../Shards/LicensePolicy/Summary.html">Summary</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LicensePolicy/Verdict" data-name="shards::licensepolicy::verdict">
+      <a href="../../../../Shards/LicensePolicy/Verdict.html">Verdict</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/LicenseScanner" data-name="shards::licensescanner">
+      <a href="../../../../Shards/LicenseScanner.html">LicenseScanner</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/LicenseScanner/ScanResult" data-name="shards::licensescanner::scanresult">
+      <a href="../../../../Shards/LicenseScanner/ScanResult.html">ScanResult</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Lock" data-name="shards::lock">
+      <a href="../../../../Shards/Lock.html">Lock</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LockConflict" data-name="shards::lockconflict">
+      <a href="../../../../Shards/LockConflict.html">LockConflict</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/LockfileDiffer" data-name="shards::lockfilediffer">
+      <a href="../../../../Shards/LockfileDiffer.html">LockfileDiffer</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/LockfileDiffer/Change" data-name="shards::lockfilediffer::change">
+      <a href="../../../../Shards/LockfileDiffer/Change.html">Change</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/LockfileDiffer/Status" data-name="shards::lockfilediffer::status">
+      <a href="../../../../Shards/LockfileDiffer/Status.html">Status</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/MCPManager" data-name="shards::mcpmanager">
+      <a href="../../../../Shards/MCPManager.html">MCPManager</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/MCPManager/ServerConfig" data-name="shards::mcpmanager::serverconfig">
+      <a href="../../../../Shards/MCPManager/ServerConfig.html">ServerConfig</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/MCPManager/ServerState" data-name="shards::mcpmanager::serverstate">
+      <a href="../../../../Shards/MCPManager/ServerState.html">ServerState</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/MCPManager/ServerStatusInfo" data-name="shards::mcpmanager::serverstatusinfo">
+      <a href="../../../../Shards/MCPManager/ServerStatusInfo.html">ServerStatusInfo</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/MCPManager/StateFile" data-name="shards::mcpmanager::statefile">
+      <a href="../../../../Shards/MCPManager/StateFile.html">StateFile</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/MissingLockChecksum" data-name="shards::missinglockchecksum">
+      <a href="../../../../Shards/MissingLockChecksum.html">MissingLockChecksum</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/MolinilloSolver" data-name="shards::molinillosolver">
+      <a href="../../../../Shards/MolinilloSolver.html">MolinilloSolver</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Override" data-name="shards::override">
+      <a href="../../../../Shards/Override.html">Override</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Package" data-name="shards::package">
+      <a href="../../../../Shards/Package.html">Package</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PackageScanResult" data-name="shards::packagescanresult">
+      <a href="../../../../Shards/PackageScanResult.html">PackageScanResult</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ParseError" data-name="shards::parseerror">
+      <a href="../../../../Shards/ParseError.html">ParseError</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PathNotRemoved" data-name="shards::pathnotremoved">
+      <a href="../../../../Shards/PathNotRemoved.html">PathNotRemoved</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PathResolver" data-name="shards::pathresolver">
+      <a href="../../../../Shards/PathResolver.html">PathResolver</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PinningChecker" data-name="shards::pinningchecker">
+      <a href="../../../../Shards/PinningChecker.html">PinningChecker</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PinningError" data-name="shards::pinningerror">
+      <a href="../../../../Shards/PinningError.html">PinningError</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Policy" data-name="shards::policy">
+      <a href="../../../../Shards/Policy.html">Policy</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/BlockedDep" data-name="shards::policy::blockeddep">
+      <a href="../../../../Shards/Policy/BlockedDep.html">BlockedDep</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/CustomRule" data-name="shards::policy::customrule">
+      <a href="../../../../Shards/Policy/CustomRule.html">CustomRule</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/DependencyRules" data-name="shards::policy::dependencyrules">
+      <a href="../../../../Shards/Policy/DependencyRules.html">DependencyRules</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/FreshnessRules" data-name="shards::policy::freshnessrules">
+      <a href="../../../../Shards/Policy/FreshnessRules.html">FreshnessRules</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/SecurityRules" data-name="shards::policy::securityrules">
+      <a href="../../../../Shards/Policy/SecurityRules.html">SecurityRules</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Policy/SourceRules" data-name="shards::policy::sourcerules">
+      <a href="../../../../Shards/Policy/SourceRules.html">SourceRules</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PolicyChecker" data-name="shards::policychecker">
+      <a href="../../../../Shards/PolicyChecker.html">PolicyChecker</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/PolicyReport" data-name="shards::policyreport">
+      <a href="../../../../Shards/PolicyReport.html">PolicyReport</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/PolicyReport/Severity" data-name="shards::policyreport::severity">
+      <a href="../../../../Shards/PolicyReport/Severity.html">Severity</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PolicyReport/Violation" data-name="shards::policyreport::violation">
+      <a href="../../../../Shards/PolicyReport/Violation.html">Violation</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/PostinstallInfo" data-name="shards::postinstallinfo">
+      <a href="../../../../Shards/PostinstallInfo.html">PostinstallInfo</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/PostinstallInfo/Entry" data-name="shards::postinstallinfo::entry">
+      <a href="../../../../Shards/PostinstallInfo/Entry.html">Entry</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/PurlGenerator" data-name="shards::purlgenerator">
+      <a href="../../../../Shards/PurlGenerator.html">PurlGenerator</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Ref" data-name="shards::ref">
+      <a href="../../../../Shards/Ref.html">Ref</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Requirement" data-name="shards::requirement">
+      <a href="../../../../Shards/Requirement.html">Requirement</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Resolver" data-name="shards::resolver">
+      <a href="../../../../Shards/Resolver.html">Resolver</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Script" data-name="shards::script">
+      <a href="../../../../Shards/Script.html">Script</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Script/Error" data-name="shards::script::error">
+      <a href="../../../../Shards/Script/Error.html">Error</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/ScriptLeftPathsBehind" data-name="shards::scriptleftpathsbehind">
+      <a href="../../../../Shards/ScriptLeftPathsBehind.html">ScriptLeftPathsBehind</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Severity" data-name="shards::severity">
+      <a href="../../../../Shards/Severity.html">Severity</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SHA256Digest" data-name="shards::sha256digest">
+      <a href="../../../../Shards/SHA256Digest.html">SHA256Digest</a>
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/SPDX" data-name="shards::spdx">
+      <a href="../../../../Shards/SPDX.html">SPDX</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/AndExpression" data-name="shards::spdx::andexpression">
+      <a href="../../../../Shards/SPDX/AndExpression.html">AndExpression</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/Category" data-name="shards::spdx::category">
+      <a href="../../../../Shards/SPDX/Category.html">Category</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/Expression" data-name="shards::spdx::expression">
+      <a href="../../../../Shards/SPDX/Expression.html">Expression</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/LicenseInfo" data-name="shards::spdx::licenseinfo">
+      <a href="../../../../Shards/SPDX/LicenseInfo.html">LicenseInfo</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/OrExpression" data-name="shards::spdx::orexpression">
+      <a href="../../../../Shards/SPDX/OrExpression.html">OrExpression</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/Parser" data-name="shards::spdx::parser">
+      <a href="../../../../Shards/SPDX/Parser.html">Parser</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/SimpleExpression" data-name="shards::spdx::simpleexpression">
+      <a href="../../../../Shards/SPDX/SimpleExpression.html">SimpleExpression</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/SPDX/WithExpression" data-name="shards::spdx::withexpression">
+      <a href="../../../../Shards/SPDX/WithExpression.html">WithExpression</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/Shards/Spec" data-name="shards::spec">
+      <a href="../../../../Shards/Spec.html">Spec</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Spec/AIAssistant" data-name="shards::spec::aiassistant">
+      <a href="../../../../Shards/Spec/AIAssistant.html">AIAssistant</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Spec/AIDocs" data-name="shards::spec::aidocs">
+      <a href="../../../../Shards/Spec/AIDocs.html">AIDocs</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Spec/Author" data-name="shards::spec::author">
+      <a href="../../../../Shards/Spec/Author.html">Author</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Spec/Library" data-name="shards::spec::library">
+      <a href="../../../../Shards/Spec/Library.html">Library</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Target" data-name="shards::target">
+      <a href="../../../../Shards/Target.html">Target</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/UnlockedLibEntry" data-name="shards::unlockedlibentry">
+      <a href="../../../../Shards/UnlockedLibEntry.html">UnlockedLibEntry</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/VerifyLibEntriesAreLocked" data-name="shards::verifylibentriesarelocked">
+      <a href="../../../../Shards/VerifyLibEntriesAreLocked.html">VerifyLibEntriesAreLocked</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Version" data-name="shards::version">
+      <a href="../../../../Shards/Version.html">Version</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/VersionReq" data-name="shards::versionreq">
+      <a href="../../../../Shards/VersionReq.html">VersionReq</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Versions" data-name="shards::versions">
+      <a href="../../../../Shards/Versions.html">Versions</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/Vulnerability" data-name="shards::vulnerability">
+      <a href="../../../../Shards/Vulnerability.html">Vulnerability</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/VulnerabilityReport" data-name="shards::vulnerabilityreport">
+      <a href="../../../../Shards/VulnerabilityReport.html">VulnerabilityReport</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/VulnerabilityScanner" data-name="shards::vulnerabilityscanner">
+      <a href="../../../../Shards/VulnerabilityScanner.html">VulnerabilityScanner</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+  <li class="parent " data-id="Ashard/YAML" data-name="yaml">
+      <a href="../../../../YAML.html">YAML</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/YAML/PullParser" data-name="yaml::pullparser">
+      <a href="../../../../YAML/PullParser.html">PullParser</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
+</ul>
+
+  </div>
+</div>
+
+
+<div class="main-content">
+<div class="docs-resource-bar">
+  <span class="ai-label">Docs exports:</span>
+  <a class="ai-btn resource-btn" href="../../../../index.json">JSON</a>
+  <a class="ai-btn resource-btn" href="../../../../llms.txt">llms.txt</a>
+  <a class="ai-btn resource-btn" href="../../../../llms-full.txt">llms-full.txt</a>
+  <a class="ai-btn resource-btn" href="../../../../agent-files/index.html">Agent Files</a>
+</div>
+
+<h1 class="type-name">
+
+  <span class="kind">
+    module
+  </span> Shards::<wbr>Beryl::<wbr>Crypto::<wbr>V1::<wbr>DiffieHellmanOverCurve25519
+
+</h1>
+
+
+
+
+
+  <h2>
+    <a id="overview" class="anchor" href="#overview">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Overview
+  </h2>
+
+  <p>X25519 key agreement (RFC 7748 §5 and §6.1).</p>
+<pre><code class="language-crystal">mine <span class="o">=</span> <span class="t">Shards</span><span class="t">::</span><span class="t">Beryl</span><span class="t">::</span><span class="t">Crypto</span><span class="t">::</span><span class="t">V1</span><span class="t">::</span><span class="t">X25519</span><span class="t">::</span><span class="t">PrivateKey</span>.generate
+send(mine.public_key.to_slice) <span class="c"># 32 bytes</span>
+shared <span class="o">=</span> mine.shared_secret(<span class="t">X25519</span><span class="t">::</span><span class="t">PublicKey</span>.new(received_bytes))
+<span class="c"># =&gt; 32 bytes, or nil when the peer sent a point of small order</span></code></pre>
+<p>The scalar multiplication is a Montgomery ladder of 255 steps whose
+conditional swap is a mask, on field arithmetic generated from
+fiat-crypto. Its running time does not depend on the private key.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <h2>
+    <a id="defined-in" class="anchor" href="#defined-in">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Defined in:
+  </h2>
+  
+    
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/vendor/beryl/crypto/v1/diffie_hellman_over_curve25519.cr#L24" target="_blank">
+        vendor/beryl/crypto/v1/diffie_hellman_over_curve25519.cr
+      </a>
+    
+    <br/>
+  
+
+
+
+  
+    <h2>
+      <a id="constant-summary" class="anchor" href="#constant-summary">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+      Constant Summary
+    </h2>
+  
+  <dl>
+    
+      <dt class="entry-const" id="BASE_POINT_U">
+        <strong>BASE_POINT_U</strong> = <code><span class="t">Bytes</span>.new(<span class="t">KEY_BYTESIZE</span>) <span class="k">do</span> <span class="o">|</span>index<span class="o">|</span> index <span class="o">==</span> <span class="n">0</span> ? <span class="n">9_u8</span> : <span class="n">0_u8</span> <span class="k">end</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The u-coordinate of the base point, 9 (RFC 7748 §4.1).</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="KEY_BYTESIZE">
+        <strong>KEY_BYTESIZE</strong> = <code><span class="n">32</span></code>
+      </dt>
+      
+    
+  </dl>
+
+
+
+  
+
+  
+  <h2>
+    <a id="class-method-summary" class="anchor" href="#class-method-summary">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Class Method Summary
+  </h2>
+  <ul class="list-summary">
+    
+      <li class="entry-summary">
+        <a href="#multiply_base_point%28scalar%3ABytes%29%3ABytes-class-method" class="signature"><strong>.multiply_base_point</strong>(scalar : Bytes) : Bytes</a>
+        
+          <div class="summary"><p>Returns X25519(<em>scalar</em>, 9), the public key of <em>scalar</em>, the same bytes <code><a href="../../../../Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519.html#scalar_multiply%28scalar%3ABytes%2Cu_coordinate%3ABytes%29%3ABytes-class-method">.scalar_multiply(scalar, BASE_POINT_U)</a></code> gives, in about a third of the time: the base point u = 9 is the image of the edwards25519 base point B under the birational map u = (1 + y) / (1 - y) (RFC 7748 §4.1), so the key is [k]B, computed with the precomputed tables of <code><a href="../../../../Shards/Beryl/Crypto/V1/Edwards25519Group.html#multiply_base%28scalar%3ABytes%29%3APoint-class-method">Edwards25519Group.multiply_base</a></code> and mapped across.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#scalar_multiply%28scalar%3ABytes%2Cu_coordinate%3ABytes%29%3ABytes-class-method" class="signature"><strong>.scalar_multiply</strong>(scalar : Bytes, u_coordinate : Bytes) : Bytes</a>
+        
+          <div class="summary"><p>Returns X25519(<em>scalar</em>, <em>u_coordinate</em>) (RFC 7748 §5): both 32 bytes.</p></div>
+        
+      </li>
+    
+  </ul>
+
+
+  
+
+  
+
+
+  <div class="methods-inherited">
+    
+  </div>
+
+  
+
+  
+  <h2>
+    <a id="class-method-detail" class="anchor" href="#class-method-detail">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Class Method Detail
+  </h2>
+  
+    <div class="entry-detail" id="multiply_base_point(scalar:Bytes):Bytes-class-method">
+      <div class="signature">
+        
+        def self.<strong>multiply_base_point</strong>(scalar : Bytes) : Bytes
+
+        <a class="method-permalink" href="#multiply_base_point%28scalar%3ABytes%29%3ABytes-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns X25519(<em>scalar</em>, 9), the public key of <em>scalar</em>, the same
+bytes <code><a href="../../../../Shards/Beryl/Crypto/V1/DiffieHellmanOverCurve25519.html#scalar_multiply%28scalar%3ABytes%2Cu_coordinate%3ABytes%29%3ABytes-class-method">.scalar_multiply(scalar, BASE_POINT_U)</a></code> gives, in about a third
+of the time: the base point u = 9 is the image of the edwards25519
+base point B under the birational map u = (1 + y) / (1 - y) (RFC 7748
+§4.1), so the key is [k]B, computed with the precomputed tables of
+<code><a href="../../../../Shards/Beryl/Crypto/V1/Edwards25519Group.html#multiply_base%28scalar%3ABytes%29%3APoint-class-method">Edwards25519Group.multiply_base</a></code> and mapped across. Constant time.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/vendor/beryl/crypto/v1/diffie_hellman_over_curve25519.cr#L125" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="scalar_multiply(scalar:Bytes,u_coordinate:Bytes):Bytes-class-method">
+      <div class="signature">
+        
+        def self.<strong>scalar_multiply</strong>(scalar : Bytes, u_coordinate : Bytes) : Bytes
+
+        <a class="method-permalink" href="#scalar_multiply%28scalar%3ABytes%2Cu_coordinate%3ABytes%29%3ABytes-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns X25519(<em>scalar</em>, <em>u_coordinate</em>) (RFC 7748 §5): both 32 bytes.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/vendor/beryl/crypto/v1/diffie_hellman_over_curve25519.cr#L104" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+
+
+  
+
+  
+
+
+</div>
+
+<script>
+(function() {
+  function getPageMarkdown() {
+    var title = document.querySelector('h1.type-name');
+    var content = document.querySelector('.main-content');
+    if (!content) return '';
+
+    var text = '';
+    if (title) text += '# ' + title.textContent.trim() + '\n\n';
+
+    var sections = content.querySelectorAll('h2, p, pre, dl, .entry-detail');
+    sections.forEach(function(el) {
+      if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
+      else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
+      else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+      else if (el.tagName === 'DL') {
+        el.querySelectorAll('dt').forEach(function(dt) {
+          text += '- `' + dt.textContent.trim() + '`\n';
+        });
+        text += '\n';
+      }
+    });
+    return text;
+  }
+
+  function buildPrompt(typeName, projectName) {
+    return 'I\'m working with the ' + projectName + ' Crystal library. ' +
+           'Help me understand and use `' + typeName + '`. ' +
+           'Here is the API documentation:\n\n';
+  }
+
+  function getTypeName() {
+    var el = document.querySelector('h1.type-name');
+    return el ? el.textContent.trim() : document.title;
+  }
+
+  function getProjectName() {
+    var el = document.querySelector('.project-name');
+    return el ? el.textContent.trim() : 'this project';
+  }
+
+  function openInClaude() {
+    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();
+    var url = 'https://claude.ai/new?q=' + encodeURIComponent(prompt);
+    window.open(url, '_blank');
+  }
+
+  function openInChatGPT() {
+    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();
+    var url = 'https://chatgpt.com/?q=' + encodeURIComponent(prompt);
+    window.open(url, '_blank');
+  }
+
+  function openInGemini() {
+    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();
+    var url = 'https://gemini.google.com/app?q=' + encodeURIComponent(prompt);
+    window.open(url, '_blank');
+  }
+
+  function viewMarkdown() {
+    var mdPath = window.location.pathname.replace(/\.html$/, '.md');
+    if (mdPath === window.location.pathname) mdPath += '.md';
+    window.open(mdPath, '_blank');
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    var h1 = document.querySelector('h1.type-name');
+    var mainContent = document.querySelector('.main-content');
+    if (!mainContent) return;
+
+    var bar = document.createElement('div');
+    bar.className = 'ai-assistant-bar';
+    bar.innerHTML =
+      '<span class="ai-label">Discuss with AI:</span>' +
+      '<button class="ai-btn claude-btn" onclick="window.__openInClaude()" title="Open in Claude">' +
+        '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h-2v-2h2v2zm2.07-7.75l-.9.92C11.45 10.9 11 11.5 11 13H9v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H6c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z" fill="currentColor"/></svg>' +
+        'Claude' +
+      '</button>' +
+      '<button class="ai-btn chatgpt-btn" onclick="window.__openInChatGPT()" title="Open in ChatGPT">' +
+        '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z" fill="currentColor"/></svg>' +
+        'ChatGPT' +
+      '</button>' +
+      '<button class="ai-btn gemini-btn" onclick="window.__openInGemini()" title="Open in Gemini">' +
+        '<svg viewBox="0 0 24 24" fill="none"><path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.18 8 12 11.82 4.82 8 12 4.18zM4 9.12l7 3.5V19.5l-7-3.5V9.12zm9 10.38v-6.88l7-3.5v6.88l-7 3.5z" fill="currentColor"/></svg>' +
+        'Gemini' +
+      '</button>' +
+      '<button class="ai-btn md-btn" onclick="window.__viewMarkdown()" title="View as Markdown">' +
+        '<svg viewBox="0 0 24 24" fill="none"><path d="M20.56 18H3.44C2.65 18 2 17.37 2 16.59V7.41C2 6.63 2.65 6 3.44 6h17.12c.79 0 1.44.63 1.44 1.41v9.18c0 .78-.65 1.41-1.44 1.41zM6.81 15.19v-3.68l1.83 2.29 1.83-2.29v3.68h1.83V8.81h-1.83l-1.83 2.29-1.83-2.29H5v6.38h1.81zm10.99-3.19h-1.83V8.81h-1.83V12h-1.84l2.75 3.19L17.8 12z" fill="currentColor"/></svg>' +
+        'Markdown' +
+      '</button>';
+
+    if (h1 && h1.nextSibling) {
+      mainContent.insertBefore(bar, h1.nextSibling);
+    } else {
+      mainContent.insertBefore(bar, mainContent.firstChild);
+    }
+  });
+
+  window.__openInClaude = openInClaude;
+  window.__openInChatGPT = openInChatGPT;
+  window.__openInGemini = openInGemini;
+  window.__viewMarkdown = viewMarkdown;
+})();
+</script>
+</body>
+</html>

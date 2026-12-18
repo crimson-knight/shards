@@ -7,6 +7,7 @@
 - `BUILD_DATE` = `""`
 - `BUILD_SHA1` = `{{ (env("SHARDS_CONFIG_BUILD_COMMIT")) || "" }}`
 - `BUILTIN_COMMANDS` = `["build", "run", "check", "diff", "init", "install", "list", "lock", "outdated", "prune", "update", "version", "run-script", "ai-docs", "docs", "sbom", "mcp", "audit", "licenses", "policy", "compliance-report", "mcp-server", "assistant"] of ::String`
+- `CLI_LOG_BACKEND` = `::Log::IOBackend.new(formatter: FORMATTER)`
 - `DEFAULT_COMMAND` = `"install"`
 - `DEFAULT_VERSION` = `"0"`
 - `FORMATTER` = `::Log::Formatter.new do |entry, io|
@@ -34,12 +35,15 @@
   end
 end`
 - `INSTALL_DIR` = `"lib"`
+- `INSTALL_STATE_ENTRIES` = `{".shards.info", POSTINSTALL_INFO_FILENAME, ".DS_Store"}` -- What may sit in the install directory besides installed packages: the files
+- `LEGACY_GIT_TREE_PREFIX` = `"git-tree:"` -- Lock checksums written before sha256 for Git dependencies: Git's SHA-1 tree id.
 - `LEGACY_STATE_DIRECTORY` = `".shards"`
 - `LOCK_FILENAME` = `"shard.lock"`
 - `Log` = `::Log.for(self)`
 - `LOGGER_COLORS` = `{::Log::Severity::Error => :red, ::Log::Severity::Warn => :yellow, ::Log::Severity::Info => :green, ::Log::Severity::Debug => :light_gray}`
 - `MINECART_POLICY_FILENAME` = `".minecart-policy.yml"`
 - `MINECART_STATE_DIRECTORY` = `".minecart"`
+- `NESTED_INSTALL_ENV_NAME` = `"MINECART_NESTED_INSTALL"`
 - `OVERRIDE_FILENAME` = `"shard.override.yml"`
 - `POLICY_FILENAME` = `".shards-policy.yml"`
 - `POSTINSTALL_INFO_FILENAME` = `".shards.postinstall"`
@@ -54,6 +58,14 @@ end`
 ## Class Methods
 
 ### `ai_docs_info`
+
+### `allow_missing_checksums=(allow_missing_checksums)`
+
+Opt-out for lock entries that have no checksum. Mismatched checksums still fail.
+
+### `allow_missing_checksums?`
+
+Opt-out for lock entries that have no checksum. Mismatched checksums still fail.
 
 ### `bin_path`
 
@@ -106,6 +118,12 @@ from the legacy shards-alpha filename.
 
 ### `local?`
 
+### `nested_install?`
+
+Set by Minecart for an install a postinstall script runs. Only that script
+and what it starts can see it, and the project's own run still checks the
+project's install directory.
+
 ### `parse_args(args)`
 
 ### `postinstall_info`
@@ -157,6 +175,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::AssistantConfig` (module)
 - `Shards::AssistantConfigInfo` (class)
 - `Shards::AssistantVersions` (module)
+- `Shards::Beryl` (module)
 - `Shards::ChangeLogger` (class)
 - `Shards::Checksum` (module)
 - `Shards::ChecksumMismatch` (class)
@@ -183,6 +202,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::GitRef` (struct)
 - `Shards::GitResolver` (class)
 - `Shards::GitTagRef` (struct)
+- `Shards::HandProjectLockToScript` (class)
 - `Shards::Helpers` (module)
 - `Shards::HgBookmarkRef` (struct)
 - `Shards::HgBranchRef` (struct)
@@ -193,18 +213,23 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::HgTagRef` (struct)
 - `Shards::IgnoreRule` (struct)
 - `Shards::Info` (class)
+- `Shards::InstalledCopyChangedByScript` (class)
+- `Shards::InstalledCopyModified` (class)
 - `Shards::InvalidLock` (class)
+- `Shards::LibEntryAddedByScript` (class)
 - `Shards::LicensePolicy` (class)
 - `Shards::LicenseScanner` (class)
 - `Shards::Lock` (class)
 - `Shards::LockConflict` (class)
 - `Shards::LockfileDiffer` (class)
 - `Shards::MCPManager` (class)
+- `Shards::MissingLockChecksum` (class)
 - `Shards::MolinilloSolver` (class)
 - `Shards::Override` (class)
 - `Shards::Package` (class)
 - `Shards::PackageScanResult` (struct)
 - `Shards::ParseError` (class)
+- `Shards::PathNotRemoved` (class)
 - `Shards::PathResolver` (class)
 - `Shards::PinningChecker` (class)
 - `Shards::PinningError` (class)
@@ -217,10 +242,14 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::Requirement` (alias)
 - `Shards::Resolver` (class)
 - `Shards::Script` (module)
+- `Shards::ScriptLeftPathsBehind` (class)
 - `Shards::Severity` (enum)
+- `Shards::SHA256Digest` (alias)
 - `Shards::SPDX` (module)
 - `Shards::Spec` (class)
 - `Shards::Target` (class)
+- `Shards::UnlockedLibEntry` (class)
+- `Shards::VerifyLibEntriesAreLocked` (class)
 - `Shards::Version` (struct)
 - `Shards::VersionReq` (struct)
 - `Shards::Versions` (module)
