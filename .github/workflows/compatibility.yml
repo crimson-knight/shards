@@ -2,7 +2,8 @@ name: Compatibility
 
 on:
   push:
-    branches: [alpha, master]
+    branches: [alpha, master, "release/**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -14,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        # macOS runs only at release time (tags, release/** branches, manual runs) until our own macOS test VMs take over.
+        os: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/release/')) && '["ubuntu-24.04","macos-15"]' || '["ubuntu-24.04"]') }}
 
     steps:
       - name: Checkout
