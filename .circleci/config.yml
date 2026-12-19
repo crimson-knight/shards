@@ -19,22 +19,6 @@ commands:
       - run: make test
       - run: crystal tool format --check src spec
 
-  with-brew-cache:
-    parameters:
-      steps:
-        type: steps
-    steps:
-      - restore_cache:
-          keys:
-            - brew-cache-v1-{{ .Branch }}
-            - brew-cache-v1-
-      - steps: <<parameters.steps>>
-      - save_cache:
-          key: brew-cache-v1-{{ .Branch }}-{{ epoch }}
-          paths:
-            - /usr/local/Homebrew
-            - ~/Library/Caches/Homebrew
-
 jobs:
   build-manpages:
     docker:
@@ -58,17 +42,6 @@ jobs:
           command: apt-get update && apt-get install mercurial fossil -y
       - shards-make-test
 
-  test-on-osx:
-    macos:
-      xcode: 15.4.0
-    steps:
-      - with-brew-cache:
-          steps:
-            - run:
-                name: Install Crystal, Mercurial, and Fossil
-                command: brew install crystal mercurial fossil
-      - shards-make-test
-
   test-on-nightly:
     docker:
       - image: crystallang/crystal:nightly
@@ -86,7 +59,6 @@ workflows:
     jobs:
       - build-manpages
       - test
-      - test-on-osx
       - test-on-nightly
   nightly:
     triggers:
