@@ -151,7 +151,8 @@ discard changes and restore the original.
 
 When the project folder is the root of a Git work tree, Minecart writes each
 installed AI-docs entry and `.claude/.ai-docs-info.yml` once to the
-repository's `.git/info/exclude`, so a fresh install leaves `git status`
+repository's `info/exclude` (`.git/info/exclude`, or the shared one in the main
+clone for a linked worktree), so a fresh install leaves `git status`
 clean. That file is local to your clone, and Git applies it only to untracked
 files, so AI docs you commit stay tracked.
 

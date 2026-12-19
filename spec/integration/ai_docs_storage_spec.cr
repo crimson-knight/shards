@@ -267,6 +267,10 @@ private def with_git_docs_fixture(&)
   create_file("git_docs", ".claude/skills/probe/SKILL.md", "probe")
   create_file("git_docs", ".claude/agents/helper.md", "helper")
   create_file("git_docs", "CLAUDE.md", "context")
+  # `:` in the installed command name is not a legal Windows file name character.
+  {% unless flag?(:win32) %}
+    create_file("git_docs", ".claude/commands/check.md", "check")
+  {% end %}
   with_shard({dependencies: {git_docs: {path: rel_path(:git_docs)}}}) do
     yield
   end
@@ -278,7 +282,7 @@ private def generated_patterns
     "/.claude/skills/git_docs--probe/",
     "/.claude/agents/git_docs--helper.md",
     "/.claude/skills/git_docs--docs/",
-  ]
+  ] + {% if flag?(:win32) %} [] of String {% else %} ["/.claude/commands/git_docs:check.md"] {% end %}
 end
 
 private def claude_status_lines
@@ -351,6 +355,16 @@ describe "AI documentation and Git status" do
       end
     ensure
       Shards::Helpers.rm_rf(main)
+    end
+  end
+
+  it "writes newly generated paths when ai-docs update reinstalls a shard" do
+    with_git_docs_fixture do
+      run "shards install --local --skip-ai-assistant"
+      run "git init --quiet"
+      run "shards ai-docs update git_docs"
+      generated_patterns.each { |pattern| File.read(".git/info/exclude").lines.should contain(pattern) }
+      claude_status_lines.should be_empty
     end
   end
 

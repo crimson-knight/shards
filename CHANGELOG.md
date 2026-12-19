@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- In a project whose folder is the root of a Git work tree, the AI-docs installer writes each installed entry and `.claude/.ai-docs-info.yml` once to the repository's `info/exclude`, so a fresh install leaves `git status` clean (#32). Tracked AI docs stay tracked.
+- `minecart install`, `update` and `ai-docs update`: in a project whose folder is the root of a Git work tree, the AI-docs installer now also writes each installed entry and `.claude/.ai-docs-info.yml` once to the repository's `info/exclude`, so a fresh install leaves `git status` clean (#32). Before, those files showed as untracked. Upgrade: nothing to do; tracked AI docs stay tracked, and a new one you want committed needs `git add -f` once.
 
 ## Minecart 2025.11.25.10 (2026-11-25)
 

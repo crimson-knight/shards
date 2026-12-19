@@ -56,17 +56,17 @@ module Shards
       packages_with_docs = packages.select { |pkg| has_ai_docs?(pkg) }
       return if packages_with_docs.empty?
 
-      info = Shards.ai_docs_info
+      ai_docs_info = Shards.ai_docs_info
       list_of_generated_paths = [] of String
 
       packages_with_docs.each do |package|
-        install_package_ai_docs(package, info).each do |relative_path|
+        install_package_ai_docs(package, ai_docs_info).each do |relative_path|
           list_of_generated_paths << generated_entry_for(relative_path)
         end
       end
 
-      info.save
-      if tracker_path = relative_to_project(info.path)
+      ai_docs_info.save
+      if tracker_path = relative_to_project(ai_docs_info.path)
         list_of_generated_paths.unshift(tracker_path)
       end
       KeepGeneratedAIDocsOutOfGitStatus.new(@project_path, list_of_generated_paths.uniq).perform
@@ -88,8 +88,11 @@ module Shards
     private def relative_to_project(path : String) : String?
       return unless File.exists?(path) && Dir.exists?(@project_path)
 
-      relative = Path[File.realpath(path)].relative_to(File.realpath(@project_path)).to_posix.to_s
-      relative.starts_with?("..") ? nil : relative
+      relative = Path[File.realpath(path)].relative_to(File.realpath(@project_path))
+      relative.parts.first? == ".." ? nil : relative.to_posix.to_s
+    rescue Path::Error
+      # On Windows the two paths may sit on different drives.
+      nil
     end
 
     # Removes all AI documentation files for the given shard names.
@@ -139,13 +142,13 @@ module Shards
     end
 
     # Installs one package's AI docs and returns the project-relative paths it installed.
-    private def install_package_ai_docs(package : Package, info : AIDocsInfo) : Set(String)
+    private def install_package_ai_docs(package : Package, ai_docs_info : AIDocsInfo) : Set(String)
       shard_name = package.name
       shard_path = package.install_path
       ai_docs = package.spec.ai_docs
       exclude_patterns = ai_docs.try(&.exclude) || [] of String
 
-      shard_entry = info.shards[shard_name]? || AIDocsInfo::ShardEntry.new(package.version.to_s)
+      shard_entry = ai_docs_info.shards[shard_name]? || AIDocsInfo::ShardEntry.new(package.version.to_s)
       shard_entry.version = package.version.to_s
 
       # Track which files we install this round (to detect removed files)
@@ -167,7 +170,7 @@ module Shards
         end
       end
 
-      info.shards[shard_name] = shard_entry
+      ai_docs_info.shards[shard_name] = shard_entry
 
       unless installed_files.empty?
         Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
