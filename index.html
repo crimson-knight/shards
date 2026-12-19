@@ -1763,6 +1763,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/KeepGeneratedAIDocsOutOfGitStatus" data-name="shards::keepgeneratedaidocsoutofgitstatus">
+      <a href="Shards/KeepGeneratedAIDocsOutOfGitStatus.html">KeepGeneratedAIDocsOutOfGitStatus</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/LibEntryAddedByScript" data-name="shards::libentryaddedbyscript">
       <a href="Shards/LibEntryAddedByScript.html">LibEntryAddedByScript</a>
       
@@ -2371,6 +2376,17 @@ minecart ai-docs          # Check status of installed AI documentation</code></p
 losing changes on update. Use <code>minecart ai-docs diff &lt;shard&gt;</code> to compare
 your modifications against upstream, or <code>minecart ai-docs reset &lt;shard&gt;</code> to
 discard changes and restore the original.</p>
+<h4><a id="git-status" class="anchor" href="#git-status">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Git status</h4>
+<p>When the project folder is the root of a Git work tree, Minecart writes each
+installed AI-docs entry and <code>.claude/.ai-docs-info.yml</code> once to the
+repository's <code>info/exclude</code> (<code>.git/info/exclude</code>, or the shared one in the main
+clone for a linked worktree), so a fresh install leaves <code>git status</code>
+clean. That file is local to your clone, and Git applies it only to untracked
+files, so AI docs you commit stay tracked.</p>
 <h3><a id="mcp-server-distribution-lifecycle" class="anchor" href="#mcp-server-distribution-lifecycle">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>

@@ -315,6 +315,7 @@ Additional markdown pages:
 - /Shards/InstalledCopyChangedByScript.md
 - /Shards/InstalledCopyModified.md
 - /Shards/InvalidLock.md
+- /Shards/KeepGeneratedAIDocsOutOfGitStatus.md
 - /Shards/LibEntryAddedByScript.md
 - /Shards/LicensePolicy.md
 - /Shards/LicensePolicy/DependencyResult.md

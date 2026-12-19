@@ -216,6 +216,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::InstalledCopyChangedByScript` (class)
 - `Shards::InstalledCopyModified` (class)
 - `Shards::InvalidLock` (class)
+- `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)
 - `Shards::LibEntryAddedByScript` (class)
 - `Shards::LicensePolicy` (class)
 - `Shards::LicenseScanner` (class)

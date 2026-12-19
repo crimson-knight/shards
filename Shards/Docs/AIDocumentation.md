@@ -47,6 +47,15 @@ wrapped as a passive skill with frontmatter (`user-invocable: false`).
 User-modified files are preserved during updates, with a `.upstream`
 copy saved for comparison. See `AIDocsInfo::FileEntry#user_modified?`.
 
+### Git status
+
+When the project folder is the root of a Git work tree, every installed
+entry above (except `.mcp-shards.json`) and `.claude/.ai-docs-info.yml`
+is written once to the repository's `info/exclude` file, so a fresh
+install leaves `git status` clean. The exclude file stays local to the
+clone, and Git applies it only to untracked files, so AI docs a project
+commits stay tracked. See `KeepGeneratedAIDocsOutOfGitStatus`.
+
 ### Security
 
 `.claude/settings.json` and `.claude/settings.local.json` are never

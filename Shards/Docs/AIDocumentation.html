@@ -1763,6 +1763,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/KeepGeneratedAIDocsOutOfGitStatus" data-name="shards::keepgeneratedaidocsoutofgitstatus">
+      <a href="../../Shards/KeepGeneratedAIDocsOutOfGitStatus.html">KeepGeneratedAIDocsOutOfGitStatus</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/LibEntryAddedByScript" data-name="shards::libentryaddedbyscript">
       <a href="../../Shards/LibEntryAddedByScript.html">LibEntryAddedByScript</a>
       
@@ -2297,6 +2302,17 @@ wrapped as a passive skill with frontmatter (<code>user-invocable: false</code>)
 <p><code><a href="../../Shards/AIDocsInfo.html">AIDocsInfo</a></code> tracks two checksums per file (upstream and installed).
 User-modified files are preserved during updates, with a <code>.upstream</code>
 copy saved for comparison. See <code><a href="../../Shards/AIDocsInfo/FileEntry.html#user_modified%3F-instance-method">AIDocsInfo::FileEntry#user_modified?</a></code>.</p>
+<h3><a id="git-status" class="anchor" href="#git-status">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Git status</h3>
+<p>When the project folder is the root of a Git work tree, every installed
+entry above (except <code>.mcp-shards.json</code>) and <code>.claude/.ai-docs-info.yml</code>
+is written once to the repository's <code>info/exclude</code> file, so a fresh
+install leaves <code>git status</code> clean. The exclude file stays local to the
+clone, and Git applies it only to untracked files, so AI docs a project
+commits stay tracked. See <code><a href="../../Shards/KeepGeneratedAIDocsOutOfGitStatus.html">KeepGeneratedAIDocsOutOfGitStatus</a></code>.</p>
 <h3><a id="security" class="anchor" href="#security">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -2343,7 +2359,7 @@ locations. Use it only for customization:</p>
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/docs.cr#L85" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/docs.cr#L94" target="_blank">
         docs.cr
       </a>
     
