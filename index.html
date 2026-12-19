@@ -2704,6 +2704,7 @@ The <a href="./Makefile"><code>Makefile</code></a> contains recipes for compilin
 <li><code>make CRYSTAL=crystal-alpha test_unit</code> runs unit tests (<code>./spec/unit</code>)</li>
 <li><code>make CRYSTAL=crystal-alpha test_integration</code> runs integration tests (<code>./spec/integration</code>) on <code>bin/minecart</code></li>
 </ul>
+<p>Line coverage of <code>src/</code> is measured with kcov on Linux in CI (<code>scripts/coverage.sh</code>, unit and integration suites); <code>.coverage-floor</code> holds the floor, and a pull request that drops coverage below it fails. Raise the floor when coverage rises. Code that runs only inside the <code>bin/shards</code> child processes the integration specs start is not counted.</p>
 <p>Run <code>make docs</code> to build the manpages.</p>
 <h3><a id="devenv" class="anchor" href="#devenv">
   <svg class="octicon-link" aria-hidden="true">

@@ -13929,6 +13929,8 @@ Install Git, Fossil and Mercurial so the resolver fixtures can invoke `git`, `fo
 
 - `make CRYSTAL=crystal-alpha test_integration` runs integration tests (`./spec/integration`) on `bin/minecart`
 
+Line coverage of `src/` is measured with kcov on Linux in CI (`scripts/coverage.sh`, unit and integration suites); `.coverage-floor` holds the floor, and a pull request that drops coverage below it fails. Raise the floor when coverage rises. Code that runs only inside the `bin/shards` child processes the integration specs start is not counted.
+
 Run `make docs` to build the manpages.
 
 ### 
