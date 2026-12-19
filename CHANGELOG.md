@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `minecart install`, `update` and `ai-docs update`: in a project whose folder is the root of a Git work tree, the AI-docs installer now also writes each installed entry and `.claude/.ai-docs-info.yml` once to the repository's `info/exclude`, so a fresh install leaves `git status` clean (#32). Before, those files showed as untracked. Upgrade: nothing to do; tracked AI docs stay tracked, and a new one you want committed needs `git add -f` once.
+
 ## Minecart 2025.11.25.10 (2026-11-25)
 
 - Minecart links no C library beyond the operating system. Built with crystal-alpha 1.22.3-incremental-3, `otool -L` shows `/usr/lib/libSystem.B.dylib` only on macOS, and `ldd` shows the OS layer only on Linux: regex, YAML, compression, encodings and HTTPS come from the compiler's Mica and Beryl, and SHA-256 from a pinned copy of Beryl v0.2.2 under `src/vendor`.

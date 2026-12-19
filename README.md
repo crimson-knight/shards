@@ -147,6 +147,15 @@ losing changes on update. Use `minecart ai-docs diff <shard>` to compare
 your modifications against upstream, or `minecart ai-docs reset <shard>` to
 discard changes and restore the original.
 
+#### Git status
+
+When the project folder is the root of a Git work tree, Minecart writes each
+installed AI-docs entry and `.claude/.ai-docs-info.yml` once to the
+repository's `info/exclude` (`.git/info/exclude`, or the shared one in the main
+clone for a linked worktree), so a fresh install leaves `git status`
+clean. That file is local to your clone, and Git applies it only to untracked
+files, so AI docs you commit stay tracked.
+
 ### MCP Server Distribution & Lifecycle
 
 Shards that ship `.mcp.json` files have their MCP server configurations
