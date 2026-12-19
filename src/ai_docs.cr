@@ -2,6 +2,7 @@ require "file_utils"
 require "json"
 require "./ai_docs_info"
 require "./helpers"
+require "./keep_generated_ai_docs_out_of_git_status"
 
 module Shards
   # Detects, installs, and manages AI documentation from shard dependencies.
@@ -56,12 +57,39 @@ module Shards
       return if packages_with_docs.empty?
 
       info = Shards.ai_docs_info
+      list_of_generated_paths = [] of String
 
       packages_with_docs.each do |package|
-        install_package_ai_docs(package, info)
+        install_package_ai_docs(package, info).each do |relative_path|
+          list_of_generated_paths << generated_entry_for(relative_path)
+        end
       end
 
       info.save
+      if tracker_path = relative_to_project(info.path)
+        list_of_generated_paths.unshift(tracker_path)
+      end
+      KeepGeneratedAIDocsOutOfGitStatus.new(@project_path, list_of_generated_paths.uniq).perform
+    end
+
+    # The top-level entry `git status` shows for an installed file: its skill
+    # directory (`.claude/skills/<shard>--<name>/`) or the file itself.
+    private def generated_entry_for(relative_path : String) : String
+      parts = relative_path.split('/')
+      if parts.size > 3 && parts[0] == ".claude" && parts[1] == "skills"
+        "#{parts[0..2].join('/')}/"
+      else
+        relative_path
+      end
+    end
+
+    # The existing file *path* relative to the project folder (both with links
+    # resolved), or `nil` when it lies outside that folder.
+    private def relative_to_project(path : String) : String?
+      return unless File.exists?(path) && Dir.exists?(@project_path)
+
+      relative = Path[File.realpath(path)].relative_to(File.realpath(@project_path)).to_posix.to_s
+      relative.starts_with?("..") ? nil : relative
     end
 
     # Removes all AI documentation files for the given shard names.
@@ -110,7 +138,8 @@ module Shards
       false
     end
 
-    private def install_package_ai_docs(package : Package, info : AIDocsInfo)
+    # Installs one package's AI docs and returns the project-relative paths it installed.
+    private def install_package_ai_docs(package : Package, info : AIDocsInfo) : Set(String)
       shard_name = package.name
       shard_path = package.install_path
       ai_docs = package.spec.ai_docs
@@ -143,6 +172,8 @@ module Shards
       unless installed_files.empty?
         Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
       end
+
+      installed_files
     end
 
     private def install_bundled_docs(package : Package, shard_entry : AIDocsInfo::ShardEntry, installed_files : Set(String), exclude_patterns : Array(String)) : Nil

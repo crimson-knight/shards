@@ -1,6 +1,7 @@
 require "./spec_helper"
 require "json"
 require "../../src/ai_docs_info"
+require "../../src/keep_generated_ai_docs_out_of_git_status"
 
 private def with_docs_storage_fixture(&)
   create_path_repository "storage_docs", "1.0.0"
@@ -256,6 +257,109 @@ describe "Shards::AIDocsInstaller" do
           ex = expect_raises(FailedCommand) { run "shards mcp start --no-color" }
           ex.stdout.should contain("No MCP servers configured")
         end
+      end
+    end
+  end
+end
+
+private def with_git_docs_fixture(&)
+  create_path_repository "git_docs", "1.0.0"
+  create_file("git_docs", ".claude/skills/probe/SKILL.md", "probe")
+  create_file("git_docs", ".claude/agents/helper.md", "helper")
+  create_file("git_docs", "CLAUDE.md", "context")
+  with_shard({dependencies: {git_docs: {path: rel_path(:git_docs)}}}) do
+    yield
+  end
+end
+
+private def generated_patterns
+  [
+    "/.claude/.ai-docs-info.yml",
+    "/.claude/skills/git_docs--probe/",
+    "/.claude/agents/git_docs--helper.md",
+    "/.claude/skills/git_docs--docs/",
+  ]
+end
+
+private def claude_status_lines
+  run("git status --porcelain --untracked-files=all").lines.select(&.includes?(".claude"))
+end
+
+describe "AI documentation and Git status" do
+  it "writes every generated path to the exclude file of a work tree root" do
+    with_git_docs_fixture do
+      run "git init --quiet"
+      run "shards install --local --skip-ai-assistant"
+      exclude = File.read(".git/info/exclude")
+      exclude.should contain(Shards::KeepGeneratedAIDocsOutOfGitStatus::HEADER)
+      generated_patterns.each { |pattern| exclude.lines.should contain(pattern) }
+      claude_status_lines.should be_empty
+    end
+  end
+
+  it "keeps a user's own untracked file under .claude visible" do
+    with_git_docs_fixture do
+      run "git init --quiet"
+      run "shards install --local --skip-ai-assistant"
+      File.write(".claude/notes.md", "mine")
+      claude_status_lines.should eq(["?? .claude/notes.md"])
+    end
+  end
+
+  context "at the boundary of a repeated install" do
+    it "leaves the exclude file unchanged when nothing new was generated" do
+      with_git_docs_fixture do
+        run "git init --quiet"
+        run "shards install --local --skip-ai-assistant"
+        File.touch(".git/info/exclude", Time.unix(1_700_000_000))
+        before = File.read(".git/info/exclude")
+        run "shards install --frozen --local --skip-ai-assistant"
+        File.read(".git/info/exclude").should eq(before)
+        File.info(".git/info/exclude").modification_time.should eq(Time.unix(1_700_000_000))
+        before.lines.count(Shards::KeepGeneratedAIDocsOutOfGitStatus::HEADER).should eq(1)
+      end
+    end
+  end
+
+  it "keeps the developer's own exclude lines and appends after them" do
+    with_git_docs_fixture do
+      run "git init --quiet"
+      File.write(".git/info/exclude", "# mine\n/scratch/")
+      run "shards install --local --skip-ai-assistant"
+      lines = File.read(".git/info/exclude").lines
+      lines[0..1].should eq(["# mine", "/scratch/"])
+      lines[2].should eq(Shards::KeepGeneratedAIDocsOutOfGitStatus::HEADER)
+      lines[3..].sort.should eq(generated_patterns.sort)
+    end
+  end
+
+  it "writes to the shared exclude file when the project is a linked worktree" do
+    main = File.join(tmp_path, "git_docs_main")
+    with_git_docs_fixture do
+      Shards::Helpers.rm_rf(main)
+      Dir.mkdir_p(main)
+      Dir.cd(main) do
+        run "git init --quiet"
+        run "git -c user.name=Spec -c user.email=spec@example.com commit --quiet --allow-empty --no-gpg-sign -m base"
+        run "git worktree add --quiet #{Process.quote(application_path)}/linked"
+      end
+      Dir.cd(File.join(application_path, "linked")) do
+        File.write("shard.yml", File.read(File.join(application_path, "shard.yml")).gsub("../../spec", "../../../spec"))
+        run "shards install --local --skip-ai-assistant"
+        generated_patterns.each { |pattern| File.read(File.join(main, ".git/info/exclude")).lines.should contain(pattern) }
+        claude_status_lines.should be_empty
+      end
+    ensure
+      Shards::Helpers.rm_rf(main)
+    end
+  end
+
+  context "just past the boundary of a work tree root" do
+    it "installs without creating Git data when the project is not a work tree root" do
+      with_git_docs_fixture do
+        run "shards install --local --skip-ai-assistant"
+        File.exists?(".claude/skills/git_docs--probe/SKILL.md").should be_true
+        File.exists?(".git").should be_false
       end
     end
   end
