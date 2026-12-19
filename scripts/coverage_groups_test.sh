@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/coverage_groups.sh at its edges in scratch folders: either
 # suite missing or empty, files that are not specs, one spec file per suite,
-# and nested spec files sorted within their suite. The coverage job runs it
-# before each measurement.
+# nested spec files sorted within their suite, and a folder find cannot
+# read. The coverage job runs it before each measurement.
 #
 #   scripts/coverage_groups_test.sh
 set -euo pipefail
@@ -56,6 +56,21 @@ expect "nested spec files are sorted within their suite; other folders are left 
   "$(printf '%s\n' "spec/unit/a/c_spec.cr spec/unit/a_spec.cr spec/unit/b_spec.cr" "spec/integration/x_spec.cr spec/integration/y_spec.cr")" \
   spec/unit/b_spec.cr spec/unit/a_spec.cr spec/unit/a/c_spec.cr spec/unit/spec_helper.cr \
   spec/integration/y_spec.cr spec/integration/x_spec.cr spec/support/cli.cr spec/other/z_spec.cr
+
+# A folder find cannot read fails the whole list (find's own message comes
+# first, so only the status and the last line are compared).
+folder="$(folder_with spec/unit/a_spec.cr spec/unit/locked/b_spec.cr spec/integration/c_spec.cr)"
+chmod 000 "$folder/spec/unit/locked"
+status=0
+output="$(cd "$folder" && "$groups_script" 2>&1)" || status=$?
+chmod 755 "$folder/spec/unit/locked"
+if [ "$status" = 74 ] && [ "$(tail -n 1 <<<"$output")" = "coverage_groups: cannot list every file under spec/unit/" ] \
+  && [[ "$output" != *spec/unit/a_spec.cr* ]]; then
+  passed=$((passed + 1))
+else
+  failed=$((failed + 1))
+  printf 'coverage_groups_test failed: an unreadable folder fails the list: exit %s, wanted 74\n--- output\n%s\n' "$status" "$output" >&2
+fi
 
 echo "coverage_groups_test: $passed passed, $failed failed"
 [ "$failed" -eq 0 ]

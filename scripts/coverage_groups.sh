@@ -10,8 +10,13 @@ set -euo pipefail
 for suite in spec/unit spec/integration; do
   list_of_spec_files=()
   if [ -d "$suite" ]; then
-    while IFS= read -r spec_file; do list_of_spec_files+=("$spec_file"); done \
-      < <(find "$suite" -name '*_spec.cr' | LC_ALL=C sort)
+    # Captured first, so a folder find cannot read fails the list instead of
+    # shortening it.
+    found="$(find "$suite" -name '*_spec.cr')" \
+      || { echo "coverage_groups: cannot list every file under $suite/" >&2; exit 74; }
+    while IFS= read -r spec_file; do
+      if [ -n "$spec_file" ]; then list_of_spec_files+=("$spec_file"); fi
+    done < <(LC_ALL=C sort <<<"$found")
   fi
   [ "${#list_of_spec_files[@]}" -gt 0 ] || { echo "coverage_groups: no spec files under $suite/" >&2; exit 66; }
   echo "${list_of_spec_files[*]}"
