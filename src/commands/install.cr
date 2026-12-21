@@ -24,6 +24,7 @@ module Shards
         if lockfile?
           # install must be as conservative as possible:
           solver.locks = locks.shards
+          use_locked_git_versions if Shards.frozen?
         end
 
         solver.prepare(development: Shards.with_development?)
@@ -85,6 +86,15 @@ module Shards
         check_crystal_version(packages)
       end
 
+      # Manifest and lock entries share a resolver by name and source.
+      # Supply the pins before Molinillo prefetches even transitive shards.
+      private def use_locked_git_versions : Nil
+        locks.shards.each do |package|
+          resolver = package.resolver
+          resolver.use_locked_version(package.version) if resolver.is_a?(GitResolver)
+        end
+      end
+
       # A nested install's install directory may be a real `lib/` the package
       # vendors, which its own handed lock knows nothing about. The project's run
       # checks the project's install directory after the script.
@@ -96,7 +106,7 @@ module Shards
 
       private def validate(packages)
         packages.each do |package|
-          if lock = locks.shards.find { |d| d.name == package.name }
+          if lock = locks.shards.find { |entry| entry.name == package.name }
             if lock.resolver != package.resolver
               raise LockConflict.new("#{package.name} source changed")
             else

@@ -58,6 +58,18 @@ license: MIT
 
 `minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock` to reuse the resolved versions. For `sha256-v2:` checksums, keep [separate Windows and Unix locks](docs/compliance-guide.md#2-integrity-verification). File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
+### Frozen Git installs
+
+When `shard.lock` names a full 40-digit Git commit, `minecart install --frozen`
+fetches that commit and its files at depth one. Each missing commit is cached.
+Reusing a cached commit still checks the lock checksum. If the host declines
+the request, Minecart names the shard and host and falls back to a full mirror.
+
+Existing full mirrors work without migration. For a hand-seeded cache, keep
+both `git config --get remote.origin.url` and `git ls-remote --get-url origin`
+equal to the locked URL. Tag-only locks, abbreviated IDs, `minecart update`
+and installs without a lock still use full mirrors.
+
 ## What it adds to shards
 
 | Area | Commands | What it does |
