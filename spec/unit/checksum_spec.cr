@@ -252,6 +252,24 @@ module Shards
         end
       end
 
+      {% unless flag?(:win32) %}
+        it "skips an entry that is neither a file, a directory nor a symlink" do
+          path = File.tempname("checksum", "test")
+          Dir.mkdir_p(path)
+          begin
+            File.write(File.join(path, "file.txt"), "content")
+            digest = Checksum.compute(path)
+
+            Process.run("mkfifo", [File.join(path, "pipe")]).success?.should be_true
+
+            Checksum.compute(path).should eq(digest)
+            Checksum.entry_paths(path).should eq(["file.txt"])
+          ensure
+            Shards::Helpers.rm_rf(path)
+          end
+        end
+      {% end %}
+
       it "distinguishes a file from a symlink to identical bytes" do
         path = File.tempname("checksum", "test")
         linked = File.tempname("checksum", "test")

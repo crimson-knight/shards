@@ -59,10 +59,12 @@ module Shards
       end
     end
 
-    # A value computed while the scope changed is kept under the old number,
-    # which no later fetch reads.
+    # A value computed while its scope ended is dropped, so it neither
+    # outlives that scope nor clears what a newer one already keeps.
     private def remember(key : String, value : V, scope : UInt64) : Nil
       @mutex.synchronize do
+        return unless InstalledCopyDigests.current_scope == scope
+
         unless @scope == scope
           @values_by_key.clear
           @scope = scope

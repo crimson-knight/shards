@@ -151,6 +151,20 @@ module Shards
       {% end %}
     end
 
+    {% unless flag?(:win32) %}
+      # Keeps *document* only while *path* is still the file staged here (the
+      # rename may move its status-change time, never its inode): another
+      # process may have replaced it already, and its mark must be read.
+      private def keep_written_document(document : Document, staged_stat : EntryStat?) : Nil
+        file_stat = EntryStat.of(FILENAME, path)
+        if file_stat && staged_stat && file_stat.inode == staged_stat.inode
+          @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, file_stat))
+        else
+          @@kept_documents_by_path.forget(memo_key)
+        end
+      end
+    {% end %}
+
     private def memo_key : String
       File.expand_path(path)
     end
@@ -176,9 +190,12 @@ module Shards
       staging = File.tempname(FILENAME, nil, dir: directory)
       begin
         File.write(staging, document.to_json)
-        File.rename(staging, path)
-        {% unless flag?(:win32) %}
-          @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, EntryStat.of(FILENAME, path)))
+        {% if flag?(:win32) %}
+          File.rename(staging, path)
+        {% else %}
+          staged_stat = EntryStat.of(FILENAME, staging)
+          File.rename(staging, path)
+          keep_written_document(document, staged_stat)
         {% end %}
       rescue ex
         @@kept_documents_by_path.forget(memo_key)

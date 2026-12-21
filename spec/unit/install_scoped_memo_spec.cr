@@ -37,6 +37,45 @@ module Shards
       end
     end
 
+    it "drops a value still being computed when its install ends, and keeps the next install's values" do
+      memo = InstallScopedMemo(UInt8).new
+      started = Channel(Nil).new
+      release = Channel(Nil).new
+      finished = Channel(UInt8).new
+      InstalledCopyDigests.remember_during do
+        spawn do
+          late_value = memo.fetch("late") do
+            started.send(nil)
+            release.receive
+            1_u8
+          end
+          finished.send(late_value)
+        end
+        started.receive
+      end
+
+      InstalledCopyDigests.remember_during do
+        memo.fetch("kept") { 2_u8 }
+        release.send(nil)
+        finished.receive.should eq(1)
+        memo.fetch("kept") { 3_u8 }.should eq(2)
+        memo.fetch("late") { 4_u8 }.should eq(4)
+      end
+    end
+
+    it "drops a value whose computation a script start overtook" do
+      memo = InstallScopedMemo(UInt8).new
+      InstalledCopyDigests.remember_during do
+        overtaken_value = memo.fetch("key") do
+          InstalledCopyDigests.stop_remembering
+          1_u8
+        end
+        overtaken_value.should eq(1)
+        memo.fetch("key") { 2_u8 }.should eq(2)
+      end
+      InstalledCopyDigests.remember_during { memo.fetch("key") { 3_u8 } }.should eq(3)
+    end
+
     it "keeps nothing when the computation raises" do
       memo = InstallScopedMemo(UInt8).new
       InstalledCopyDigests.remember_during do
