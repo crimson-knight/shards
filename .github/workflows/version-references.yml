@@ -19,3 +19,5 @@ jobs:
         run: ruby scripts/version_references.rb check
       - name: Test the check
         run: ruby scripts/version_references_test.rb
+      - name: Test the Homebrew lag check
+        run: ruby scripts/homebrew_lag_test.rb
