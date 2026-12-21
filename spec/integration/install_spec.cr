@@ -542,7 +542,6 @@ describe "install" do
         override = {dependencies: {
           awesome: {git: git_url(:forked_awesome), branch: "feature/super"},
         }}
-        expected_commit = git_commits(:forked_awesome).first
 
         with_shard(metadata, lock, override) do
           ex = expect_raises(FailedCommand) { run "shards install --no-color --#{flag}" }
@@ -560,7 +559,6 @@ describe "install" do
         override = {dependencies: {
           awesome: {git: git_url(:forked_awesome), branch: "feature/super"},
         }}
-        expected_commit = git_commits(:forked_awesome).first
 
         with_shard(metadata, lock, override) do
           ex = expect_raises(FailedCommand) { run "shards install --no-color --#{flag}" }
@@ -931,7 +929,7 @@ describe "install" do
       with_shard(metadata) do
         stdout = run "shards install --no-color -v"
         assert_installed "noshardyml", "0.2.0"
-        stdout.should contain(%(D: [noshardyml] git ls-tree -r --full-tree --name-only refs/tags/v0.1.0 -- shard.yml))
+        stdout.should contain(%(D: [noshardyml] git ls-tree -r --full-tree --name-only -- refs/tags/v0.1.0 shard.yml))
         stdout.should contain(%(D: [noshardyml] Missing "shard.yml" for "noshardyml" at tag v0.1.0))
       end
     end
