@@ -28,6 +28,26 @@ private def stored_digest(store : Shards::TreeStore, extraction : CountedExtract
   store.verified_digest(tree_id, extraction.to_proc)
 end
 
+# Runs perl in a child process that takes a lock on *lock_path* (shared
+# unless *exclusive*), says "locked" and keeps it for *seconds*. Returns the
+# running process once it holds the lock.
+private def hold_lock_in_child(lock_path : String, seconds : Float64, exclusive : Bool = false) : Process
+  mode = exclusive ? "LOCK_EX" : "LOCK_SH"
+  script = %(use Fcntl qw(:flock); open(my $f, ">>", $ARGV[0]) or die; flock($f, #{mode}) or die; $| = 1; print "locked\n"; select(undef, undef, undef, $ARGV[1]);)
+  reader, writer = IO.pipe
+  process = Process.new("perl", ["-e", script, lock_path, seconds.to_s], output: writer)
+  writer.close
+  reader.gets.should eq("locked")
+  process
+end
+
+# Whether a child process can take the shared lock on *lock_path* right now,
+# without waiting.
+private def child_can_share_lock?(lock_path : String) : Bool
+  script = %(use Fcntl qw(:flock); open(my $f, ">>", $ARGV[0]) or die; exit(flock($f, LOCK_SH | LOCK_NB) ? 0 : 1);)
+  Process.run("perl", ["-e", script, lock_path]).success?
+end
+
 module Shards
   describe TreeStore do
     before_each do
@@ -201,6 +221,111 @@ module Shards
         stored_digest(store, extraction)
         extraction.count_of_calls.should eq(2)
         File.exists?(File.join(store.files_path(SHA1_TREE_ID), "shard.yml")).should be_true
+      end
+    end
+
+    {% unless flag?(:win32) %}
+      describe "locking" do
+        it "waits for a reader's shared lock to end before replacing a changed tree" do
+          store = TreeStore.new(store_root)
+          extraction = CountedExtraction.new
+          digest = stored_digest(store, extraction)
+          File.write(File.join(store.files_path(SHA1_TREE_ID), "added.cr"), "")
+          reader = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0)
+
+          started = Time.monotonic
+          stored_digest(store, extraction).should eq(digest)
+          (Time.monotonic - started).should be >= 0.8.seconds
+          reader.wait
+          extraction.count_of_calls.should eq(2)
+          File.exists?(File.join(store.files_path(SHA1_TREE_ID), "added.cr")).should be_false
+        end
+
+        it "keeps readers out while it extracts, and lets them in once the tree is stored" do
+          store = TreeStore.new(store_root)
+          lock_path = File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock")
+          reader_could_share_during_extraction = true
+          extract = ->(directory : String) do
+            reader_could_share_during_extraction = child_can_share_lock?(lock_path)
+            CountedExtraction.new.to_proc.call(directory)
+          end
+
+          store.with_verified_tree(SHA1_TREE_ID, extract) do |tree|
+            # The extracting process uses the new tree under its exclusive lock.
+            child_can_share_lock?(lock_path).should be_false
+            File.exists?(File.join(tree.files_path, "shard.yml")).should be_true
+          end
+
+          reader_could_share_during_extraction.should be_false
+          child_can_share_lock?(lock_path).should be_true
+          store.with_verified_tree(SHA1_TREE_ID, extract) do
+            # A verified tree is used under the shared lock, open to readers.
+            child_can_share_lock?(lock_path).should be_true
+          end
+        end
+
+        it "waits for a writer's exclusive lock, then reads the tree it stored" do
+          store = TreeStore.new(store_root)
+          extraction = CountedExtraction.new
+          digest = stored_digest(store, extraction)
+          writer = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0, exclusive: true)
+
+          started = Time.monotonic
+          stored_digest(store, extraction).should eq(digest)
+          (Time.monotonic - started).should be >= 0.8.seconds
+          writer.wait
+          extraction.count_of_calls.should eq(1)
+        end
+
+        it "removes staging directories a dead process left for the tree it replaces" do
+          store = TreeStore.new(store_root)
+          Dir.mkdir_p(File.join(store_root, "staging", "#{SHA1_TREE_ID}abandoned", "files"))
+          Dir.mkdir_p(File.join(store_root, "staging", "#{SHA256_TREE_ID}other"))
+
+          stored_digest(store, CountedExtraction.new)
+
+          Dir.children(File.join(store_root, "staging")).should eq(["#{SHA256_TREE_ID}other"])
+        end
+      end
+    {% end %}
+
+    describe "record field boundaries" do
+      it "reads every integer field at its largest value and refuses one past it" do
+        largest = EntryStat.new("a", UInt64::MAX, UInt64::MAX, UInt16::MAX, Int64::MAX, UInt32::MAX, Int64::MIN, UInt32::MAX)
+        EntryStat.from_json(largest.to_json).should eq(largest)
+
+        {
+          {"inode", UInt64::MAX.to_s},
+          {"size", UInt64::MAX.to_s},
+          {"mode", UInt16::MAX.to_s},
+          {"modified_nanoseconds", UInt32::MAX.to_s},
+          {"changed_nanoseconds", UInt32::MAX.to_s},
+          {"modified_seconds", Int64::MAX.to_s},
+          {"changed_seconds", Int64::MIN.to_s},
+        }.each do |field, value|
+          one_past = value.starts_with?('-') ? "-#{(value.lchop('-').to_u128 + 1)}" : (value.to_u128 + 1).to_s
+          json = largest.to_json.sub(%("#{field}":#{value}), %("#{field}":#{one_past}))
+          json.should_not eq(largest.to_json)
+          expect_raises(JSON::SerializableError) { EntryStat.from_json(json) }
+        end
+      end
+
+      it "refuses negative values in the unsigned fields" do
+        smallest = EntryStat.new("a", 0_u64, 0_u64, 0_u16, 0_i64, 0_u32, 0_i64, 0_u32)
+        EntryStat.from_json(smallest.to_json).should eq(smallest)
+        expect_raises(JSON::SerializableError) { EntryStat.from_json(smallest.to_json.sub(%("size":0), %("size":-1))) }
+      end
+
+      it "extracts again for a record whose format version is out of range" do
+        store = TreeStore.new(store_root)
+        extraction = CountedExtraction.new
+        stored_digest(store, extraction)
+        record_path = File.join(store.tree_path(SHA1_TREE_ID), "record.json")
+
+        File.write(record_path, File.read(record_path).sub(%("format_version":#{TreeStore::FORMAT_VERSION}), %("format_version":256)))
+
+        stored_digest(store, extraction)
+        extraction.count_of_calls.should eq(2)
       end
     end
 

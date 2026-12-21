@@ -157,7 +157,8 @@ module Shards
       with_pristine_sources(as_installed: true) { |directory| Checksum.compute_legacy_sha256(directory) }
     end
 
-    # True when the installed copy matches a fresh checkout of this version
+    # True when the installed copy matches a fresh copy of this version
+    # (for a Git source, the tree store's verified tree)
     # under the `sha256-v2:` entry rules (mode, bytes, symlinks by link text;
     # a real top-level `lib/` included). Callers first verify the lock entry
     # against that checkout under the entry's own rules. A package whose

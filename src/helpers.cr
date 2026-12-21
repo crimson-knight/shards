@@ -199,26 +199,29 @@ module Shards::Helpers
     false
   end
 
-  # Writes the tree at *source_directory* to *destination_directory*: files
-  # with their bytes and mode, symlinks with their link text (never followed),
-  # directories with their mode. On APFS the whole tree is one copy-on-write
-  # clone, which shares every block with the source until either side
-  # changes, so the copy takes almost no space; elsewhere (another volume,
-  # HFS+, Linux, Windows) each entry is copied. An empty directory at the
-  # destination is replaced; a directory with entries receives the tree's
-  # entries over its own. Returns true when the copy is a clone.
+  # Writes the tree at *source_directory* (a real directory, never a link)
+  # to *destination_directory*: files with their bytes and mode, symlinks
+  # with their link text (never followed), directories with their mode. On
+  # APFS the whole tree is one copy-on-write clone, which shares every block
+  # with the source until either side changes, so the copy takes almost no
+  # space; elsewhere (another volume, HFS+, Linux, Windows) each entry is
+  # copied. Apple's clonefile(2) page discourages cloning directories because
+  # a large tree is cloned in one uninterruptible call; a shard's source tree
+  # is small, and one call is what makes a project's copy nearly free. The
+  # destination must be missing or an empty directory (which is replaced), so
+  # a copy never mixes with entries already there. Returns true when the
+  # copy is a clone.
   def self.clone_or_copy_tree(source_directory : String, destination_directory : String) : Bool
-    if info = File.info?(destination_directory, follow_symlinks: false)
-      if info.directory? && Dir.empty?(destination_directory)
-        Dir.delete(destination_directory)
-      elsif info.directory?
-        Dir.each_child(source_directory) do |entry|
-          clone_or_copy_entry(File.join(source_directory, entry), File.join(destination_directory, entry))
-        end
-        return false
-      else
-        raise File::AlreadyExistsError.new("Not a directory", file: destination_directory)
+    source_info = File.info(source_directory, follow_symlinks: false)
+    unless source_info.directory?
+      raise File::Error.new("Not a directory", file: source_directory)
+    end
+
+    if destination_info = File.info?(destination_directory, follow_symlinks: false)
+      unless destination_info.directory? && Dir.empty?(destination_directory)
+        raise File::AlreadyExistsError.new("Destination is not an empty directory", file: destination_directory)
       end
+      Dir.delete(destination_directory)
     end
 
     return true if clone(source_directory, destination_directory)
@@ -227,8 +230,9 @@ module Shards::Helpers
     false
   end
 
+  # Copies one entry to the missing *destination_path*, cloning it where
+  # the volume allows.
   private def self.clone_or_copy_entry(source_path : String, destination_path : String) : Nil
-    rm_rf!(destination_path) if File.info?(destination_path, follow_symlinks: false)
     return if clone(source_path, destination_path)
 
     info = File.info(source_path, follow_symlinks: false)
@@ -252,13 +256,13 @@ module Shards::Helpers
 
   # Clones *source_path* (a file, a symlink or a whole directory tree) to the
   # missing *destination_path* on APFS. Returns false where the volume or the
-  # platform cannot clone, leaving nothing at the destination.
+  # platform cannot clone; clonefile(2) is atomic, so a failed call leaves
+  # nothing at the destination.
   private def self.clone(source_path : String, destination_path : String) : Bool
     {% if flag?(:darwin) %}
-      return true if LibClonefile.clonefile(source_path.check_no_null_byte, destination_path.check_no_null_byte, LibClonefile::CLONE_NOFOLLOW) == 0
-      # A failed directory clone can leave part of the tree behind.
-      rm_rf!(destination_path) if File.info?(destination_path, follow_symlinks: false)
+      LibClonefile.clonefile(source_path.check_no_null_byte, destination_path.check_no_null_byte, LibClonefile::CLONE_NOFOLLOW) == 0
+    {% else %}
+      false
     {% end %}
-    false
   end
 end

@@ -12,6 +12,16 @@ private def git_resolver(name)
   Shards::GitResolver.new(name, git_path(name))
 end
 
+# A resolver that reads the tree id an earlier read of the mirror returned,
+# as a run does when another install moves the tag in between.
+private class TreeIdReadEarlierGitResolver < Shards::GitResolver
+  class_property tree_id_read_earlier = ""
+
+  def tree_hash_for(version : Shards::Version) : String
+    TreeIdReadEarlierGitResolver.tree_id_read_earlier
+  end
+end
+
 module Shards
   describe Package do
     before_each do
@@ -234,6 +244,24 @@ module Shards
           end
         end
       {% end %}
+
+      it "stores the content of the tree id it read, even when the tag moved after that read" do
+        source = git_path("repo")
+        tree_id_read_earlier = run("git -C #{Process.quote(source)} rev-parse #{Process.quote("v0.1.2^{tree}")}").strip
+        run "git -C #{Process.quote(source)} branch keep-old-v0.1.2 v0.1.2"
+        create_file "repo", "moved.cr", "# only after the tag moved\n"
+        create_git_commit "repo", "move the tag"
+        run "git -C #{Process.quote(source)} tag -f v0.1.2"
+
+        TreeIdReadEarlierGitResolver.tree_id_read_earlier = tree_id_read_earlier
+        resolver = TreeIdReadEarlierGitResolver.new("repo", source)
+        resolver.update_local_cache
+        resolver.with_verified_tree(version "0.1.2") do |tree|
+          tree.record.tree_id.should eq(tree_id_read_earlier)
+          File.exists?(File.join(tree.files_path, "moved.cr")).should be_false
+          tree.list_of_entry_paths.should_not contain("moved.cr")
+        end
+      end
 
       it "keeps the store's digest for the source when the installed copy is edited" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")

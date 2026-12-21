@@ -225,14 +225,16 @@ module Shards
     # Writes *version*'s files to *install_path* from the tree store: as one
     # APFS clone of the stored tree where the volume allows it (sharing its
     # blocks), and as a plain copy elsewhere. The store checks each tree out
-    # of the mirror once.
-    def install_sources(version : Version, install_path : String)
+    # of the mirror once. *install_path* must be missing or an empty
+    # directory.
+    def install_sources(version : Version, install_path : String) : Nil
       install_verified_sources(version, install_path)
+      nil
     end
 
     # Writes *version*'s files to *install_path* like `install_sources` and
-    # returns the store's `sha256-v2:` digest of the tree it copied, which a
-    # copy written to a missing *install_path* has too.
+    # returns the store's `sha256-v2:` digest of the tree it copied, which the
+    # copy has too: the destination was missing or empty.
     def install_verified_sources(version : Version, install_path : String) : String
       Dir.mkdir_p(File.dirname(install_path))
       with_verified_tree(version) do |tree|
@@ -248,8 +250,10 @@ module Shards
     # tree is checked out to a temporary directory and hashed there instead.
     def with_verified_tree(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T
       tree_id = tree_hash_for(version)
-      ref = git_ref(version)
-      extract = ->(directory : String) { check_out(ref, directory) }
+      # Check out the tree id itself, not the tag or commit: another install
+      # sharing the cache may move a tag in the mirror between the two reads,
+      # and the store must hold the content that id names.
+      extract = ->(directory : String) { check_out(tree_id, directory) }
       store = TreeStore.in_cache
       begin
         store.with_verified_tree(tree_id, extract) { |tree| yield tree }
@@ -261,11 +265,17 @@ module Shards
 
     # Writes the files of *ref* into the existing *directory*.
     private def check_out(ref : GitRef, directory : String) : Nil
+      check_out(ref.to_git_ref, directory)
+    end
+
+    # Writes the files of the commit, tag or tree *tree_ish* into the existing
+    # *directory*.
+    private def check_out(tree_ish : String, directory : String) : Nil
       # A scratch index per checkout, so concurrent Minecart runs that share
       # the mirror in the cache never contend for its index.lock.
       index_file = File.tempname("minecart-git-index")
       begin
-        run "git --work-tree=#{Process.quote(directory)} checkout #{Process.quote(ref.to_git_ref)} -- .", env: {"GIT_INDEX_FILE" => index_file}
+        run "git --work-tree=#{Process.quote(directory)} checkout #{Process.quote(tree_ish)} -- .", env: {"GIT_INDEX_FILE" => index_file}
       ensure
         File.delete?(index_file)
       end
