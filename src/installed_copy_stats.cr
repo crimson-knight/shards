@@ -25,9 +25,13 @@ module Shards
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.
   #
-  # During an install (see `InstallScopedMemo`) the file is read once and
-  # kept with every write this process makes, instead of read again by each
-  # package's checks; a script start ends that.
+  # During an install (see `InstallScopedMemo`) the parsed file is kept with
+  # the file's own stats, and with every write this process makes, instead of
+  # parsed again by each package's checks. Each read compares the file's
+  # stats first: a file another process wrote meanwhile (a second install
+  # whose script marked it) is read again, so its mark is never lost. A
+  # script start ends the keeping; on Windows, which keeps no stats, every
+  # read parses the file.
   class InstalledCopyStats
     FORMAT_VERSION = 1_u8
     FILENAME       = INSTALLED_COPY_STATS_FILENAME
@@ -59,7 +63,11 @@ module Shards
       end
     end
 
-    @@documents_by_path = InstallScopedMemo(Document?).new
+    # A parsed document and the stats its file had when this process read or
+    # wrote it; nil stats for a missing file.
+    private record KeptDocument, document : Document?, file_stat : EntryStat?
+
+    @@kept_documents_by_path = InstallScopedMemo(KeptDocument).new
 
     getter path : String
 
@@ -130,7 +138,17 @@ module Shards
     # The document on disk, or nil when it is missing, unreadable or of
     # another format.
     private def read_document : Document?
-      @@documents_by_path.fetch(memo_key) { read_document_from_disk }
+      {% if flag?(:win32) %}
+        read_document_from_disk
+      {% else %}
+        file_stat = EntryStat.of(FILENAME, path)
+        kept = @@kept_documents_by_path.fetch(memo_key) { KeptDocument.new(read_document_from_disk, file_stat) }
+        return kept.document if kept.file_stat == file_stat
+
+        document = read_document_from_disk
+        @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, file_stat))
+        document
+      {% end %}
     end
 
     private def memo_key : String
@@ -151,7 +169,7 @@ module Shards
     private def write(document : Document) : Nil
       directory = File.dirname(path)
       unless Dir.exists?(directory)
-        @@documents_by_path.forget(memo_key)
+        @@kept_documents_by_path.forget(memo_key)
         return
       end
 
@@ -159,9 +177,11 @@ module Shards
       begin
         File.write(staging, document.to_json)
         File.rename(staging, path)
-        @@documents_by_path.remember(memo_key, document)
+        {% unless flag?(:win32) %}
+          @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, EntryStat.of(FILENAME, path)))
+        {% end %}
       rescue ex
-        @@documents_by_path.forget(memo_key)
+        @@kept_documents_by_path.forget(memo_key)
         raise ex
       ensure
         File.delete?(staging)

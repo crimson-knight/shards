@@ -20,7 +20,10 @@ module Shards
     # kept when the scope is still the same once the block returns.
     def fetch(key : String, & : -> V) : V
       scope = InstalledCopyDigests.current_scope
-      return yield unless scope
+      unless scope
+        drop_values_of_an_ended_scope
+        return yield
+      end
 
       @mutex.synchronize do
         if @scope == scope && @values_by_key.has_key?(key)
@@ -38,7 +41,7 @@ module Shards
       if scope = InstalledCopyDigests.current_scope
         remember(key, value, scope)
       else
-        forget(key)
+        drop_values_of_an_ended_scope
       end
     end
 
@@ -47,9 +50,19 @@ module Shards
       @mutex.synchronize { @values_by_key.delete(key) }
     end
 
+    # Values of an ended scope are never read again; dropping them at the
+    # first use outside a scope frees them in a long-running process.
+    private def drop_values_of_an_ended_scope : Nil
+      @mutex.synchronize do
+        @values_by_key.clear
+        @scope = nil
+      end
+    end
+
+    # A value computed while the scope changed is kept under the old number,
+    # which no later fetch reads.
     private def remember(key : String, value : V, scope : UInt64) : Nil
       @mutex.synchronize do
-        return unless InstalledCopyDigests.current_scope == scope
         unless @scope == scope
           @values_by_key.clear
           @scope = scope
