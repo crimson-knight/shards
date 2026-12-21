@@ -1,5 +1,7 @@
 # Where this repository shows Minecart's current version. Read by
-# scripts/version_references.rb: at a release, set VERSION, then run
+# scripts/version_references.rb: at a release, set VERSION, move the
+# `## Unreleased` entries of CHANGELOG.md under a new
+# `## Minecart YYYY.MM.DD.N (date)` heading, then run
 # `ruby scripts/version_references.rb write`. CI runs `check`.
 # In every `text`, {version} stands for the version and the rest is literal.
 
@@ -7,7 +9,8 @@
 source: {path: VERSION, text: "{version}\n"}
 
 # Newest first; the first version here that is not the current one is the
-# previous version, whose leftovers `check` also looks for.
+# previous version, whose leftovers `check` also looks for. `check` also wants
+# an entry for the current version here, so each release records itself.
 previous: {path: CHANGELOG.md, text: "\n## Minecart {version} ("}
 
 # Text that `write` updates. Each is in its file once, or `count:` times.

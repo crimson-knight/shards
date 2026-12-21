@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## Minecart 2025.11.25.11 (2026-12-21)
+
+- `minecart install --frozen` fetches each locked tag or commit at depth one instead of cloning every shard's whole history (#40). On a standard lock (six tags, one commit) the cold download falls 30.7%, the cache 30.9% and peak install memory 24.7%; a warm install downloads nothing. A shared resolver rechecks its cache on disk after a locked install, an unreadable remote URL counts as a changed origin, and a failed fallback keeps the working shallow cache for a later `install --frozen --local`. Every Git command that takes a URL or a ref ends its options with `--`; the `--end-of-options` form needs Git 2.24 or newer. Upgrade: nothing to do; locks and caches need no migration.
 - `minecart install`, `update` and `ai-docs update`: in a project whose folder is the root of a Git work tree, the AI-docs installer now also writes each installed entry and `.claude/.ai-docs-info.yml` once to the repository's `info/exclude`, so a fresh install leaves `git status` clean (#32). Before, those files showed as untracked. Upgrade: nothing to do; tracked AI docs stay tracked, and a new one you want committed needs `git add -f` once.
 
 ## Minecart 2025.11.25.10 (2026-11-25)
