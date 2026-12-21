@@ -1,0 +1,80 @@
+ln -sf minecart bin/shards
+crystal-alpha spec ./spec/integration/
+sh: pkg-config: command not found
+...................................................................................................Installed 14 assistant config file(s):
+  skill:    ./.claude/skills/audit/SKILL.md
+  skill:    ./.claude/skills/compliance-report/SKILL.md
+  skill:    ./.claude/skills/diff-deps/SKILL.md
+  skill:    ./.claude/skills/licenses/SKILL.md
+  skill:    ./.claude/skills/policy-check/SKILL.md
+  skill:    ./.claude/skills/sbom/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/reference/ai-docs-guide.md
+  skill:    ./.claude/skills/minecart-cli/reference/commands.md
+  skill:    ./.claude/skills/minecart-cli/reference/shard-yml-format.md
+  agent:    ./.claude/agents/compliance-checker.md
+  agent:    ./.claude/agents/security-reviewer.md
+  config:   ./.claude/CLAUDE.md
+  config:   ./.claude/settings.json
+
+Available skills: /audit, /licenses, /policy-check, /diff-deps, /compliance-report, /sbom
+Available agents: compliance-checker, security-reviewer
+..................................................................*.......................................................................................................................................................................................................................................................................................F.F............................................................
+
+Pending:
+  install updates locked commit when switching between branches (if locked commit is not reachable)
+
+Failures:
+
+  1) Shards::Commands::Install #run without --frozen when shard.lock does not satisfy shard.yml fetches full history when an override names another version
+     Failure/Error: full_fetch?(install_transfers).should be_true
+
+       Expected: true
+            got: false
+
+     # spec/integration/locked_install_fetch_spec.cr:114
+
+  2) Shards::Commands::Install #run without --frozen when a transitive lock entry conflicts with its parent resolves again with full history instead of failing
+     Failure/Error: output.should contain("shard.lock does not decide every version (d requirements changed); fetching full history to resolve")
+
+       Expected:   "W: dependency 'c' is not pinned (branch \"master\"); pin an exact version or commit, or set rules.dependencies.publishes_version_ranges: true in .minecart-policy.yml\n" +
+       "I: Resolving dependencies\n" +
+       "I: Fetching file:///Users/kiagent/agentc_oss/pool-home.noindex/build/pool.noindex/wt-D-20261221T152705-461de6/spec/.repositories/c\n" +
+       "I: Fetching file:///Users/kiagent/agentc_oss/pool-home.noindex/build/pool.noindex/wt-D-20261221T152705-461de6/spec/.repositories/d\n" +
+       "I: shard.lock does not decide every version (Outdated shard.lock (d requirements changed). Please run shards update instead.); fetching full history to resolve\n" +
+       "I: Fetching file:///Users/kiagent/agentc_oss/pool-home.noindex/build/pool.noindex/wt-D-20261221T152705-461de6/spec/.repositories/c\n" +
+       "I: Fetching file:///Users/kiagent/agentc_oss/pool-home.noindex/build/pool.noindex/wt-D-20261221T152705-461de6/spec/.repositories/d\n" +
+       "I: Installing d (0.2.0)\n" +
+       "W: TRUST ON FIRST USE: d (0.2.0) has no recorded checksum; recording sha256-v2:ca85ec492ab42ffd4c6eb541ead11514e3757f2f111e518707b9bb1a5297c429 in shard.lock. Review this dependency's source before you commit shard.lock.\n" +
+       "I: Installing c (0.2.0 at 105e326)\n" +
+       "I: Writing shard.lock\n"
+       to include: "shard.lock does not decide every version (d requirements changed); fetching full history to resolve"
+
+     # spec/integration/locked_install_fetch_spec.cr:135
+
+Finished in 9:39 minutes
+508 examples, 2 failures, 0 errors, 1 pending
+
+Failed examples:
+
+crystal spec spec/integration/locked_install_fetch_spec.cr:112 # Shards::Commands::Install #run without --frozen when shard.lock does not satisfy shard.yml fetches full history when an override names another version
+crystal spec spec/integration/locked_install_fetch_spec.cr:129 # Shards::Commands::Install #run without --frozen when a transitive lock entry conflicts with its parent resolves again with full history instead of failing
+make: *** [test_integration] Error 1
+      584.82 real       162.34 user       198.25 sys
+           522846208  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+            24811935  page reclaims
+              218454  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                 160  messages sent
+                 216  messages received
+               14160  signals received
+               18719  voluntary context switches
+             1741540  involuntary context switches
+           429234767  instructions retired
+           135586531  cycles elapsed
+             2802024  peak memory footprint

@@ -290,7 +290,8 @@ describe "Shards::Commands::Install", tags: %w[git] do
       output.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for mirror from localhost. Falling back to a full mirror."])
       transfers = File.read(trace).lines.select { |line| /built-in: git (clone|fetch) /.matches?(line) }
       transfers.size.should eq(2)
-      transfers.first.should contain("--depth 1 -- origin #{commit}:refs/minecart/#{commit}")
+      # A complete mirror asks for the commit with its history (#48).
+      transfers.first.should contain("fetch --quiet --no-tags -- origin #{commit}:refs/minecart/#{commit}")
       transfers.last.should contain("fetch --all --quiet --force")
       File.exists?(File.join(path, "tried")).should be_true
       cached_git("rev-parse --is-shallow-repository", "mirror").should eq("false")

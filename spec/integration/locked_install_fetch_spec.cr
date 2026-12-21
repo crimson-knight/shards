@@ -72,6 +72,41 @@ describe "Shards::Commands::Install", tags: %w[git] do
         end
       end
 
+      it "fetches only the locked versions of a locked development dependency" do
+        lock = {web: "1.2.0", pg: "0.3.0"}
+        with_shard({dependencies: {web: "~> 1.2"}, development_dependencies: {pg: "*"}}, lock) do
+          locked_fetch?(install_transfers).should be_true
+          assert_installed "web", "1.2.0"
+          assert_installed "pg", "0.3.0"
+        end
+      end
+
+      it "fetches only the locked version when an override names the locked source and a matching version" do
+        override = {dependencies: {web: {git: git_url(:web), version: "~> 1.2"}}}
+        with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}, override) do
+          locked_fetch?(install_transfers).should be_true
+          assert_installed "web", "1.2.0"
+        end
+      end
+
+      it "keeps a complete mirror complete when the lock moves to a revision it lacks" do
+        create_git_repository "mirrored", "1.0.0"
+        with_shard({dependencies: {mirrored: "*"}}) do
+          run "minecart install --no-color"
+          cached_git("rev-parse --is-shallow-repository", "mirrored").should eq("false")
+          create_git_release "mirrored", "1.1.0"
+          File.write("shard.lock", to_lock_yaml({mirrored: "1.1.0"}))
+
+          transfers = install_transfers
+          transfers.size.should eq(1)
+          transfers.first.should contain("origin refs/tags/v1.1.0:refs/tags/v1.1.0")
+          transfers.first.should_not contain("--depth")
+          cached_git("rev-parse --is-shallow-repository", "mirrored").should eq("false")
+          cached_commits("mirrored").size.should eq(git_commits(:mirrored).size)
+          assert_installed "mirrored", "1.1.0"
+        end
+      end
+
       it "leaves out an unlocked development dependency with --without-development" do
         lock = {web: "1.2.0"}
         with_shard({dependencies: {web: "~> 1.2"}, development_dependencies: {pg: "*"}}, lock) do
@@ -99,6 +134,15 @@ describe "Shards::Commands::Install", tags: %w[git] do
           assert_installed "web", "1.2.0"
           assert_installed "pg", "0.3.0"
           File.read("shard.lock").should contain("pg:")
+        end
+      end
+
+      it "fetches full history when a dependency's source differs from its lock entry" do
+        lock = {awesome: {git: git_url(:forked_awesome), version: "0.1.0"}, d: "0.1.0"}
+        with_shard({dependencies: {awesome: "*"}}, lock) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "awesome", "0.1.0", source: {git: git_url(:awesome)}
+          assert_locked "awesome", "0.1.0", source: {git: git_url(:awesome)}
         end
       end
 

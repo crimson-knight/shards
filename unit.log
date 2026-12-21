@@ -1,0 +1,625 @@
+crystal-alpha spec ./spec/unit/   
+sh: pkg-config: command not found
+..............................................Installed 14 assistant config file(s):
+  skill:    ./.claude/skills/audit/SKILL.md
+  skill:    ./.claude/skills/compliance-report/SKILL.md
+  skill:    ./.claude/skills/diff-deps/SKILL.md
+  skill:    ./.claude/skills/licenses/SKILL.md
+  skill:    ./.claude/skills/policy-check/SKILL.md
+  skill:    ./.claude/skills/sbom/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/reference/ai-docs-guide.md
+  skill:    ./.claude/skills/minecart-cli/reference/commands.md
+  skill:    ./.claude/skills/minecart-cli/reference/shard-yml-format.md
+  agent:    ./.claude/agents/compliance-checker.md
+  agent:    ./.claude/agents/security-reviewer.md
+  config:   ./.claude/CLAUDE.md
+  config:   ./.claude/settings.json
+
+Available skills: /audit, /licenses, /policy-check, /diff-deps, /compliance-report, /sbom
+Available agents: compliance-checker, security-reviewer
+.Installed 12 assistant config file(s):
+  skill:    ./.claude/skills/audit/SKILL.md
+  skill:    ./.claude/skills/compliance-report/SKILL.md
+  skill:    ./.claude/skills/diff-deps/SKILL.md
+  skill:    ./.claude/skills/licenses/SKILL.md
+  skill:    ./.claude/skills/policy-check/SKILL.md
+  skill:    ./.claude/skills/sbom/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/reference/ai-docs-guide.md
+  skill:    ./.claude/skills/minecart-cli/reference/commands.md
+  skill:    ./.claude/skills/minecart-cli/reference/shard-yml-format.md
+  config:   ./.claude/CLAUDE.md
+  config:   ./.claude/settings.json
+
+Skipped components: agents
+
+Available skills: /audit, /licenses, /policy-check, /diff-deps, /compliance-report, /sbom
+Available agents: compliance-checker, security-reviewer
+.No assistant config installed.
+Run 'shards assistant init' to set up Claude Code skills, agents, and settings.
+.Installed 14 assistant config file(s):
+  skill:    ./.claude/skills/audit/SKILL.md
+  skill:    ./.claude/skills/compliance-report/SKILL.md
+  skill:    ./.claude/skills/diff-deps/SKILL.md
+  skill:    ./.claude/skills/licenses/SKILL.md
+  skill:    ./.claude/skills/policy-check/SKILL.md
+  skill:    ./.claude/skills/sbom/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/SKILL.md
+  skill:    ./.claude/skills/minecart-cli/reference/ai-docs-guide.md
+  skill:    ./.claude/skills/minecart-cli/reference/commands.md
+  skill:    ./.claude/skills/minecart-cli/reference/shard-yml-format.md
+  agent:    ./.claude/agents/compliance-checker.md
+  agent:    ./.claude/agents/security-reviewer.md
+  config:   ./.claude/CLAUDE.md
+  config:   ./.claude/settings.json
+
+Available skills: /audit, /licenses, /policy-check, /diff-deps, /compliance-report, /sbom
+Available agents: compliance-checker, security-reviewer
+Removed 14 assistant config file(s).
+Note: .mcp.json was not modified. Remove the 'shards-compliance' entry manually if desired.
+.........................................2026-12-21T15:28:00.228009Z   WARN - shards: Not adding AI docs path "" to the Git exclude file
+2026-12-21T15:28:00.228018Z   WARN - shards: Not adding AI docs path ".claude/skills/x--a\nsrc/" to the Git exclude file
+2026-12-21T15:28:00.228024Z   WARN - shards: Not adding AI docs path ".claude/skills/x--b\r/" to the Git exclude file
+2026-12-21T15:28:00.228026Z   WARN - shards: Not adding AI docs path ".claude/agents/x--c\u0000.md" to the Git exclude file
+.2026-12-21T15:28:00.229934Z   WARN - shards: Not adding AI docs path "" to the Git exclude file
+2026-12-21T15:28:00.229938Z   WARN - shards: Not adding AI docs path "a\nb" to the Git exclude file
+.2026-12-21T15:28:00.231264Z   WARN - shards: Could not add AI docs paths to the Git exclude file: Unable to create directory: '/Users/kiagent/agentc_oss/pool-home.noindex/build/pool.noindex/wt-D-20261221T152705-461de6/spec/.repositories/project/.git/info': File exists
+..................................................................................................................................2026-12-21T15:28:25.077613Z   WARN - shards: Could not fetch the locked commit for pin from localhost. Falling back to a full mirror.
+2026-12-21T15:28:25.463392Z   WARN - shards: Could not fetch the locked commit for pin from localhost. Falling back to a full mirror.
+.....................................................................EEEEEEEEEEE..................................................................................................EEEEEEEEEEE.........................................................
+
+Failures:
+
+  1) Shards::FossilResolver normalizes sources
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  2) Shards::FossilResolver available releases
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  3) Shards::FossilResolver latest version for ref
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  4) Shards::FossilResolver versions for
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  5) Shards::FossilResolver read spec for release
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  6) Shards::FossilResolver read spec for commit
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  7) Shards::FossilResolver install
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  8) Shards::FossilResolver install commit
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+  9) Shards::FossilResolver origin changed
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 10) Shards::FossilResolver renders report version
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 11) Shards::FossilResolver #matches_ref
+
+       command failed: fossil init empty.fossil:  -- sh: fossil: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:175:5 in 'create_fossil_repository'
+         from spec/unit/fossil_resolver_spec.cr:17:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 12) Shards::HgResolver normalizes github bitbucket gitlab sources
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 13) Shards::HgResolver available releases
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 14) Shards::HgResolver latest version for ref
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 15) Shards::HgResolver versions for
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 16) Shards::HgResolver read spec for release
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 17) Shards::HgResolver read spec for commit
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 18) Shards::HgResolver install
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 19) Shards::HgResolver install commit
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 20) Shards::HgResolver origin changed
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 21) Shards::HgResolver renders report version
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+ 22) Shards::HgResolver #matches_ref
+
+       command failed: hg init empty:  -- sh: hg: command not found
+        (FailedCommand)
+         from spec/support/factories.cr:379:5 in 'run'
+         from spec/support/factories.cr:102:5 in 'create_hg_repository'
+         from spec/unit/hg_resolver_spec.cr:16:7 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:29:33 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:375:7 in 'run_before_each_hooks'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:49:7 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/example.cr:38:16 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:364:14 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:20:23 in 'internal_run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/context.cr:173:7 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:219:7 in 'execute_examples'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/spec/dsl.cr:194:13 in '->'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/at_exit_handlers.cr:26:17 in 'run'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:109:14 in 'exit'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/main.cr:94:5 in 'main'
+         from /Users/kiagent/agentc_oss/pool-home.noindex/toolchain/agent-crystal/1.22.3-incremental-9/share/agent-crystal/src/crystal/system/unix/main.cr:9:12 in 'main'
+       
+
+Finished in 1:54 minutes
+468 examples, 0 failures, 22 errors, 0 pending
+
+Failed examples:
+
+crystal spec spec/unit/fossil_resolver_spec.cr:37 # Shards::FossilResolver normalizes sources
+crystal spec spec/unit/fossil_resolver_spec.cr:45 # Shards::FossilResolver available releases
+crystal spec spec/unit/fossil_resolver_spec.cr:51 # Shards::FossilResolver latest version for ref
+crystal spec spec/unit/fossil_resolver_spec.cr:70 # Shards::FossilResolver versions for
+crystal spec spec/unit/fossil_resolver_spec.cr:83 # Shards::FossilResolver read spec for release
+crystal spec spec/unit/fossil_resolver_spec.cr:89 # Shards::FossilResolver read spec for commit
+crystal spec spec/unit/fossil_resolver_spec.cr:96 # Shards::FossilResolver install
+crystal spec spec/unit/fossil_resolver_spec.cr:108 # Shards::FossilResolver install commit
+crystal spec spec/unit/fossil_resolver_spec.cr:115 # Shards::FossilResolver origin changed
+crystal spec spec/unit/fossil_resolver_spec.cr:156 # Shards::FossilResolver renders report version
+crystal spec spec/unit/fossil_resolver_spec.cr:161 # Shards::FossilResolver #matches_ref
+crystal spec spec/unit/hg_resolver_spec.cr:37 # Shards::HgResolver normalizes github bitbucket gitlab sources
+crystal spec spec/unit/hg_resolver_spec.cr:45 # Shards::HgResolver available releases
+crystal spec spec/unit/hg_resolver_spec.cr:50 # Shards::HgResolver latest version for ref
+crystal spec spec/unit/hg_resolver_spec.cr:70 # Shards::HgResolver versions for
+crystal spec spec/unit/hg_resolver_spec.cr:83 # Shards::HgResolver read spec for release
+crystal spec spec/unit/hg_resolver_spec.cr:89 # Shards::HgResolver read spec for commit
+crystal spec spec/unit/hg_resolver_spec.cr:96 # Shards::HgResolver install
+crystal spec spec/unit/hg_resolver_spec.cr:108 # Shards::HgResolver install commit
+crystal spec spec/unit/hg_resolver_spec.cr:115 # Shards::HgResolver origin changed
+crystal spec spec/unit/hg_resolver_spec.cr:160 # Shards::HgResolver renders report version
+crystal spec spec/unit/hg_resolver_spec.cr:165 # Shards::HgResolver #matches_ref
+make: *** [test_unit] Error 1
+      122.36 real        56.99 user        48.09 sys
+           581337088  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             5353545  page reclaims
+               42790  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  13  messages sent
+                  18  messages received
+                2901  signals received
+                3160  voluntary context switches
+              357797  involuntary context switches
+            95560891  instructions retired
+            78940883  cycles elapsed
+             2343296  peak memory footprint
