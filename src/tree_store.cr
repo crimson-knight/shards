@@ -95,8 +95,10 @@ module Shards
       TREE_ID_PATTERN.matches?(tree_id)
     end
 
-    # Yields the verified tree for *tree_id* while holding the shared lock on
-    # it. When the store has no tree for the id, or an entry of its tree no
+    # Yields the verified tree for *tree_id* while holding a lock on it: the
+    # shared lock for a tree already stored, the exclusive lock for one this
+    # call stored (or found stored by another process while it waited for
+    # that lock). When the store has no tree for the id, or an entry of its tree no
     # longer reports its recorded stats, *extract* first writes the sources
     # into the empty directory it receives, and the store hashes them and
     # records the digest. Raises `InvalidTreeId` before touching the disk for a

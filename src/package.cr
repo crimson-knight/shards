@@ -164,7 +164,7 @@ module Shards
     # (for a Git source, the tree store's verified tree)
     # under the `sha256-v2:` entry rules (mode, bytes, symlinks by link text;
     # a real top-level `lib/` included). Callers first verify the lock entry
-    # against that checkout under the entry's own rules. A package whose
+    # against that copy under the entry's own rules. A package whose
     # source declares a postinstall script may also hold files the source
     # does not have (its script's output); every other installed copy is
     # compared against the whole checkout. VCS metadata directories and the
