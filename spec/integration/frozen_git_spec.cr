@@ -11,9 +11,11 @@ end
 # Count actual Git operations, including retries, independently of CLI progress.
 private def frozen_transfers(options : String = "") : Array(String)
   trace = File.expand_path("git.trace")
+  pack = File.expand_path("received.pack")
   File.write(trace, "")
-  run "minecart install --frozen --no-color #{options}", env: {"GIT_TRACE" => trace}
-  File.read(trace).lines.select { |line| /built-in: git (clone|fetch) /.matches?(line) }
+  File.write(pack, "")
+  run "minecart install --frozen --no-color #{options}", env: {"GIT_TRACE" => trace, "GIT_TRACE_PACKFILE" => pack}
+  File.read(trace).lines.select { |line| /built-in: git (clone|fetch|ls-remote --refs) /.matches?(line) }
 end
 
 private def cached_commits(shard : String = "web") : Array(String)
@@ -25,8 +27,72 @@ private def seed_web_mirror : Nil
   run "git clone --quiet --mirror #{Process.quote(git_url(:web))} #{Process.quote(frozen_cache)}"
 end
 
+private WEB_ORIGIN = "https://example.invalid/team/web.git"
+
+# Keep the checksum of the local fixture and expose its cached objects under
+# the URL in both manifests. Only the child Git processes see this config.
+private def with_web_origin(configured : String, effective : String, shallow : Bool, & : String, Hash(String, String) ->) : Nil
+  commit = git_commits(:web).first
+  with_shard({dependencies: {web: "*"}}, {web: "2.1.0+git.commit.#{commit}"}) do
+    {"shard.yml", "shard.lock"}.each do |file|
+      File.write(file, File.read(file).sub(git_url(:web), WEB_ORIGIN))
+    end
+    path = Shards::GitResolver.new("web", WEB_ORIGIN).local_path
+    mode = shallow ? "--bare --depth 1" : "--mirror"
+    run "git clone --quiet #{mode} #{Process.quote(git_url(:web))} #{Process.quote(path)}"
+    run "git -C #{Process.quote(path)} remote set-url origin #{Process.quote(configured)}"
+    config = File.expand_path("rewrite.config")
+    run "git config --file #{Process.quote(config)} url.#{Process.quote(effective)}.insteadOf #{Process.quote(configured)}"
+    env = {"GIT_CONFIG_GLOBAL" => config, "GIT_ALLOW_PROTOCOL" => "file", "GIT_TRACE" => File.expand_path("rewrite.trace")}
+    run("git -C #{Process.quote(path)} ls-remote --get-url origin", env: env).strip.should eq(effective)
+    yield path, env
+  end
+end
+
 describe "Shards::Commands::Install", tags: %w[git] do
   describe "#run" do
+    it "downloads only the locked tag and checks that ref without a warm pack" do
+      create_git_repository "tagged", "0.1.0", "0.2.0", "0.3.0"
+      Dir.cd(git_path(:tagged)) { run "git tag --no-sign -fa v0.2.0 -m release HEAD~1" }
+      with_shard({dependencies: {tagged: "0.2.0"}}, {tagged: "0.2.0"}) do
+        Dir.exists?(frozen_cache("tagged")).should be_false
+        cold = frozen_transfers
+        cold.size.should eq(1)
+        cold.first.should contain("fetch --quiet --no-tags --depth 1 --force origin refs/tags/v0.2.0:refs/tags/v0.2.0")
+        File.size("received.pack").should be > 0
+        cached_commits("tagged").should eq(["commit #{git_commits(:tagged)[1]}"])
+        cached_git("for-each-ref --format=#{Process.quote("%(refname)")}", "tagged").should eq("refs/tags/v0.2.0")
+        cached_git("rev-parse --is-shallow-repository", "tagged").should eq("true")
+        assert_installed "tagged", "0.2.0"
+
+        warm = frozen_transfers
+        warm.size.should eq(1)
+        warm.first.should contain("ls-remote --refs origin refs/tags/v0.2.0")
+        File.size("received.pack").should eq(0)
+        Shards::Helpers.rm_rf(install_path)
+        frozen_transfers("--local").should be_empty
+        assert_installed "tagged", "0.2.0"
+      end
+    end
+
+    it "checks only the transitive tag on a warm mixed lock" do
+      parent = git_commits(:c).first
+      lock = {c: "0.2.0+git.commit.#{parent}", d: "0.2.0"}
+      with_shard({dependencies: {c: {git: git_url(:c), branch: "master"}}}, lock) do
+        frozen_transfers.size.should eq(2)
+        cached_commits("c").should eq(["commit #{parent}"])
+        cached_commits("d").should eq(["commit #{git_commits(:d).first}"])
+        cached_git("for-each-ref --format=#{Process.quote("%(refname)")}", "c").should eq("refs/minecart/#{parent}")
+        cached_git("for-each-ref --format=#{Process.quote("%(refname)")}", "d").should eq("refs/tags/v0.2.0")
+        warm = frozen_transfers("--jobs=1")
+        warm.size.should eq(1)
+        warm.first.should contain("ls-remote --refs origin refs/tags/v0.2.0")
+        File.size("received.pack").should eq(0)
+        assert_installed "c", "0.2.0", git: parent
+        assert_installed "d", "0.2.0"
+      end
+    end
+
     it "downloads just the locked tree for each direct and transitive commit" do
       parent = git_commits(:c).first
       child = git_commits(:d).first
@@ -79,6 +145,23 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
 
     context "just past the boundary of matching content" do
+      it "rejects a force-moved tag in a shallow cache before scripts run" do
+        create_git_repository "moved", "0.1.0", "0.2.0"
+        with_shard({dependencies: {moved: "0.1.0"}}, {moved: "0.1.0"}) do
+          expected = fixture_lock_checksum(git_url(:moved), "0.1.0")
+          frozen_transfers
+          cached_commits("moved").should eq(["commit #{git_commits(:moved)[1]}"])
+          Dir.cd(git_path(:moved)) { run "git tag --no-sign --force v0.1.0 HEAD" }
+          actual = fixture_lock_checksum(git_url(:moved), "0.1.0")
+          ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color" }
+          ex.stdout.should contain("Checksum verification failed for moved.\n  Expected: #{expected}\n  Got:      #{actual}")
+          ex.stdout.should_not contain("Falling back")
+          cached_git("rev-parse v0.1.0", "moved").should eq(git_commits(:moved).first)
+          cached_git("tag --list --column=never", "moved").should eq("v0.1.0")
+          Shards::Checksum.compute(install_path("moved")).should eq(expected)
+        end
+      end
+
       it "rejects an edited installed file even when the pinned object is cached" do
         commit = git_commits(:web)[2]
         with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
@@ -120,6 +203,51 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
   end
 
+  it "warns once and replaces a shallow cache when the host refuses a tag" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.1.1"}) do
+      frozen_transfers
+      cached_git("rev-parse --is-shallow-repository").should eq("true")
+      cached_git("config remote.origin.uploadpack false")
+      File.write("shard.lock", to_lock_yaml({web: "1.2.0"}))
+      output = run "minecart install --frozen --no-color"
+      output.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for web from localhost. Falling back to a full mirror."])
+      cached_git("config remote.origin.mirror").should eq("true")
+      cached_commits.size.should eq(git_commits(:web).size)
+      assert_installed "web", "1.2.0"
+      frozen_transfers("--local").should be_empty
+    end
+  end
+
+  it "refreshes an existing full mirror in place when the host refuses a missing commit" do
+    create_git_repository "mirror", "0.1.0"
+    with_shard({dependencies: {mirror: "*"}}) do
+      path = frozen_cache("mirror")
+      run "git clone --quiet --mirror #{Process.quote(git_url(:mirror))} #{Process.quote(path)}"
+      cached_git("rev-parse --is-shallow-repository", "mirror").should eq("false")
+      cached_commits("mirror").size.should eq(1)
+      create_git_release "mirror", "0.2.0"
+      commit = git_commits(:mirror).first
+      File.write("shard.lock", to_lock_yaml({mirror: "0.2.0+git.commit.#{commit}"}))
+      # Git invokes this upload-pack through its shell. Refuse just the first
+      # request and let the subsequent full fetch reach the fixture.
+      upload = "if test ! -e tried; then touch tried; exit 1; fi; git upload-pack"
+      cached_git("config remote.origin.uploadpack #{Process.quote(upload)}", "mirror")
+      trace = File.expand_path("refusal.trace")
+      output = run "minecart install --frozen --no-color", env: {"GIT_TRACE" => trace}
+      output.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for mirror from localhost. Falling back to a full mirror."])
+      transfers = File.read(trace).lines.select { |line| /built-in: git (clone|fetch) /.matches?(line) }
+      transfers.size.should eq(2)
+      transfers.first.should contain("--depth 1 origin #{commit}:refs/minecart/#{commit}")
+      transfers.last.should contain("fetch --all --quiet --force")
+      File.exists?(File.join(path, "tried")).should be_true
+      cached_git("rev-parse --is-shallow-repository", "mirror").should eq("false")
+      cached_git("rev-parse v0.2.0", "mirror").should eq(commit)
+      cached_commits("mirror").size.should eq(2)
+      assert_installed "mirror", "0.2.0", git: commit
+      frozen_transfers.should be_empty
+    end
+  end
+
   it "reuses a hand-seeded full mirror with both URLs intact" do
     commit = git_commits(:web)[2]
     with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
@@ -128,6 +256,43 @@ describe "Shards::Commands::Install", tags: %w[git] do
       assert_installed "web", "1.2.0", git: commit
       cached_git("rev-parse --is-shallow-repository").should eq("false")
       cached_git("rev-parse v1.2.0").should eq(commit)
+    end
+  end
+
+  {"git@example.invalid:team/web.git", "https://reader:fixture@example.invalid/team/web.git"}.each do |rewrite|
+    {true, false}.each do |shallow|
+      it "reuses a warm cache online and offline with #{rewrite} (shallow #{shallow})" do
+        with_web_origin(WEB_ORIGIN, rewrite, shallow) do |path, env|
+          {"", "--local"}.each do |option|
+            run "minecart install --frozen --no-color #{option}", env: env
+            assert_installed "web", "2.1.0", git: git_commits(:web).first
+            run("git -C #{Process.quote(path)} rev-parse --is-shallow-repository").strip.should eq(shallow.to_s)
+            Shards::Helpers.rm_rf(install_path)
+          end
+          File.read("rewrite.trace").lines.select { |line| /built-in: git (fetch|clone) /.matches?(line) }.should be_empty
+        end
+      end
+    end
+  end
+
+  it "accepts a same-repository SSH origin rewritten back to HTTPS" do
+    with_web_origin("git@example.invalid:team/web.git", WEB_ORIGIN, true) do |_, env|
+      run "minecart install --frozen --local --no-color", env: env
+      assert_installed "web", "2.1.0", git: git_commits(:web).first
+    end
+  end
+
+  {"https://other.invalid/team/web.git", "https://example.invalid/team/other.git", "file:///team/web.git"}.each do |other|
+    {true, false}.each do |configured|
+      it "refuses another repository #{other} offline (configured #{configured})" do
+        original, effective = configured ? {other, WEB_ORIGIN} : {WEB_ORIGIN, other}
+        with_web_origin(original, effective, false) do |path, env|
+          ex = expect_raises(FailedCommand) { run "minecart install --frozen --local --no-color", env: env }
+          ex.stdout.should contain(%(Missing repository cache for "web". Please run without --local to fetch it.))
+          Dir.exists?(path).should be_true
+          refute_installed "web"
+        end
+      end
     end
   end
 
@@ -172,15 +337,14 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
   end
 
-  it "keeps the full mirror path for tags and abbreviated commit IDs" do
+  it "keeps the full mirror path for abbreviated commit IDs" do
     short = git_commits(:web)[2][0...39]
-    {"1.2.0", "1.2.0+git.commit.#{short}"}.each do |version|
-      with_shard({dependencies: {web: "*"}}, {web: version}) do
-        frozen_transfers.size.should eq(1)
-        cached_git("config remote.origin.mirror").should eq("true")
-        cached_git("rev-parse v1.2.0").should eq(git_commits(:web)[2])
-        assert_installed "web", version
-      end
+    version = "1.2.0+git.commit.#{short}"
+    with_shard({dependencies: {web: "*"}}, {web: version}) do
+      frozen_transfers.size.should eq(1)
+      cached_git("config remote.origin.mirror").should eq("true")
+      cached_git("rev-parse v1.2.0").should eq(git_commits(:web)[2])
+      assert_installed "web", version
     end
   end
 

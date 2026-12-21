@@ -332,8 +332,10 @@ describe Shards::Commands::Install, tags: %w[git] do
             dependencies:
               pin:
                 git: #{git_url(:pin)}
+                commit: #{git_commits(:pin).first}
               other:
                 git: #{git_url(:other)}
+                version: 0.2.0
             YAML
           pin = Shards::Resolver.find_resolver("git", "pin", git_url(:pin))
           other = Shards::Resolver.find_resolver("git", "other", git_url(:other))
@@ -365,9 +367,11 @@ describe Shards::Commands::Install, tags: %w[git] do
             Shards.frozen = previous
           end
 
-          File.exists?(File.join(other.local_path, "shallow")).should be_true
+          File.read(File.join(pin.local_path, "shallow")).strip.should eq(git_commits(:pin).first)
+          File.read(File.join(other.local_path, "shallow")).strip.should eq(git_commits(:other).first)
           pin.versions_for(Shards::Any).should eq([first_pin])
           pin.spec(first_pin).original_version.should eq(version("0.1.0"))
+          File.read(File.join(pin.local_path, "shallow")).lines.sort!.should eq(git_commits(:pin).sort)
           other.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
           File.exists?(File.join(other.local_path, "shallow")).should be_false
         end
