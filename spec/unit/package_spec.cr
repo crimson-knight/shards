@@ -330,6 +330,42 @@ module Shards
         end
       end
 
+      {% unless flag?(:win32) %}
+        it "verifies the stored tree once per install, and at every check outside one or after a script" do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          files_path = TreeStore.in_cache.files_path(git_resolver("repo").tree_hash_for(version "0.1.2"))
+          Checksum.list_of_stat_compared_paths.clear
+
+          InstalledCopyDigests.remember_during do
+            digest = package.pristine_checksum
+            package.installed_copy_matches_source?.should be_true
+            Package.new("repo", git_resolver("repo"), version "0.1.2").pristine_checksum.should eq(digest)
+            Checksum.list_of_stat_compared_paths.count(files_path).should eq(1)
+
+            InstalledCopyDigests.stop_remembering
+            package.pristine_checksum.should eq(digest)
+            Checksum.list_of_stat_compared_paths.count(files_path).should eq(2)
+          end
+
+          package.pristine_checksum
+          package.pristine_checksum
+          Checksum.list_of_stat_compared_paths.count(files_path).should eq(4)
+        end
+
+        it "reuses the tree an install just copied for that install's checks" do
+          InstalledCopyDigests.remember_during do
+            package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+            package.install
+            files_path = TreeStore.in_cache.files_path(git_resolver("repo").tree_hash_for(version "0.1.2"))
+            Checksum.list_of_stat_compared_paths.clear
+            package.pristine_checksum.should eq(Checksum.compute(package.install_path))
+            package.installed_copy_matches_source?.should be_true
+            Checksum.list_of_stat_compared_paths.should_not contain(files_path)
+          end
+        end
+      {% end %}
+
       it "keeps the store's digest for the source when the installed copy is edited" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
         package.install

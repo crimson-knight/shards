@@ -144,6 +144,28 @@ module Shards
       end
     end
 
+    describe ".current_scope" do
+      it "is nil outside remember_during and once a script started" do
+        InstalledCopyDigests.current_scope.should be_nil
+        InstalledCopyDigests.remember_during do
+          InstalledCopyDigests.current_scope.should_not be_nil
+          InstalledCopyDigests.stop_remembering
+          InstalledCopyDigests.current_scope.should be_nil
+        end
+      end
+
+      it "keeps one number through nested blocks and forgets, and a new one for the next install" do
+        first = InstalledCopyDigests.remember_during do
+          scope = InstalledCopyDigests.current_scope
+          InstalledCopyDigests.remember_during { InstalledCopyDigests.current_scope.should eq(scope) }
+          InstalledCopyDigests.forget("copy")
+          InstalledCopyDigests.current_scope.should eq(scope)
+          scope
+        end
+        InstalledCopyDigests.remember_during { InstalledCopyDigests.current_scope }.should_not eq(first)
+      end
+    end
+
     describe ".remember_during" do
       it "keeps digests until the outermost block ends" do
         InstalledCopyDigests.remember_during do

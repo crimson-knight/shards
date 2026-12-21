@@ -178,13 +178,17 @@ module Shards
         relative = prefix.empty? ? entry : File.join(prefix, entry)
         full = File.join(base_path, entry)
 
-        if File.symlink?(full)
+        # One lstat per entry: a symlink is an entry, never followed.
+        info = File.info?(full, follow_symlinks: false)
+        next unless info
+
+        if info.symlink?
           next if prefix.empty? && entry == INSTALL_DIR && File.readlink(full) == INSTALLED_LIB_LINK_TARGET
           list_of_entries << {relative, full}
-        elsif File.directory?(full)
+        elsif info.directory?
           next if prefix.empty? && EXCLUDED_DIRS.includes?(entry)
           list_of_entries.concat(collect_entries(full, relative))
-        elsif File.file?(full)
+        elsif info.file?
           list_of_entries << {relative, full}
         end
       end

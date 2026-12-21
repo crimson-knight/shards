@@ -20,3 +20,14 @@ module Shards::Checksum
     previous_def
   end
 end
+
+# Lists each tree whose entries were compared with recorded stats, so a spec
+# can tell a tree verified once per install from one verified at every check.
+module Shards::Checksum
+  class_property list_of_stat_compared_paths = [] of String
+
+  def self.entries_unchanged?(path : String, list_of_stats : Array(EntryStat)) : Bool
+    @@list_of_stat_compared_paths << path
+    previous_def
+  end
+end

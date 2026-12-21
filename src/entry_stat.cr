@@ -36,6 +36,13 @@ module Shards
 
     def_equals_and_hash @path, @inode, @size, @mode, @modified_seconds, @modified_nanoseconds, @changed_seconds, @changed_nanoseconds
 
+    # True when *other* has the same inode, size and modification time: the
+    # same file, even once a rename moved its status-change time.
+    def same_file_as?(other : EntryStat) : Bool
+      inode == other.inode && size == other.size &&
+        modified_seconds == other.modified_seconds && modified_nanoseconds == other.modified_nanoseconds
+    end
+
     # The stats of each `{relative path, full path}` entry, in the order
     # given, or nil when this platform keeps no stats or an entry is gone.
     def self.list_for(list_of_entries : Array({String, String})) : Array(EntryStat)?

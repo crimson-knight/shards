@@ -2,6 +2,7 @@ require "json"
 require "./checksum"
 require "./config"
 require "./entry_stat"
+require "./install_scoped_memo"
 
 module Shards
   # The stats of every entry of each installed copy, kept beside the copies in
@@ -23,6 +24,15 @@ module Shards
   # set back, so a stale record never matches; a process with local write
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.
+  #
+  # During an install (see `InstallScopedMemo`) the parsed file is kept with
+  # the file's own stats, and with every write this process makes, instead of
+  # parsed again by each package's checks. Each read compares the file's
+  # stats first: a file another process wrote meanwhile (a second install
+  # whose script marked it) is read again, so a mark in place before a read
+  # is kept. A mark written while this process is replacing the file can
+  # still be overwritten; #62 tracks closing that window. A script start ends
+  # the keeping; on Windows, which keeps no stats, every read parses the file.
   class InstalledCopyStats
     FORMAT_VERSION = 1_u8
     FILENAME       = INSTALLED_COPY_STATS_FILENAME
@@ -53,6 +63,12 @@ module Shards
                      @format_version : UInt8 = FORMAT_VERSION)
       end
     end
+
+    # A parsed document and the stats its file had when this process read or
+    # wrote it; nil stats for a missing file.
+    private record KeptDocument, document : Document?, file_stat : EntryStat?
+
+    @@kept_documents_by_path = InstallScopedMemo(KeptDocument).new
 
     getter path : String
 
@@ -96,7 +112,7 @@ module Shards
     def record(name : String, digest : String, list_of_entry_stats : Array(EntryStat)?) : Nil
       return if a_dependency_script_has_run?
 
-      copies_by_name = read_copies_by_name
+      copies_by_name = read_copies_by_name.dup
       if list_of_entry_stats
         copies_by_name[name] = CopyRecord.new(digest, list_of_entry_stats)
       else
@@ -109,7 +125,7 @@ module Shards
     def forget(name : String) : Nil
       document = read_document
       return unless document
-      copies_by_name = document.copies_by_name
+      copies_by_name = document.copies_by_name.dup
       write(Document.new(copies_by_name, document.a_dependency_script_has_run?)) if copies_by_name.delete(name)
     end
 
@@ -123,6 +139,39 @@ module Shards
     # The document on disk, or nil when it is missing, unreadable or of
     # another format.
     private def read_document : Document?
+      {% if flag?(:win32) %}
+        read_document_from_disk
+      {% else %}
+        file_stat = EntryStat.of(FILENAME, path)
+        kept = @@kept_documents_by_path.fetch(memo_key) { KeptDocument.new(read_document_from_disk, file_stat) }
+        return kept.document if kept.file_stat == file_stat
+
+        document = read_document_from_disk
+        @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, file_stat))
+        document
+      {% end %}
+    end
+
+    {% unless flag?(:win32) %}
+      # Keeps *document* only while *path* is still the file staged here (the
+      # rename may move its status-change time, never its inode, size or
+      # modification time): another process may have replaced it already, and
+      # its mark must be read.
+      private def keep_written_document(document : Document, staged_stat : EntryStat?) : Nil
+        file_stat = EntryStat.of(FILENAME, path)
+        if file_stat && staged_stat && file_stat.same_file_as?(staged_stat)
+          @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, file_stat))
+        else
+          @@kept_documents_by_path.forget(memo_key)
+        end
+      end
+    {% end %}
+
+    private def memo_key : String
+      File.expand_path(path)
+    end
+
+    private def read_document_from_disk : Document?
       return nil unless File.file?(path)
 
       document = Document.from_json(File.read(path))
@@ -135,12 +184,24 @@ module Shards
     # a file.
     private def write(document : Document) : Nil
       directory = File.dirname(path)
-      return unless Dir.exists?(directory)
+      unless Dir.exists?(directory)
+        @@kept_documents_by_path.forget(memo_key)
+        return
+      end
 
       staging = File.tempname(FILENAME, nil, dir: directory)
       begin
         File.write(staging, document.to_json)
-        File.rename(staging, path)
+        {% if flag?(:win32) %}
+          File.rename(staging, path)
+        {% else %}
+          staged_stat = EntryStat.of(FILENAME, staging)
+          File.rename(staging, path)
+          keep_written_document(document, staged_stat)
+        {% end %}
+      rescue ex
+        @@kept_documents_by_path.forget(memo_key)
+        raise ex
       ensure
         File.delete?(staging)
       end
