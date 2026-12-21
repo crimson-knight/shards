@@ -198,6 +198,51 @@ module Shards
         end
       end
 
+      it "hashes in full once any dependency's postinstall script has run in this install directory" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        InstalledCopyDigests.remember_during { package.install }
+
+        Shards.postinstall_info.shards["other"] = PostinstallInfo::Entry.new("script", has_run: true)
+        begin
+          Checksum.count_of_tree_hashes = 0_u32
+          InstalledCopyDigests.remember_during { package.computed_checksum }
+          Checksum.count_of_tree_hashes.should eq(1)
+        ensure
+          Shards.postinstall_info.shards.delete("other")
+        end
+
+        Shards.postinstall_info.shards["other"] = PostinstallInfo::Entry.new("script", has_run: false)
+        begin
+          Checksum.count_of_tree_hashes = 0_u32
+          InstalledCopyDigests.remember_during { package.computed_checksum }
+          {% unless flag?(:win32) %}
+            Checksum.count_of_tree_hashes.should eq(0)
+          {% end %}
+        ensure
+          Shards.postinstall_info.shards.delete("other")
+        end
+      end
+
+      {% if flag?(:darwin) %}
+        it "refuses to reinstall over an entry it cannot remove, and records nothing" do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          InstalledCopyDigests.remember_during { package.install }
+          planted = install_path("repo", "planted", "kept.cr")
+          Dir.mkdir_p(File.dirname(planted))
+          File.write(planted, "# planted\n")
+          Process.run("chflags", ["uchg", planted]).success?.should be_true
+          begin
+            expect_raises(PathNotRemoved) do
+              InstalledCopyDigests.remember_during { package.install }
+            end
+            stats_path = File.join(Shards.install_path, INSTALLED_COPY_STATS_FILENAME)
+            File.read(stats_path).should_not contain(%("repo")) if File.exists?(stats_path)
+          ensure
+            Process.run("chflags", ["nouchg", planted])
+          end
+        end
+      {% end %}
+
       it "drops the record when Minecart removes or rewrites the copy" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
         InstalledCopyDigests.remember_during { package.install }

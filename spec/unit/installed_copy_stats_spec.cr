@@ -60,15 +60,19 @@ module Shards
       end
     {% end %}
 
-    it "drops a copy's record when no stats are given" do
-      stats = InstalledCopyStats.new(stats_path)
-      tree = Checksum.compute_with_stats(copy_path)
-      stats.record("copy", tree.digest, [] of EntryStat)
+    {% unless flag?(:win32) %}
+      it "drops a copy's record when no stats are given" do
+        stats = InstalledCopyStats.new(stats_path)
+        tree = Checksum.compute_with_stats(copy_path)
+        stats.record("copy", tree.digest, tree.list_of_entry_stats)
+        stats.digest_if_unchanged("copy", copy_path).should eq(tree.digest)
 
-      stats.record("copy", tree.digest, nil)
+        stats.record("copy", tree.digest, nil)
 
-      stats.digest_if_unchanged("copy", copy_path).should be_nil
-    end
+        stats.digest_if_unchanged("copy", copy_path).should be_nil
+        File.read(stats_path).should_not contain(%("copy"))
+      end
+    {% end %}
 
     it "vouches for nothing when the file is not JSON or holds another format" do
       tree = Checksum.compute_with_stats(copy_path)

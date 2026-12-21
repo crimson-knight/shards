@@ -10,8 +10,10 @@ module Shards
   # copy with its recorded stats (and no entry added or removed) reads the
   # digest from here instead of hashing the copy again; any other copy is
   # hashed in full and its record replaced. `Package` decides when a record
-  # may vouch for a copy: during an install, before any script started, and
-  # never for a package whose postinstall script has run.
+  # may vouch for a copy: during an install, before any script started in it,
+  # and only while no dependency's postinstall script has ever run in this
+  # install directory (a script, or a process it leaves running, could
+  # rewrite both a copy and this file).
   #
   # A record is written either right after a full hash, or right after
   # Minecart copies a tree the store has just verified (the copy then holds

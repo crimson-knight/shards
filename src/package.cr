@@ -116,16 +116,19 @@ module Shards
       tree_digest.digest
     end
 
-    # A stat record vouches for a fetched copy during an install, until a
-    # script starts (a script, or a process it leaves behind, can reach every
-    # copy), and never for a package whose postinstall script has run, since
-    # its copy holds build output. Everywhere else every check hashes.
+    # A stat record vouches for a fetched copy only during an install, before
+    # any script starts in it, and only while no dependency's postinstall
+    # script has ever run in this install directory. A script, or a process
+    # it leaves running, can reach every copy and the record file through the
+    # shared `lib` link, in this run or a later one, so once any script has
+    # run every check hashes in full, as before stat records existed. A
+    # copy that holds build output is hashed too. Outside an install every
+    # check hashes.
     private def stats_may_vouch? : Bool
       return false if resolver.is_a?(PathResolver)
       return false unless InstalledCopyDigests.remembering?
 
-      postinstall_record = Shards.postinstall_info.shards[name]?
-      postinstall_record.nil? || !postinstall_record.has_run
+      Shards.postinstall_info.shards.each_value.none?(&.has_run)
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this
@@ -167,6 +170,10 @@ module Shards
     # compared against the whole checkout. VCS metadata directories and the
     # `lib` link Minecart writes are skipped on both sides. This is a
     # best-effort check: local write access is outside the threat model.
+    # That covers the cache (the Git mirror and the tree store, whose records
+    # are trusted while their entries keep their stats) and `lib/.shards.stats`
+    # (trusted only while no dependency script has ever run here; see
+    # `#stats_may_vouch?`).
     def installed_copy_matches_source? : Bool
       return true if resolver.is_a?(PathResolver)
       return false unless File.exists?(install_path)
@@ -215,7 +222,11 @@ module Shards
         Log.context.set package: name
 
         begin
+          # A copy is written only where nothing is left: an entry that
+          # cannot be removed raises `PathNotRemoved` instead of ending up
+          # inside the new copy.
           cleanup_install_directory
+          Helpers.rm_rf!(install_path)
 
           # install the shard:
           source = resolver
