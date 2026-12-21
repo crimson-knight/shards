@@ -43,12 +43,30 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     context "at the boundary of a full commit ID" do
+      it "checks the new pin when the resolver has already served an earlier lock" do
+        source = locked_source
+        source.update_local_cache
+        source.use_locked_version(next_pin)
+        source.spec(next_pin).original_version.should eq(version("0.2.0"))
+        source.use_locked_version(first_pin)
+        with_offline_cache do
+          source.spec(first_pin).original_version.should eq(version("0.1.0"))
+        end
+      end
+
       it "selects the exact 40 digits even when the requirement uses a prefix" do
         locked_source.versions_for(commit(git_commits(:pin)[1][0...39])).should eq([first_pin])
       end
     end
 
     context "just past the boundary of a full commit ID" do
+      it "drops the previous commit constraint when the next lock names a tag" do
+        source = locked_source
+        source.update_local_cache
+        source.use_locked_version(version("0.2.0"))
+        source.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
+      end
+
       it "keeps tags available for 39 digits, 41 digits or a missing ID" do
         value = first_pin.value
         [value[0...-1], "#{value}0", "0.1.0"].each do |entry|
