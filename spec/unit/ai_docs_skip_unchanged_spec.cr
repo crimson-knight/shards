@@ -238,7 +238,11 @@ module Shards
         Dir.exists?(File.join(claude, "skills/kit--probe")).should be_false
         Dir.exists?(File.join(claude, "skills/kit--docs")).should be_false
         File.exists?(File.join(claude, "agents/kit--reviewer.md")).should be_false
-        File.exists?(File.join(claude, "commands/kit:check.md")).should be_false
+        {% unless flag?(:win32) %}
+          # On NTFS a colon names a data stream of the file "kit", which the
+          # prune's directory listing does not show (#53).
+          File.exists?(File.join(claude, "commands/kit:check.md")).should be_false
+        {% end %}
         File.exists?(File.join(project_path, ".mcp-shards.json")).should be_false
         File.exists?(File.join(claude, "skills/plain--docs/SKILL.md")).should be_true
         tracker.shards.keys.should eq(["plain"])
