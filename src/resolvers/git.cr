@@ -95,8 +95,7 @@ module Shards
     @@git_version : String?
 
     @origin_url : String?
-    private record LockedCommit, version : Version, sha : String
-    @locked_commit : LockedCommit?
+    @locked_version : Version?
 
     def self.key
       "git"
@@ -316,35 +315,44 @@ module Shards
       end
     end
 
-    # Restricts a frozen install to the exact commit in *version*. Tags and
-    # abbreviated IDs still need a full mirror to resolve them.
-    def use_locked_version(version : Version) : Nil
-      # Resolver instances are shared by source. A new lock must check the
-      # cache and its origin again, even if the previous lock was satisfied.
+    # Selects the release tag or full commit in *version* before prefetch.
+    # Returns a callback to restore this shared resolver when the install ends.
+    def use_locked_version(version : Version) : Proc(Nil)
+      previous_version = @locked_version
+      previous_origin = @origin_url
+      previous_update = @updated_cache
       @updated_cache = false
       @origin_url = nil
-      @locked_commit = nil
-      match = version.value.match(VERSION_AT_GIT_COMMIT)
-      return unless match && match[2].bytesize == 40
+      @locked_version = nil
+      if version.value.matches?(VERSION_REFERENCE)
+        @locked_version = version
+      elsif match = version.value.match(VERSION_AT_GIT_COMMIT)
+        @locked_version = version if match[2].bytesize == 40
+      end
 
-      @locked_commit = LockedCommit.new(version, match[2])
+      -> do
+        @locked_version = previous_version
+        @origin_url = previous_origin
+        @updated_cache = previous_update
+        nil
+      end
     end
 
     # Returns the locked candidate without looking up a branch tip or tags
     # that a single-commit cache intentionally lacks.
     def versions_for(req : Requirement) : Array(Version)
-      return super unless locked = @locked_commit
+      return super unless locked = @locked_version
 
-      unless Dependency.new(name, self, req).matches?(locked.version)
+      unless Dependency.new(name, self, req).matches?(locked)
         raise LockConflict.new("#{name} requirements changed")
       end
-      [locked.version]
+      [locked]
     end
 
     def update_local_cache
-      if locked = @locked_commit
+      if locked = @locked_version
         return if @updated_cache
-        cache_locked_commit(locked.sha)
+        cache_locked_commit(locked)
         @updated_cache = true
         return
       end
@@ -373,10 +381,14 @@ module Shards
       @updated_cache = true
     end
 
-    private def cache_locked_commit(sha : String) : Nil
+    private def cache_locked_commit(version : Version) : Nil
+      ref = git_ref(version)
+      target = ref.to_git_ref
+      cached = false
       if cloned_repository?
         if locked_origin_matches?
-          return if Process.run("git", ["cat-file", "-e", "#{sha}^{commit}"], chdir: local_path).success?
+          cached = Process.run("git", ["cat-file", "-e", "#{target}^{commit}"], chdir: local_path).success?
+          return if cached && (Shards.local? || ref.is_a?(GitCommitRef))
         elsif !Shards.local?
           delete_repository
         end
@@ -393,26 +405,41 @@ module Shards
         run "git config remote.origin.url #{Process.quote(git_url)}"
       end
 
-      # Keep every pin reachable across lock changes and Git garbage collection.
-      begin
-        run "git fetch --quiet --no-tags --depth 1 origin #{sha}:refs/minecart/#{sha}"
-      rescue ex : Error
-        Log.debug { ex }
-        host = parse_uri(git_url).host || "localhost"
-        Log.warn { "Could not fetch the locked commit for #{name} from #{host}. Falling back to a full mirror." }
-        if valid_repository?
-          fetch_repository
-        else
-          delete_repository
-          mirror_repository
+      fetch_locked_ref(target, ref.is_a?(GitTagRef), cached)
+    end
+
+    private def fetch_locked_ref(target : String, tag : Bool, cached : Bool) : Nil
+      if tag
+        # Repeating a depth-one fetch can resend an annotated tag and turn
+        # a complete mirror shallow. Compare the tag objects before fetching.
+        if cached
+          current = capture("git rev-parse --verify #{Process.quote(target)}").chomp
+          remote = capture("git ls-remote --refs origin #{Process.quote(target)}").chomp
+          return if remote == "#{current}\t#{target}"
         end
+        run "git fetch --quiet --no-tags --depth 1 --force origin #{Process.quote("#{target}:#{target}")}"
+      else
+        # Keep every pin reachable across lock changes and Git garbage collection.
+        run "git fetch --quiet --no-tags --depth 1 origin #{target}:refs/minecart/#{target}"
+      end
+    rescue ex : Error
+      Log.debug { ex }
+      host = parse_uri(git_url).host || "localhost"
+      Log.warn { "Could not fetch the locked commit for #{name} from #{host}. Falling back to a full mirror." }
+      if valid_repository?
+        fetch_repository
+      else
+        delete_repository
+        mirror_repository
       end
     end
 
     # Git applies url.*.insteadOf to ls-remote. A seeded cache must match
-    # the declared URL both before and after that rewrite.
+    # the declared host and path both before and after that rewrite.
     private def locked_origin_matches? : Bool
-      capture("git config --get remote.origin.url").chomp == git_url && origin_url == git_url
+      configured = capture("git config --get remote.origin.url").chomp
+      return false if configured.empty? || origin_changed?(configured)
+      !origin_changed?
     rescue Error
       false
     end
@@ -480,11 +507,10 @@ module Shards
     end
 
     # Returns whether origin URLs have differing hosts and/or paths.
-    protected def origin_changed?
-      return false if origin_url == git_url
-      return true if origin_url.nil? || git_url.nil?
+    protected def origin_changed?(url : String = origin_url) : Bool
+      return false if url == git_url
 
-      origin_parsed = parse_uri(origin_url)
+      origin_parsed = parse_uri(url)
       git_parsed = parse_uri(git_url)
 
       (origin_parsed.host != git_parsed.host) || (origin_parsed.path != git_parsed.path)

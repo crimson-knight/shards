@@ -60,15 +60,20 @@ license: MIT
 
 ### Frozen Git installs
 
-When `shard.lock` names a full 40-digit Git commit, `minecart install --frozen`
-fetches that commit and its files at depth one. Each missing commit is cached.
-Reusing a cached commit still checks the lock checksum. If the host declines
-the request, Minecart names the shard and host and falls back to a full mirror.
+`minecart install --frozen` fetches a missing full 40-digit Git commit or
+release tag at depth one. For example, `version: 1.2.0` selects only
+`refs/tags/v1.2.0`. A cached commit needs no network request. Online, Minecart
+checks the locked tag against the remote and fetches it again only if it moved.
+An unchanged tag transfers no pack data. `--local` uses the cached tag or commit
+offline. Each install still checks the locked checksum, including after a tag
+moves. If the host refuses a request, Minecart warns once and tries a full mirror.
 
-Existing full mirrors work without migration. For a hand-seeded cache, keep
-both `git config --get remote.origin.url` and `git ls-remote --get-url origin`
-equal to the locked URL. Tag-only locks, abbreviated IDs, `minecart update`
-and installs without a lock still use full mirrors.
+Existing full mirrors work without migration. Both the configured origin
+(`git config --get remote.origin.url`) and the effective URL
+(`git ls-remote --get-url origin`) must name the locked host and path.
+SSH and credential rewrites for that repository work. A local file URL cannot
+replace a network origin. Abbreviated IDs, `minecart update` and installs
+without a lock still use full mirrors.
 
 ## What it adds to shards
 
