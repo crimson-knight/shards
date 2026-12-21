@@ -141,6 +141,19 @@ module Shards
         end
       end
 
+      it "returns nil for a removed copy, even with its digest remembered" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          package.computed_checksum.should_not be_nil
+          InstalledCopyDigests.remembered?(package.install_path).should be_true
+
+          Shards::Helpers.rm_rf(package.install_path)
+
+          package.computed_checksum.should be_nil
+        end
+      end
+
       it "keeps the legacy algorithm for a legacy sha256 entry" do
         InstalledCopyDigests.remember_during do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
