@@ -54,6 +54,14 @@ copy has too: the destination was missing or empty.
 Selects the release tag or full commit in *version* before prefetch.
 Returns a callback to restore this shared resolver when the install ends.
 
+### `verified_tree_record(version : Version) : TreeStore::TreeRecord`
+
+The store's record of *version*'s tree: its digest and entry paths.
+During an install each tree is verified once (see `InstallScopedMemo`);
+later reads of the same tree id reuse that record. A Git tree id names
+its content, so another process that stores the same tree id meanwhile
+stores the same digest and paths; a script start ends the reuse.
+
 ### `versions_for(req : Requirement) : Array(Version)`
 
 Returns the locked candidate without looking up a branch tip or tags

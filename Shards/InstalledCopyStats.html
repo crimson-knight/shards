@@ -1798,6 +1798,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstallScopedMemo" data-name="shards::installscopedmemo(v)">
+      <a href="../Shards/InstallScopedMemo.html">InstallScopedMemo</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
       <a href="../Shards/InvalidLock.html">InvalidLock</a>
       
@@ -2339,6 +2344,14 @@ moves its status-change time or inode, which no unprivileged process can
 set back, so a stale record never matches; a process with local write
 access could rewrite the record itself, which stays outside the threat
 model like the cache.</p>
+<p>During an install (see <code><a href="../Shards/InstallScopedMemo.html">InstallScopedMemo</a></code>) the parsed file is kept with
+the file's own stats, and with every write this process makes, instead of
+parsed again by each package's checks. Each read compares the file's
+stats first: a file another process wrote meanwhile (a second install
+whose script marked it) is read again, so a mark in place before a read
+is kept. A mark written while this process is replacing the file can
+still be overwritten; #62 tracks closing that window. A script start ends
+the keeping; on Windows, which keeps no stats, every read parses the file.</p>
 
 
 
@@ -2365,7 +2378,7 @@ model like the cache.</p>
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L26" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L36" target="_blank">
         installed_copy_stats.cr
       </a>
     
@@ -2541,7 +2554,7 @@ model like the cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L60" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L76" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2557,7 +2570,7 @@ model like the cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L64" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L80" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2596,7 +2609,7 @@ as true, so a damaged record never lets stats vouch.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L70" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L86" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2619,7 +2632,7 @@ the copy changed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L85" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L101" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2640,7 +2653,7 @@ the copy changed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L109" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L125" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2656,7 +2669,7 @@ the copy changed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L57" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2679,7 +2692,7 @@ Nothing is recorded once a dependency script has run here.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L96" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L112" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2702,7 +2715,7 @@ can change any copy and this file. Stats never vouch here again.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L78" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>

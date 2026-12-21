@@ -315,6 +315,7 @@ Additional markdown pages:
 - /Shards/HgTagRef.md
 - /Shards/IgnoreRule.md
 - /Shards/Info.md
+- /Shards/InstallScopedMemo.md
 - /Shards/InstalledCopyChangedByScript.md
 - /Shards/InstalledCopyDigests.md
 - /Shards/InstalledCopyModified.md

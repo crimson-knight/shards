@@ -61,5 +61,10 @@ The file type and permission bits (`st_mode`); 16 bits on every Unix.
 
 The entry's path relative to the tree root, with `/` separators.
 
+### `same_file_as?(other : EntryStat) : Bool`
+
+True when *other* has the same inode, size and modification time: the
+same file, even once a rename moved its status-change time.
+
 ### `size`
 

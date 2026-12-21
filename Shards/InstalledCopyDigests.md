@@ -16,6 +16,14 @@ writing after it exits, so every later check hashes afresh.
 
 ## Class Methods
 
+### `current_scope`
+
+The number of the stretch in which values may be remembered now: inside
+`remember_during` before any script started. Nil outside one. The
+number changes when the outermost block ends and when a script starts,
+so a value kept under one number (see `InstallScopedMemo`) is never
+read under another.
+
 ### `digest_of(install_path : String, & :  -> String) : String`
 
 Returns the remembered digest of the copy at *install_path*, or computes

@@ -1798,6 +1798,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstallScopedMemo" data-name="shards::installscopedmemo(v)">
+      <a href="../Shards/InstallScopedMemo.html">InstallScopedMemo</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
       <a href="../Shards/InvalidLock.html">InvalidLock</a>
       
@@ -2507,6 +2512,13 @@ and every caller hashes the tree instead.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#same_file_as%3F%28other%3AEntryStat%29%3ABool-instance-method" class="signature"><strong>#same_file_as?</strong>(other : EntryStat) : Bool</a>
+        
+          <div class="summary"><p>True when <em>other</em> has the same inode, size and modification time: the same file, even once a rename moved its status-change time.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#size%3AUInt64-instance-method" class="signature"><strong>#size</strong> : UInt64</a>
         
       </li>
@@ -2658,7 +2670,7 @@ given, or nil when this platform keeps no stats or an entry is gone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L41" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2680,7 +2692,7 @@ or nil when it is missing.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L55" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L62" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2854,6 +2866,28 @@ or nil when it is missing.</p>
       <div>
         
           [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L22" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="same_file_as?(other:EntryStat):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>same_file_as?</strong>(other : <a href="../Shards/EntryStat.html">EntryStat</a>) : Bool
+
+        <a class="method-permalink" href="#same_file_as%3F%28other%3AEntryStat%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>True when <em>other</em> has the same inode, size and modification time: the
+same file, even once a rename moved its status-change time.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L41" target="_blank">View source</a>]
         
       </div>
     </div>

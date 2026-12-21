@@ -226,6 +226,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::InstalledCopyDigests` (module)
 - `Shards::InstalledCopyModified` (class)
 - `Shards::InstalledCopyStats` (class)
+- `Shards::InstallScopedMemo(V)` (class)
 - `Shards::InvalidLock` (class)
 - `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)
 - `Shards::LibEntryAddedByScript` (class)
@@ -9290,6 +9291,11 @@ The file type and permission bits (`st_mode`); 16 bits on every Unix.
 
 The entry's path relative to the tree root, with `/` separators.
 
+### `same_file_as?(other : EntryStat) : Bool`
+
+True when *other* has the same inode, size and modification time: the
+same file, even once a rename moved its status-change time.
+
 ### `size`
 
 
@@ -9569,6 +9575,14 @@ copy has too: the destination was missing or empty.
 
 Selects the release tag or full commit in *version* before prefetch.
 Returns a callback to restore this shared resolver when the install ends.
+
+### `verified_tree_record(version : Version) : TreeStore::TreeRecord`
+
+The store's record of *version*'s tree: its digest and entry paths.
+During an install each tree is verified once (see `InstallScopedMemo`);
+later reads of the same tree id reuse that record. A Git tree id names
+its content, so another process that stores the same tree id meanwhile
+stores the same digest and paths; a script start ends the reuse.
 
 ### `versions_for(req : Requirement) : Array(Version)`
 
@@ -9935,6 +9949,39 @@ Ignore rule loaded from .minecart-audit-ignore, the legacy
 
 
 
+## /Shards/InstallScopedMemo.md
+
+# class Shards::InstallScopedMemo(V)
+
+Values computed once per install: each key's value is kept while the
+current `InstalledCopyDigests` scope lasts (inside `remember_during`,
+before any script starts) and read again only under that same scope.
+Outside a scope every `fetch` computes afresh and keeps nothing, so a
+long-running process (the compliance MCP server) never reads an old
+value.
+
+Callers `remember` their own writes. A value another process may replace
+during an install is kept with what tells it changed, and the caller
+compares that at each read (see `InstalledCopyStats`).
+
+## Instance Methods
+
+### `fetch(key : String, & :  -> V) : V`
+
+The value kept for *key* under the current scope, or the block's value,
+kept when the scope is still the same once the block returns.
+
+### `forget(key : String) : Nil`
+
+Forgets the value of *key*.
+
+### `remember(key : String, value : V) : Nil`
+
+Keeps *value* for *key*, after the caller wrote it, when a scope is
+open; otherwise keeps nothing and drops every value of the ended scope.
+
+
+
 ## /Shards/InstalledCopyChangedByScript.md
 
 # class Shards::InstalledCopyChangedByScript
@@ -9969,6 +10016,14 @@ through the shared `lib` link, and a process it leaves behind can keep
 writing after it exits, so every later check hashes afresh.
 
 ## Class Methods
+
+### `current_scope`
+
+The number of the stretch in which values may be remembered now: inside
+`remember_during` before any script started. Nil outside one. The
+number changes when the outermost block ends and when a script starts,
+so a value kept under one number (see `InstallScopedMemo`) is never
+read under another.
 
 ### `digest_of(install_path : String, & :  -> String) : String`
 
@@ -10035,6 +10090,15 @@ moves its status-change time or inode, which no unprivileged process can
 set back, so a stale record never matches; a process with local write
 access could rewrite the record itself, which stays outside the threat
 model like the cache.
+
+During an install (see `InstallScopedMemo`) the parsed file is kept with
+the file's own stats, and with every write this process makes, instead of
+parsed again by each package's checks. Each read compares the file's
+stats first: a file another process wrote meanwhile (a second install
+whose script marked it) is read again, so a mark in place before a read
+is kept. A mark written while this process is replacing the file can
+still be overwritten; #62 tracks closing that window. A script start ends
+the keeping; on Windows, which keeps no stats, every read parses the file.
 
 ## Constants
 

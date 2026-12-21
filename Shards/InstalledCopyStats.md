@@ -20,6 +20,15 @@ set back, so a stale record never matches; a process with local write
 access could rewrite the record itself, which stays outside the threat
 model like the cache.
 
+During an install (see `InstallScopedMemo`) the parsed file is kept with
+the file's own stats, and with every write this process makes, instead of
+parsed again by each package's checks. Each read compares the file's
+stats first: a file another process wrote meanwhile (a second install
+whose script marked it) is read again, so a mark in place before a read
+is kept. A mark written while this process is replacing the file can
+still be overwritten; #62 tracks closing that window. A script start ends
+the keeping; on Windows, which keeps no stats, every read parses the file.
+
 ## Constants
 
 - `FILENAME` = `INSTALLED_COPY_STATS_FILENAME`
