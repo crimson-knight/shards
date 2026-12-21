@@ -199,10 +199,11 @@ describe Shards::GitResolver, tags: %w[git] do
       source.use_locked_version(release)
       source.spec(release).original_version.should eq(version("0.3.0"))
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
-      File.read(File.join(source.local_path, "shallow")).strip.should eq(git_commits(:pin).first)
+      # The moved tag arrives with its history, so the mirror stays complete (#48).
+      File.exists?(File.join(source.local_path, "shallow")).should be_false
     end
 
-    it "adds just the missing pin to a full mirror and restores history on update" do
+    it "adds the missing pin with its history to a full mirror, which stays complete through update" do
       source = pin_source
       source.update_local_cache
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
@@ -216,11 +217,11 @@ describe Shards::GitResolver, tags: %w[git] do
       source.update_local_cache
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       source.commit_sha1_at(commit(newest)).should eq(newest)
-      File.read(shallow).strip.should eq(newest)
-      expect_raises(Shards::Error, "Failed git log") { source.commit_sha1_at(commit(middle)) }
+      File.exists?(shallow).should be_false
+      source.commit_sha1_at(commit(middle)).should eq(middle)
 
       restore.call
-      File.read(shallow).strip.should eq(newest)
+      File.exists?(shallow).should be_false
       source.update_local_cache
       File.exists?(shallow).should be_false
       source.available_releases.should eq(versions(["0.1.0", "0.2.0", "0.3.0", "0.4.0"]))
