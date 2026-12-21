@@ -2294,12 +2294,13 @@ development_dependencies:
 
 license: MIT</code></pre>
 <p><code>minecart init</code> writes an example, <code>minecart install</code> installs and locks, and <code>minecart --help</code> lists every command. Commit <code>shard.yml</code> and <code>shard.lock</code> to reuse the resolved versions. For <code>sha256-v2:</code> checksums, keep <a href="docs/compliance-guide.md#2-integrity-verification">separate Windows and Unix locks</a>. File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a <a href="https://semver.org/">semver</a>-like format, prefixed with <code>v</code> (<code>v1.2.3</code>, <code>v2.0.0-rc1</code>, <code>v2017.04.1</code>). The <a href="docs/shard.yml.adoc"><code>shard.yml</code> format</a> is documented.</p>
-<h3><a id="frozen-git-installs" class="anchor" href="#frozen-git-installs">
+<h3><a id="locked-git-installs" class="anchor" href="#locked-git-installs">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
   </svg>
-</a>Frozen Git installs</h3>
-<p><code>minecart install --frozen</code> fetches a missing full 40-digit Git commit or
+</a>Locked Git installs</h3>
+<p><code>minecart install --frozen</code>, and a plain <code>minecart install</code> whose <code>shard.lock</code>
+satisfies <code>shard.yml</code>, fetch a missing full 40-digit Git commit or
 release tag at depth one. For example, <code>version: 1.2.0</code> selects only
 <code>refs/tags/v1.2.0</code>. A cached commit needs no network request. Online, Minecart
 checks the locked tag against the remote and fetches it again only if it moved.
@@ -2315,6 +2316,14 @@ SSH and credential rewrites for that repository work. A local file URL cannot
 replace a network origin. Abbreviated IDs, <code>minecart update</code> and installs
 without a lock still use full mirrors. After a frozen install, a shared resolver
 rechecks the repository before reusing an earlier pin or restoring full history.</p>
+<p>The lock satisfies <code>shard.yml</code> when every dependency (development ones too,
+unless <code>--without-development</code>), with any override in its place, has a lock
+entry from the same source whose version meets the requirement. Otherwise a
+plain install fetches full history and resolves as before. So does one whose
+lock turns out to hold transitive versions that no longer fit together; it says
+so in one line, and <code>--frozen</code> refuses that lock as before. A cache that is
+already a complete mirror gets a missing locked revision with its history, so it
+stays complete for the next <code>minecart update</code>.</p>
 <h2><a id="what-it-adds-to-shards" class="anchor" href="#what-it-adds-to-shards">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
