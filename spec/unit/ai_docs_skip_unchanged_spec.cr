@@ -227,8 +227,9 @@ module Shards
         File.read(File.join(claude, "skills/plain--docs/SKILL.md")).should contain("name: plain--docs\n")
         File.read(File.join(claude, "skills/plain--docs/SKILL.md")).should end_with("plain context")
         mcp_servers = JSON.parse(File.read(File.join(project_path, ".mcp-shards.json")))["mcpServers"]
-        mcp_servers["kit/srv"]["command"].should eq("lib/kit/bin/srv")
-        mcp_servers["kit/srv"]["args"].should eq(JSON.parse(%(["lib/kit/data", "--flag"])))
+        # Paths use the platform separator, as Path#normalize writes them.
+        mcp_servers["kit/srv"]["command"].should eq(Path["lib", "kit", "bin", "srv"].normalize.to_s)
+        mcp_servers["kit/srv"]["args"].as_a.map(&.as_s).should eq([Path["lib", "kit", "data"].normalize.to_s, "--flag"])
         tracker.shards.keys.sort!.should eq(["kit", "plain"])
 
         File.write(File.join(claude, "skills/kit--probe/SKILL.md.upstream"), "old upstream")
