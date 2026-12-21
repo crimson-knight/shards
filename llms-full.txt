@@ -13405,7 +13405,7 @@ brew install amberframework/amber_cli/minecart
 minecart --version
 ```
 
-See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases require a source build. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
+See the [current version](VERSION) and [release notes](CHANGELOG.md). Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases on Apple Silicon require a source build. Intel Macs are not supported. If Homebrew 7 asks you to trust the tap first, run `brew trust --tap amberframework/amber_cli`; the [tap's README](https://github.com/amberframework/homebrew-amber_cli#readme) has the audited, commit-pinned install sequence. The formula depends on [crystal-alpha](https://github.com/crimson-knight/crystal), which Homebrew installs with it.
 
 The old `shards-alpha` command still runs the same program and prints a one-line deprecation notice; set `MINECART_NO_DEPRECATION=1` to silence it. Stock `shards` reads what Minecart writes (`shard.yml`, `shard.lock`, `lib/`), and Minecart reads stock manifests and locks. If a fetched dependency lacks a checksum, follow the [lock migration steps](#integrity-verification) before running its scripts.
 
