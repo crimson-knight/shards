@@ -93,19 +93,35 @@ module Shards
         entries_of(destination_tree).should eq(entries_of(source_tree))
       end
 
-      it "writes the tree's entries over a directory that already holds entries" do
+      it "refuses a directory that already holds entries and leaves it alone" do
         Dir.mkdir_p(File.join(destination_tree, "src"))
-        File.write(File.join(destination_tree, "shard.yml"), "stale")
         File.write(File.join(destination_tree, "src", "stale.cr"), "stale")
-        File.write(File.join(destination_tree, "kept.txt"), "kept")
 
-        Helpers.clone_or_copy_tree(source_tree, destination_tree).should be_false
+        expect_raises(File::AlreadyExistsError) do
+          Helpers.clone_or_copy_tree(source_tree, destination_tree)
+        end
+        Dir.children(destination_tree).should eq(["src"])
+        File.read(File.join(destination_tree, "src", "stale.cr")).should eq("stale")
+      end
 
-        File.read(File.join(destination_tree, "shard.yml")).should eq("name: cloned\nversion: 1.0.0\n")
-        File.read(File.join(destination_tree, "kept.txt")).should eq("kept")
-        # A directory of the tree replaces the one already there, whole.
-        File.exists?(File.join(destination_tree, "src", "stale.cr")).should be_false
-        File.read(File.join(destination_tree, "src", "nested", "deep.cr")).should eq("module Deep\nend\n")
+      {% unless flag?(:win32) %}
+        it "refuses a link to a directory as the source and writes nothing" do
+          link = File.join(tmp_path, "clone_tree_source_link")
+          File.delete?(link)
+          File.symlink(source_tree, link)
+
+          expect_raises(File::Error, "Not a directory") do
+            Helpers.clone_or_copy_tree(link, destination_tree)
+          end
+          File.info?(destination_tree, follow_symlinks: false).should be_nil
+        end
+      {% end %}
+
+      it "refuses a regular file as the source and writes nothing" do
+        expect_raises(File::Error, "Not a directory") do
+          Helpers.clone_or_copy_tree(File.join(source_tree, "shard.yml"), destination_tree)
+        end
+        File.info?(destination_tree, follow_symlinks: false).should be_nil
       end
 
       it "refuses a file at the destination and leaves it alone" do

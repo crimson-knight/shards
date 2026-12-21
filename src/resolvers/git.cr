@@ -225,12 +225,14 @@ module Shards
     # Writes *version*'s files to *install_path* from the tree store: as one
     # APFS clone of the stored tree where the volume allows it (sharing its
     # blocks), and as a plain copy elsewhere. The store checks each tree out
-    # of the mirror once.
-    def install_sources(version : Version, install_path : String)
+    # of the mirror once. *install_path* must be missing or an empty
+    # directory.
+    def install_sources(version : Version, install_path : String) : Nil
       Dir.mkdir_p(File.dirname(install_path))
       with_verified_tree(version) do |tree|
         Helpers.clone_or_copy_tree(tree.files_path, install_path)
       end
+      nil
     end
 
     # Yields the tree store's verified copy of *version*'s tree. The store
