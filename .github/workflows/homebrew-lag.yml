@@ -1,0 +1,27 @@
+name: Homebrew lag
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# A manual run must see any issue opened by the scheduled run.
+concurrency: homebrew-lag
+
+jobs:
+  homebrew-lag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Compare Latest with the Homebrew tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ruby scripts/homebrew_lag.rb
