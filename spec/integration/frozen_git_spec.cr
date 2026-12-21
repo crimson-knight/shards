@@ -192,6 +192,53 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
   end
 
+  it "stores a dash-prefixed Git URL as the origin value after the option terminator" do
+    url = "-fixture:web.git"
+    commit = git_commits(:web).first
+    with_shard({dependencies: {web: "*"}}, {web: "2.1.0+git.commit.#{commit}"}) do
+      {"shard.yml", "shard.lock"}.each do |file|
+        File.write(file, File.read(file).sub(git_url(:web), url))
+      end
+      trace = File.expand_path("origin.trace")
+      env = {
+        "GIT_CONFIG_COUNT"   => "1",
+        "GIT_CONFIG_KEY_0"   => "url.#{git_url(:web)}.insteadOf",
+        "GIT_CONFIG_VALUE_0" => url,
+        "GIT_ALLOW_PROTOCOL" => "file",
+        "GIT_TRACE"          => trace,
+      }
+      run "minecart install --frozen --no-color", env: env
+      path = Shards::GitResolver.new("web", url).local_path
+      run("git -C #{Process.quote(path)} config --get remote.origin.url").strip.should eq(url)
+      File.read(trace).should contain("built-in: git config -- remote.origin.url #{url}")
+      assert_installed "web", "2.1.0", git: commit
+    end
+  end
+
+  it "keeps a shallow release usable offline if both the tag check and mirror clone fail" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+      frozen_transfers.size.should eq(1)
+      commit = git_commits(:web)[2]
+      cached_git("rev-parse --is-shallow-repository").should eq("true")
+      cached_commits.should eq(["commit #{commit}"])
+      parent = File.dirname(frozen_cache)
+      siblings = Dir.children(parent).sort!
+      trace = File.expand_path("failed-mirror.trace")
+      env = {"GIT_ALLOW_PROTOCOL" => "https", "GIT_TRACE" => trace}
+      ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color", env: env }
+      ex.stdout.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for web from localhost. Falling back to a full mirror."])
+      ex.stdout.should contain("Failed to clone #{git_url(:web)}")
+      File.read(trace).should contain("built-in: git clone")
+      Dir.children(parent).sort!.should eq(siblings)
+      cached_git("rev-parse --is-shallow-repository").should eq("true")
+      cached_git("rev-parse v1.2.0").should eq(commit)
+      cached_commits.should eq(["commit #{commit}"])
+      Shards::Helpers.rm_rf(install_path)
+      frozen_transfers("--local").should be_empty
+      assert_installed "web", "1.2.0"
+    end
+  end
+
   it "warns once and clones a mirror when the server refuses a single commit" do
     commit = git_commits(:web)[2]
     with_shard({dependencies: {web: "*"}}, {web: "1.1.1+git.commit.#{git_commits(:web)[4]}"}) do

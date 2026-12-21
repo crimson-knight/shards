@@ -60,6 +60,47 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     context "when switching between pins and tags" do
+      it "refetches an updated outer pin after the inner scope replaces its cache" do
+        source = locked_source
+        first = git_commits(:pin)[1]
+        second = git_commits(:pin).first
+        shallow = File.join(source.local_path, "shallow")
+        source.update_local_cache
+        source.versions_for(Shards::Any).should eq([first_pin])
+        File.read(shallow).strip.should eq(first)
+
+        restore = source.use_locked_version(next_pin)
+        Dir.cd(source.local_path) { run "git config -- remote.origin.url #{Process.quote(git_url(:other))}" }
+        source.spec(next_pin).original_version.should eq(version("0.2.0"))
+        source.versions_for(Shards::Any).should eq([next_pin])
+        File.read(shallow).strip.should eq(second)
+        expect_raises(Shards::Error, "Failed git log") { source.commit_sha1_at(commit(first)) }
+
+        restore.call
+        source.versions_for(Shards::Any).should eq([first_pin])
+        File.read(shallow).strip.should eq(second)
+        source.spec(first_pin).original_version.should eq(version("0.1.0"))
+        File.read(shallow).lines.sort!.should eq([first, second].sort)
+        source.commit_sha1_at(commit(second)).should eq(second)
+      end
+
+      it "rechecks the effective origin offline when restoring a warm pin" do
+        locked_source.update_local_cache
+        source = locked_source
+        source.update_local_cache
+        restore = source.use_locked_version(next_pin)
+        source.update_local_cache
+        Dir.cd(source.local_path) do
+          run "git config -- url.#{Process.quote(git_url(:other))}.insteadOf #{Process.quote(git_url(:pin))}"
+        end
+        restore.call
+        with_offline_cache do
+          expect_raises(Shards::Error, MISSING_PIN_CACHE) { source.spec(first_pin) }
+          Dir.cd(source.local_path) { run "git config --unset -- url.#{Process.quote(git_url(:other))}.insteadOf" }
+          source.spec(first_pin).original_version.should eq(version("0.1.0"))
+        end
+      end
+
       it "restores the previous selection and its pending cache check" do
         source = locked_source
         source.versions_for(Shards::Any).should eq([first_pin])
@@ -164,22 +205,26 @@ describe Shards::GitResolver, tags: %w[git] do
     it "adds just the missing pin to a full mirror and restores history on update" do
       source = pin_source
       source.update_local_cache
+      source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       shallow = File.join(source.local_path, "shallow")
       File.exists?(shallow).should be_false
       create_git_release "pin", "0.3.0"
       create_git_release "pin", "0.4.0"
       newest = git_commits(:pin).first
       middle = git_commits(:pin)[1]
-      source.use_locked_version(version("0.4.0+git.commit.#{newest}"))
+      restore = source.use_locked_version(version("0.4.0+git.commit.#{newest}"))
       source.update_local_cache
+      source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       source.commit_sha1_at(commit(newest)).should eq(newest)
       File.read(shallow).strip.should eq(newest)
       expect_raises(Shards::Error, "Failed git log") { source.commit_sha1_at(commit(middle)) }
 
-      full = pin_source
-      full.update_local_cache
+      restore.call
+      File.read(shallow).strip.should eq(newest)
+      source.update_local_cache
       File.exists?(shallow).should be_false
-      full.commit_sha1_at(commit(middle)).should eq(middle)
+      source.available_releases.should eq(versions(["0.1.0", "0.2.0", "0.3.0", "0.4.0"]))
+      source.commit_sha1_at(commit(middle)).should eq(middle)
     end
 
     it "pins the fetched object without naming a branch or tag" do
@@ -188,6 +233,28 @@ describe Shards::GitResolver, tags: %w[git] do
       Dir.cd(source.local_path) do
         run("git for-each-ref --format=#{Process.quote("%(refname)")}").strip.should eq("refs/minecart/#{git_commits(:pin)[1]}")
       end
+    end
+
+    it "publishes a full mirror after a refused fetch and leaves no staging directory" do
+      source = locked_source
+      source.update_local_cache
+      parent = File.dirname(source.local_path)
+      siblings = Dir.children(parent).sort!
+      File.read(File.join(source.local_path, "shallow")).strip.should eq(git_commits(:pin)[1])
+      target = next_pin
+      restore = source.use_locked_version(target)
+      File.rename(git_path(:pin), git_path(:offline))
+      expect_raises(Shards::Error, "Failed to clone #{git_url(:pin)}") { source.spec(target) }
+      Dir.children(parent).sort!.should eq(siblings)
+      File.rename(git_path(:offline), git_path(:pin))
+      File.read(File.join(source.local_path, "shallow")).strip.should eq(git_commits(:pin)[1])
+      Dir.cd(source.local_path) { run "git config -- remote.origin.uploadpack false" }
+      source.spec(next_pin).original_version.should eq(version("0.2.0"))
+      Dir.children(parent).sort!.should eq(siblings)
+      File.exists?(File.join(source.local_path, "shallow")).should be_false
+      source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
+      restore.call
+      with_offline_cache { source.spec(first_pin).original_version.should eq(version("0.1.0")) }
     end
 
     context "at the boundary of an offline cache hit" do
@@ -202,6 +269,20 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     context "just past the boundary of an offline cache hit" do
+      it "refuses a malformed origin offline and rebuilds the cache online" do
+        source = locked_source
+        source.update_local_cache
+        invalid = "https://example.invalid:bad/pin.git"
+        Dir.cd(source.local_path) { run "git config -- remote.origin.url #{Process.quote(invalid)}" }
+        source.use_locked_version(first_pin)
+        with_offline_cache do
+          expect_raises(Shards::Error, MISSING_PIN_CACHE) { source.spec(first_pin) }
+          Dir.cd(source.local_path) { run("git config --get remote.origin.url").strip.should eq(invalid) }
+        end
+        source.spec(first_pin).original_version.should eq(version("0.1.0"))
+        Dir.cd(source.local_path) { run("git config --get remote.origin.url").strip.should eq(git_url(:pin)) }
+      end
+
       it "refuses a missing origin offline and rebuilds the cache online" do
         source = locked_source
         source.update_local_cache
