@@ -29,13 +29,15 @@ private def stored_digest(store : Shards::TreeStore, extraction : CountedExtract
 end
 
 # Runs perl in a child process that takes a lock on *lock_path* (shared
-# unless *exclusive*), says "locked" and keeps it for *seconds*. Returns the
-# running process once it holds the lock.
-private def hold_lock_in_child(lock_path : String, seconds : Float64, exclusive : Bool = false) : Process
+# unless *exclusive*), says "locked", keeps it for *seconds*, then (when
+# given) renames *move_from* to *move_to*, writes *marker* and releases the
+# lock by exiting. Returns the running process once it holds the lock.
+private def hold_lock_in_child(lock_path : String, seconds : Float64, marker : String, *,
+                               exclusive : Bool = false, move_from : String = "", move_to : String = "") : Process
   mode = exclusive ? "LOCK_EX" : "LOCK_SH"
-  script = %(use Fcntl qw(:flock); open(my $f, ">>", $ARGV[0]) or die; flock($f, #{mode}) or die; $| = 1; print "locked\n"; select(undef, undef, undef, $ARGV[1]);)
+  script = %(use Fcntl qw(:flock); my ($lock, $seconds, $marker, $from, $to) = @ARGV; open(my $f, ">>", $lock) or die; flock($f, #{mode}) or die; $| = 1; print "locked\n"; select(undef, undef, undef, $seconds); if ($from ne "") { rename($from, $to) or die "rename: $!"; } open(my $m, ">", $marker) or die; close($m); exit 0;)
   reader, writer = IO.pipe
-  process = Process.new("perl", ["-e", script, lock_path, seconds.to_s], output: writer)
+  process = Process.new("perl", ["-e", script, lock_path, seconds.to_s, marker, move_from, move_to], output: writer)
   writer.close
   reader.gets.should eq("locked")
   process
@@ -231,13 +233,40 @@ module Shards
           extraction = CountedExtraction.new
           digest = stored_digest(store, extraction)
           File.write(File.join(store.files_path(SHA1_TREE_ID), "added.cr"), "")
-          reader = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0)
+          released = File.join(tmp_path, "reader-released")
+          File.delete?(released)
+          reader = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 0.5, released)
 
-          waited = Time.measure { stored_digest(store, extraction).should eq(digest) }
-          waited.should be >= 0.8.seconds
-          reader.wait
+          stored_digest(store, extraction).should eq(digest)
+
+          # The replacement waited for the reader: its marker came first.
+          File.exists?(released).should be_true
+          reader.wait.success?.should be_true
           extraction.count_of_calls.should eq(2)
           File.exists?(File.join(store.files_path(SHA1_TREE_ID), "added.cr")).should be_false
+        end
+
+        it "uses a tree another process stored while it waited for the exclusive lock, without extracting" do
+          store = TreeStore.new(store_root)
+          # The other process's finished tree, ready to be renamed into place.
+          other_root = File.join(tmp_path, "tree-store-other")
+          Helpers.rm_rf(other_root)
+          digest = stored_digest(TreeStore.new(other_root), CountedExtraction.new)
+          Dir.mkdir_p(File.join(store_root, "trees"))
+          Dir.mkdir_p(File.join(store_root, "locks"))
+          released = File.join(tmp_path, "other-released")
+          File.delete?(released)
+          # It holds the lock while this call finds no tree, and stores its
+          # tree before this call can take the exclusive lock.
+          other = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 0.5, released,
+            move_from: TreeStore.new(other_root).tree_path(SHA1_TREE_ID), move_to: store.tree_path(SHA1_TREE_ID))
+
+          extraction = CountedExtraction.new
+          stored_digest(store, extraction).should eq(digest)
+
+          File.exists?(released).should be_true
+          other.wait.success?.should be_true
+          extraction.count_of_calls.should eq(0)
         end
 
         it "keeps readers out while it extracts, and lets them in once the tree is stored" do
@@ -267,11 +296,14 @@ module Shards
           store = TreeStore.new(store_root)
           extraction = CountedExtraction.new
           digest = stored_digest(store, extraction)
-          writer = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0, exclusive: true)
+          released = File.join(tmp_path, "writer-released")
+          File.delete?(released)
+          writer = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 0.5, released, exclusive: true)
 
-          waited = Time.measure { stored_digest(store, extraction).should eq(digest) }
-          waited.should be >= 0.8.seconds
-          writer.wait
+          stored_digest(store, extraction).should eq(digest)
+
+          File.exists?(released).should be_true
+          writer.wait.success?.should be_true
           extraction.count_of_calls.should eq(1)
         end
 
@@ -308,10 +340,27 @@ module Shards
         end
       end
 
-      it "refuses negative values in the unsigned fields" do
+      it "reads every unsigned field at zero and refuses one below it" do
         smallest = EntryStat.new("a", 0_u64, 0_u64, 0_u16, 0_i64, 0_u32, 0_i64, 0_u32)
         EntryStat.from_json(smallest.to_json).should eq(smallest)
-        expect_raises(JSON::SerializableError) { EntryStat.from_json(smallest.to_json.sub(%("size":0), %("size":-1))) }
+
+        {"inode", "size", "mode", "modified_nanoseconds", "changed_nanoseconds"}.each do |field|
+          json = smallest.to_json.sub(%("#{field}":0), %("#{field}":-1))
+          json.should_not eq(smallest.to_json)
+          expect_raises(JSON::SerializableError) { EntryStat.from_json(json) }
+        end
+      end
+
+      it "refuses a record whose format version is below zero" do
+        store = TreeStore.new(store_root)
+        extraction = CountedExtraction.new
+        stored_digest(store, extraction)
+        record_path = File.join(store.tree_path(SHA1_TREE_ID), "record.json")
+
+        File.write(record_path, File.read(record_path).sub(%("format_version":#{TreeStore::FORMAT_VERSION}), %("format_version":-1)))
+
+        stored_digest(store, extraction)
+        extraction.count_of_calls.should eq(2)
       end
 
       it "extracts again for a record whose format version is out of range" do
