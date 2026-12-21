@@ -2,6 +2,8 @@ require "file_utils"
 require "json"
 require "./ai_docs_info"
 require "./helpers"
+require "./clone_or_copy_file"
+require "./resolvers/path"
 require "./keep_generated_ai_docs_out_of_git_status"
 
 module Shards
@@ -48,15 +50,15 @@ module Shards
     end
 
     # Installs AI documentation from the given packages into the project's
-    # `.claude/` directory. Skips packages without AI docs and respects
-    # the `--skip-ai-docs` flag.
-    def install(packages : Array(Package))
+    # `.claude/` directory, recording what it installed in *ai_docs_info*.
+    # Skips packages without AI docs, and the files of a package unchanged
+    # since the last install, and respects the `--skip-ai-docs` flag.
+    def install(packages : Array(Package), ai_docs_info : AIDocsInfo = Shards.ai_docs_info)
       return if Shards.skip_ai_docs?
 
       packages_with_docs = packages.select { |pkg| has_ai_docs?(pkg) }
       return if packages_with_docs.empty?
 
-      ai_docs_info = Shards.ai_docs_info
       list_of_generated_paths = [] of String
 
       packages_with_docs.each do |package|
@@ -148,14 +150,58 @@ module Shards
       ai_docs = package.spec.ai_docs
       exclude_patterns = ai_docs.try(&.exclude) || [] of String
 
-      shard_entry = ai_docs_info.shards[shard_name]? || AIDocsInfo::ShardEntry.new(package.version.to_s)
+      previous_entry = ai_docs_info.shards[shard_name]?
+      if previous_entry && unchanged_since_last_install?(package, previous_entry)
+        Log.debug { "AI docs for #{shard_name} unchanged since the last install" }
+        install_mcp_and_warn_about_settings(package, exclude_patterns)
+        return previous_entry.files.keys.to_set
+      end
+
+      shard_entry = previous_entry || AIDocsInfo::ShardEntry.new(package.version.to_s)
       shard_entry.version = package.version.to_s
+      shard_entry.source_checksum = package.checksum
 
       # Track which files we install this round (to detect removed files)
       installed_files = Set(String).new
 
       install_bundled_docs(package, shard_entry, installed_files, exclude_patterns)
       install_references(package, shard_entry, installed_files, exclude_patterns)
+      install_mcp_and_warn_about_settings(package, exclude_patterns)
+
+      ai_docs_info.shards[shard_name] = shard_entry
+
+      unless installed_files.empty?
+        Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
+      end
+
+      installed_files
+    end
+
+    # True when nothing this shard's docs are made from or installed to has
+    # changed since the last install recorded them: the same version from a
+    # source with the same lock checksum, and every recorded file still
+    # unmodified by the user and at the size and modification time recorded
+    # when Minecart wrote or compared it. A path dependency is its own,
+    # editable source, so it never counts as unchanged.
+    private def unchanged_since_last_install?(package : Package, shard_entry : AIDocsInfo::ShardEntry) : Bool
+      return false if package.resolver.is_a?(PathResolver)
+      return false unless shard_entry.version == package.version.to_s
+      source_checksum = package.checksum
+      return false unless source_checksum && shard_entry.source_checksum == source_checksum
+      return false if shard_entry.files.empty?
+
+      shard_entry.files.all? do |relative_path, file_entry|
+        recorded_stat = file_entry.destination_stat
+        next false unless recorded_stat
+        next false if file_entry.user_modified?
+
+        AIDocsInfo::DestinationStat.of(File.join(@project_path, relative_path)) == recorded_stat
+      end
+    end
+
+    private def install_mcp_and_warn_about_settings(package : Package, exclude_patterns : Array(String)) : Nil
+      shard_name = package.name
+      shard_path = package.install_path
 
       # Handle .mcp.json (Phase 4)
       mcp_json = File.join(shard_path, ".mcp.json")
@@ -169,14 +215,6 @@ module Shards
           Log.warn { "Skipping #{skip_file} from #{shard_name} (security: settings files are not distributed)" }
         end
       end
-
-      ai_docs_info.shards[shard_name] = shard_entry
-
-      unless installed_files.empty?
-        Log.info { "Installed AI docs for #{shard_name} (#{installed_files.size} files)" }
-      end
-
-      installed_files
     end
 
     private def install_bundled_docs(package : Package, shard_entry : AIDocsInfo::ShardEntry, installed_files : Set(String), exclude_patterns : Array(String)) : Nil
@@ -276,12 +314,27 @@ module Shards
       end
     end
 
+    # A regular source file is written as an APFS clone where the volume
+    # allows it; a source reached through a link is written from its bytes.
     private def install_file(src : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
       content = File.read(src)
-      install_generated_file(content, dest, entry, installed_files)
+      source_is_regular_file = File.info(src, follow_symlinks: false).file?
+      install_content(content, dest, entry, installed_files) do
+        if source_is_regular_file
+          Helpers.clone_or_copy_file(src, dest)
+        else
+          File.write(dest, content)
+        end
+      end
     end
 
     private def install_generated_file(content : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
+      install_content(content, dest, entry, installed_files) { File.write(dest, content) }
+    end
+
+    # Installs *content* at *dest* unless the user changed the file there, and
+    # records both checksums and the file's stats. The block writes the file.
+    private def install_content(content : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String), & : ->) : Nil
       upstream_checksum = AIDocsInfo.checksum(content)
       relative_dest = Path[dest].relative_to(@project_path).to_posix.to_s
       installed_files << relative_dest
@@ -290,7 +343,7 @@ module Shards
         installed_checksum = AIDocsInfo.checksum_file(dest)
         if installed_checksum == upstream_checksum
           # Preserve APFS shared blocks and timestamps when no bytes changed.
-          entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, upstream_checksum)
+          entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, upstream_checksum, AIDocsInfo::DestinationStat.of(dest))
           return
         end
 
@@ -303,7 +356,7 @@ module Shards
             unless File.exists?(upstream_path) && AIDocsInfo.checksum_file(upstream_path) == upstream_checksum
               File.write(upstream_path, content)
             end
-            entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, installed_checksum)
+            entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, installed_checksum, AIDocsInfo::DestinationStat.of(dest))
             return
           end
         end
@@ -311,8 +364,8 @@ module Shards
 
       # Safe to install/overwrite
       Dir.mkdir_p(File.dirname(dest))
-      File.write(dest, content)
-      entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, upstream_checksum)
+      yield
+      entry.files[relative_dest] = AIDocsInfo::FileEntry.new(upstream_checksum, upstream_checksum, AIDocsInfo::DestinationStat.of(dest))
     end
 
     private def generate_passive_skill(shard_name : String, claude_md_content : String) : String

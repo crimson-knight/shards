@@ -1,0 +1,286 @@
+require "./spec_helper"
+require "../../src/package"
+require "../../src/ai_docs"
+require "../../src/ai_docs_info"
+require "../../src/clone_or_copy_file"
+
+private SKILL_PATH   = ".claude/skills/docs_shard--probe/SKILL.md"
+private SOURCE_SKILL = ".claude/skills/probe/SKILL.md"
+private CHECKSUM     = "sha256-v2:#{"a" * 64}"
+
+private def project_path : String
+  File.join(tmp_path, "ai_docs_project")
+end
+
+private def tracker : Shards::AIDocsInfo
+  Shards::AIDocsInfo.new(File.join(project_path, ".claude", Shards::AI_DOCS_INFO_FILENAME))
+end
+
+private def docs_package(version : String = "1.0.0", checksum : String? = CHECKSUM) : Shards::Package
+  resolver = Shards::GitResolver.new("docs_shard", git_url(:docs_shard))
+  package = Shards::Package.new("docs_shard", resolver, Shards::Version.new(version), checksum: checksum)
+  package.install
+  package
+end
+
+# Installs the package's docs with a tracker read from disk, the way each
+# `minecart install` starts with the tracker the last one saved.
+private def install_docs(package : Shards::Package) : Shards::AIDocsInfo
+  saved_tracker = tracker
+  Shards::AIDocsInstaller.new(project_path).install([package], saved_tracker)
+  tracker
+end
+
+private def destination : String
+  File.join(project_path, SKILL_PATH)
+end
+
+# Changes the installed shard's copy of the skill. The package version and
+# checksum stay as they are, so only an install that reads the source sees it.
+private def change_installed_source(content : String) : Nil
+  File.write(File.join(Shards.install_path, "docs_shard", SOURCE_SKILL), content)
+end
+
+module Shards
+  describe AIDocsInstaller do
+    before_each do
+      create_git_repository "docs_shard"
+      create_file "docs_shard", SOURCE_SKILL, "upstream skill"
+      create_git_release "docs_shard", "1.0.0"
+      create_file "docs_shard", SOURCE_SKILL, "upstream skill 2"
+      create_git_release "docs_shard", "2.0.0"
+      Dir.mkdir_p(project_path)
+    end
+
+    describe "#install" do
+      it "records the source checksum and each file's stats on the first install" do
+        saved_tracker = install_docs(docs_package)
+
+        File.read(destination).should eq("upstream skill")
+        entry = saved_tracker.shards["docs_shard"]
+        entry.version.should eq("1.0.0")
+        entry.source_checksum.should eq(CHECKSUM)
+        entry.files[SKILL_PATH].destination_stat.should eq(AIDocsInfo::DestinationStat.of(destination))
+      end
+
+      it "reads no source file when the version, checksum and every installed file are unchanged" do
+        package = docs_package
+        recorded = install_docs(package).shards["docs_shard"].files[SKILL_PATH]
+
+        change_installed_source("changed without a new version")
+        saved_tracker = install_docs(package)
+
+        File.read(destination).should eq("upstream skill")
+        saved_tracker.shards["docs_shard"].files[SKILL_PATH].upstream_checksum.should eq(recorded.upstream_checksum)
+        saved_tracker.shards["docs_shard"].files[SKILL_PATH].destination_stat.should eq(recorded.destination_stat)
+      end
+
+      it "compares in full when an installed file's modification time changed" do
+        package = docs_package
+        install_docs(package)
+        change_installed_source("changed without a new version")
+
+        File.touch(destination, Time.unix(1_700_000_000))
+        saved_tracker = install_docs(package)
+
+        File.read(destination).should eq("changed without a new version")
+        saved_tracker.shards["docs_shard"].files[SKILL_PATH].destination_stat.should eq(AIDocsInfo::DestinationStat.of(destination))
+      end
+
+      it "keeps a user's edit and saves the upstream copy when the size changed" do
+        package = docs_package
+        install_docs(package)
+        change_installed_source("changed without a new version")
+
+        File.write(destination, "user edit")
+        install_docs(package)
+
+        File.read(destination).should eq("user edit")
+        File.read("#{destination}.upstream").should eq("changed without a new version")
+      end
+
+      it "compares in full on every install while a file is modified by the user" do
+        package = docs_package
+        install_docs(package)
+        File.write(destination, "user edit")
+        install_docs(package).shards["docs_shard"].files[SKILL_PATH].user_modified?.should be_true
+
+        change_installed_source("second upstream change")
+        install_docs(package)
+
+        File.read("#{destination}.upstream").should eq("second upstream change")
+      end
+
+      it "writes a deleted file again" do
+        package = docs_package
+        install_docs(package)
+
+        File.delete(destination)
+        install_docs(package)
+
+        File.read(destination).should eq("upstream skill")
+      end
+
+      it "compares in full when the version changed" do
+        install_docs(docs_package("1.0.0"))
+
+        saved_tracker = install_docs(docs_package("2.0.0"))
+
+        File.read(destination).should eq("upstream skill 2")
+        saved_tracker.shards["docs_shard"].version.should eq("2.0.0")
+      end
+
+      it "compares in full when the source checksum changed" do
+        install_docs(docs_package)
+        # Installing the package again writes a fresh copy, so the source is
+        # changed after it.
+        package_under_new_checksum = docs_package(checksum: "sha256-v2:#{"b" * 64}")
+        change_installed_source("changed under a new checksum")
+
+        saved_tracker = install_docs(package_under_new_checksum)
+
+        File.read(destination).should eq("changed under a new checksum")
+        saved_tracker.shards["docs_shard"].source_checksum.should eq("sha256-v2:#{"b" * 64}")
+      end
+
+      it "compares in full when the source checksum is unknown" do
+        package = docs_package(checksum: nil)
+        install_docs(package).shards["docs_shard"].source_checksum.should be_nil
+        change_installed_source("changed without a checksum")
+
+        install_docs(package)
+
+        File.read(destination).should eq("changed without a checksum")
+      end
+
+      it "compares in full once for a tracker without stats, then records them" do
+        package = docs_package
+        install_docs(package)
+        saved_tracker = tracker
+        file_entry = saved_tracker.shards["docs_shard"].files[SKILL_PATH]
+        file_entry.destination_stat = nil
+        saved_tracker.save
+        change_installed_source("changed before stats were recorded")
+
+        saved_tracker = install_docs(package)
+
+        File.read(destination).should eq("changed before stats were recorded")
+        saved_tracker.shards["docs_shard"].files[SKILL_PATH].destination_stat.should_not be_nil
+      end
+
+      it "compares a path dependency in full on every install" do
+        create_path_repository "docs_path", "1.0.0"
+        create_file "docs_path", SOURCE_SKILL, "path skill"
+        package = Package.new("docs_path", PathResolver.new("docs_path", git_path("docs_path")), Version.new("1.0.0"), checksum: CHECKSUM)
+        package.install
+        install_docs(package)
+
+        create_file "docs_path", SOURCE_SKILL, "edited path skill"
+        install_docs(package)
+
+        File.read(File.join(project_path, ".claude/skills/docs_path--probe/SKILL.md")).should eq("edited path skill")
+      end
+    end
+  end
+
+  describe AIDocsInfo do
+    describe "#load" do
+      it "round-trips the source checksum and the largest stats a file can have" do
+        path = File.join(project_path, ".claude", AI_DOCS_INFO_FILENAME)
+        saved_tracker = AIDocsInfo.new(path)
+        stat = AIDocsInfo::DestinationStat.new(UInt64::MAX, Int64::MIN, 999_999_999_u32)
+        saved_tracker.shards["docs_shard"] = AIDocsInfo::ShardEntry.new("1.0.0", {SKILL_PATH => AIDocsInfo::FileEntry.new("sha256:x", "sha256:x", stat)}, CHECKSUM)
+        saved_tracker.save
+
+        loaded = AIDocsInfo.new(path)
+        loaded.shards["docs_shard"].source_checksum.should eq(CHECKSUM)
+        loaded.shards["docs_shard"].files[SKILL_PATH].destination_stat.should eq(stat)
+      end
+
+      it "records no stats for a nanosecond past 999999999, a negative size or a missing field" do
+        path = File.join(project_path, ".claude", AI_DOCS_INFO_FILENAME)
+        Dir.mkdir_p(File.dirname(path))
+        File.write(path, <<-YAML)
+          version: "1.0"
+          shards:
+            docs_shard:
+              version: 1.0.0
+              files:
+                past_nanosecond:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                  modified_at_unix_seconds: 1
+                  modified_at_nanosecond: 1000000000
+                negative_size:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: -1
+                  modified_at_unix_seconds: 1
+                  modified_at_nanosecond: 0
+                missing_time:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                smallest:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 0
+                  modified_at_unix_seconds: 0
+                  modified_at_nanosecond: 0
+          YAML
+
+        files = AIDocsInfo.new(path).shards["docs_shard"].files
+        files["past_nanosecond"].destination_stat.should be_nil
+        files["negative_size"].destination_stat.should be_nil
+        files["missing_time"].destination_stat.should be_nil
+        files["smallest"].destination_stat.should eq(AIDocsInfo::DestinationStat.new(0_u64, 0_i64, 0_u32))
+        AIDocsInfo.new(path).shards["docs_shard"].source_checksum.should be_nil
+      end
+    end
+  end
+
+  describe Helpers do
+    describe ".clone_or_copy_file" do
+      it "writes the same bytes and mode, replacing a file already there" do
+        source = File.join(tmp_path, "clone_source.md")
+        target = File.join(tmp_path, "clone_target.md")
+        File.write(source, "cloned bytes")
+        File.chmod(source, 0o755)
+        File.write(target, "old bytes that are longer")
+
+        cloned = Helpers.clone_or_copy_file(source, target)
+
+        File.read(target).should eq("cloned bytes")
+        File.info(target).permissions.should eq(File.info(source).permissions)
+        {% if flag?(:darwin) %}
+          cloned.should be_true
+        {% else %}
+          cloned.should be_false
+        {% end %}
+
+        File.write(target, "edited clone")
+        File.read(source).should eq("cloned bytes")
+      end
+
+      it "writes an empty file" do
+        source = File.join(tmp_path, "empty_source.md")
+        target = File.join(tmp_path, "empty_target.md")
+        File.write(source, "")
+
+        Helpers.clone_or_copy_file(source, target)
+
+        File.size(target).should eq(0)
+      end
+
+      it "raises when the source is missing, and leaves no file behind" do
+        target = File.join(tmp_path, "missing_target.md")
+
+        expect_raises(File::NotFoundError) do
+          Helpers.clone_or_copy_file(File.join(tmp_path, "missing_source.md"), target)
+        end
+        File.exists?(target).should be_false
+      end
+    end
+  end
+end

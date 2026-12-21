@@ -16,12 +16,30 @@ module Shards
   class AIDocsInfo
     CURRENT_VERSION = "1.0"
 
+    # The size and modification time of an installed file when Minecart last
+    # wrote or compared it. A later install that finds the same stats on every
+    # file of a shard skips reading and hashing them.
+    record DestinationStat, size : UInt64, modified_at_unix_seconds : Int64, modified_at_nanosecond : UInt32 do
+      # The stats of the file at *path*, without following a final link, or
+      # nil when nothing is there.
+      def self.of(path : String) : DestinationStat?
+        info = File.info?(path, follow_symlinks: false)
+        return nil unless info
+
+        modified_at = info.modification_time
+        new(info.size.to_u64, modified_at.to_unix, modified_at.nanosecond.to_u32)
+      end
+    end
+
     # Represents a single tracked file with dual checksums.
     class FileEntry
       property upstream_checksum : String
       property installed_checksum : String
+      # Nil when the entry was written by a Minecart that did not record stats,
+      # or after `minecart ai-docs reset` restored the file.
+      property destination_stat : DestinationStat?
 
-      def initialize(@upstream_checksum, @installed_checksum)
+      def initialize(@upstream_checksum, @installed_checksum, @destination_stat : DestinationStat? = nil)
       end
 
       # Returns `true` if the installed file differs from the upstream version,
@@ -35,8 +53,11 @@ module Shards
     class ShardEntry
       property version : String
       property files : Hash(String, FileEntry)
+      # The lock checksum of the shard's source when its docs were installed;
+      # nil when it was not known.
+      property source_checksum : String?
 
-      def initialize(@version, @files = Hash(String, FileEntry).new)
+      def initialize(@version, @files = Hash(String, FileEntry).new, @source_checksum : String? = nil)
       end
     end
 
@@ -64,11 +85,13 @@ module Shards
               pull.each_in_mapping do
                 shard_name = pull.read_scalar
                 version = ""
+                source_checksum = nil
                 files = Hash(String, FileEntry).new
 
                 pull.each_in_mapping do
                   case pull.read_scalar
-                  when "version" then version = pull.read_scalar
+                  when "version"         then version = pull.read_scalar
+                  when "source_checksum" then source_checksum = pull.read_scalar
                   when "files"
                     pull.each_in_mapping do
                       file_path = pull.read_scalar
@@ -79,20 +102,27 @@ module Shards
                       end
                       upstream = ""
                       installed = ""
+                      size = nil
+                      modified_at_unix_seconds = nil
+                      modified_at_nanosecond = nil
                       pull.each_in_mapping do
                         case pull.read_scalar
-                        when "upstream_checksum"  then upstream = pull.read_scalar
-                        when "installed_checksum" then installed = pull.read_scalar
-                        else                           pull.skip
+                        when "upstream_checksum"        then upstream = pull.read_scalar
+                        when "installed_checksum"       then installed = pull.read_scalar
+                        when "size"                     then size = pull.read_scalar.to_u64?
+                        when "modified_at_unix_seconds" then modified_at_unix_seconds = pull.read_scalar.to_i64?
+                        when "modified_at_nanosecond"   then modified_at_nanosecond = pull.read_scalar.to_u32?
+                        else                                 pull.skip
                         end
                       end
-                      files[file_path] = FileEntry.new(upstream, installed)
+                      destination_stat = read_destination_stat(size, modified_at_unix_seconds, modified_at_nanosecond)
+                      files[file_path] = FileEntry.new(upstream, installed, destination_stat)
                     end
                   else pull.skip
                   end
                 end
 
-                @shards[shard_name] = ShardEntry.new(version, files)
+                @shards[shard_name] = ShardEntry.new(version, files, source_checksum)
               end
             else pull.skip
             end
@@ -120,6 +150,10 @@ module Shards
                 yaml.mapping do
                   yaml.scalar "version"
                   yaml.scalar entry.version
+                  if source_checksum = entry.source_checksum
+                    yaml.scalar "source_checksum"
+                    yaml.scalar source_checksum
+                  end
 
                   yaml.scalar "files"
                   yaml.mapping do
@@ -130,6 +164,14 @@ module Shards
                         yaml.scalar file_entry.upstream_checksum
                         yaml.scalar "installed_checksum"
                         yaml.scalar file_entry.installed_checksum
+                        if destination_stat = file_entry.destination_stat
+                          yaml.scalar "size"
+                          yaml.scalar destination_stat.size
+                          yaml.scalar "modified_at_unix_seconds"
+                          yaml.scalar destination_stat.modified_at_unix_seconds
+                          yaml.scalar "modified_at_nanosecond"
+                          yaml.scalar destination_stat.modified_at_nanosecond
+                        end
                       end
                     end
                   end
@@ -139,6 +181,16 @@ module Shards
           end
         end
       end
+    end
+
+    # A recorded stat needs all three fields, each in range; anything else
+    # (an older tracker, a hand edit) records none, so the next install
+    # compares the file in full.
+    private def read_destination_stat(size : UInt64?, modified_at_unix_seconds : Int64?, modified_at_nanosecond : UInt32?) : DestinationStat?
+      return nil unless size && modified_at_unix_seconds && modified_at_nanosecond
+      return nil if modified_at_nanosecond > 999_999_999_u32
+
+      DestinationStat.new(size, modified_at_unix_seconds, modified_at_nanosecond)
     end
 
     # Computes a SHA-256 checksum for the given string content.
