@@ -29,6 +29,15 @@
   end
 {% end %}
 
+{% if flag?(:darwin) %}
+  # From <sys/clonefile.h>: copy-on-write clones on APFS.
+  private lib LibClonefile
+    CLONE_NOFOLLOW = 0x0001_u32
+
+    fun clonefile(src : LibC::Char*, dst : LibC::Char*, flags : UInt32) : LibC::Int
+  end
+{% end %}
+
 module Shards::Helpers
   def self.rm_rf(path : String) : Nil
     # TODO: delete this and use https://github.com/crystal-lang/crystal/pull/9903
@@ -174,5 +183,82 @@ module Shards::Helpers
     {% else %}
       raise NotImplementedError.new("Shards::Helpers.developer_mode?")
     {% end %}
+  end
+
+  # Writes *destination_path* as a copy of the regular file *source_path*,
+  # replacing any file or link already there (a link is replaced, not
+  # written through). On macOS the copy is an APFS clone,
+  # which shares the source's blocks until either file changes; where the
+  # volume cannot clone (another volume, HFS+, another OS) it is a plain copy
+  # with the same bytes. Returns true when the copy is a clone.
+  def self.clone_or_copy_file(source_path : String, destination_path : String) : Bool
+    File.delete(destination_path) if File.info?(destination_path, follow_symlinks: false)
+    return true if clone(source_path, destination_path)
+
+    File.copy(source_path, destination_path)
+    false
+  end
+
+  # Writes the tree at *source_directory* to *destination_directory*: files
+  # with their bytes and mode, symlinks with their link text (never followed),
+  # directories with their mode. On APFS the whole tree is one copy-on-write
+  # clone, which shares every block with the source until either side
+  # changes, so the copy takes almost no space; elsewhere (another volume,
+  # HFS+, Linux, Windows) each entry is copied. An empty directory at the
+  # destination is replaced; a directory with entries receives the tree's
+  # entries over its own. Returns true when the copy is a clone.
+  def self.clone_or_copy_tree(source_directory : String, destination_directory : String) : Bool
+    if info = File.info?(destination_directory, follow_symlinks: false)
+      if info.directory? && Dir.empty?(destination_directory)
+        Dir.delete(destination_directory)
+      elsif info.directory?
+        Dir.each_child(source_directory) do |entry|
+          clone_or_copy_entry(File.join(source_directory, entry), File.join(destination_directory, entry))
+        end
+        return false
+      else
+        raise File::AlreadyExistsError.new("Not a directory", file: destination_directory)
+      end
+    end
+
+    return true if clone(source_directory, destination_directory)
+
+    copy_tree(source_directory, destination_directory)
+    false
+  end
+
+  private def self.clone_or_copy_entry(source_path : String, destination_path : String) : Nil
+    rm_rf!(destination_path) if File.info?(destination_path, follow_symlinks: false)
+    return if clone(source_path, destination_path)
+
+    info = File.info(source_path, follow_symlinks: false)
+    if info.directory?
+      copy_tree(source_path, destination_path)
+    elsif info.symlink?
+      File.symlink(File.readlink(source_path), destination_path)
+    else
+      File.copy(source_path, destination_path)
+    end
+  end
+
+  # Copies the directory *source_directory* to the missing
+  # *destination_directory*, entry by entry.
+  private def self.copy_tree(source_directory : String, destination_directory : String) : Nil
+    Dir.mkdir(destination_directory, File.info(source_directory).permissions.value)
+    Dir.each_child(source_directory) do |entry|
+      clone_or_copy_entry(File.join(source_directory, entry), File.join(destination_directory, entry))
+    end
+  end
+
+  # Clones *source_path* (a file, a symlink or a whole directory tree) to the
+  # missing *destination_path* on APFS. Returns false where the volume or the
+  # platform cannot clone, leaving nothing at the destination.
+  private def self.clone(source_path : String, destination_path : String) : Bool
+    {% if flag?(:darwin) %}
+      return true if LibClonefile.clonefile(source_path.check_no_null_byte, destination_path.check_no_null_byte, LibClonefile::CLONE_NOFOLLOW) == 0
+      # A failed directory clone can leave part of the tree behind.
+      rm_rf!(destination_path) if File.info?(destination_path, follow_symlinks: false)
+    {% end %}
+    false
   end
 end

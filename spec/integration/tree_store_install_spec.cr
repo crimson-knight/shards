@@ -56,6 +56,25 @@ describe "Shards::Commands::Install", tags: %w[git] do
       end
     end
 
+    it "installs each dependency from the store on a cold install, and edits to it stay in lib" do
+      metadata = {dependencies: {web: "*", orm: "*"}}
+      with_shard(metadata) do
+        run "minecart install --no-color"
+
+        cache = File.expand_path(".shards")
+        store_trees(cache).should eq([tree_id_of("orm", "0.5.0"), tree_id_of("pg", "0.2.1"), tree_id_of("web", "2.1.0")].sort)
+        stored = File.join(cache, "minecart-trees", "trees", tree_id_of("web", "2.1.0"), "files")
+        installed_shard_yml = install_path("web", "shard.yml")
+        File.read(installed_shard_yml).should eq(File.read(File.join(stored, "shard.yml")))
+        stored_digest = Shards::Checksum.compute(stored)
+
+        File.open(installed_shard_yml, "a", &.print("# edited in lib\n"))
+
+        Shards::Checksum.compute(stored).should eq(stored_digest)
+        File.read(File.join(stored, "shard.yml")).should_not contain("edited in lib")
+      end
+    end
+
     it "lets two installs that share a cache fill an empty store at the same time" do
       metadata = {dependencies: {web: "*", orm: "*"}}
       cache = File.join(tmp_path, "shared-store-cache")

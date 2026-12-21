@@ -3,7 +3,7 @@ require "json"
 require "../../src/package"
 require "../../src/ai_docs"
 require "../../src/ai_docs_info"
-require "../../src/clone_or_copy_file"
+require "../../src/helpers"
 
 private SKILL_PATH   = ".claude/skills/docs_shard--probe/SKILL.md"
 private SOURCE_SKILL = ".claude/skills/probe/SKILL.md"
