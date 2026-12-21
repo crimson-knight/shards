@@ -1,0 +1,153 @@
+require "./spec_helper"
+
+private def cache_of(shard : String) : String
+  Shards::GitResolver.new(shard, git_url(shard)).local_path
+end
+
+private def cached_git(command : String, shard : String) : String
+  run("git -C #{Process.quote(cache_of(shard))} #{command}").strip
+end
+
+private def cached_commits(shard : String) : Array(String)
+  cached_git("cat-file --batch-all-objects --batch-check=#{Process.quote("%(objecttype) %(objectname)")}", shard)
+    .lines.select(&.starts_with?("commit ")).sort!
+end
+
+# Runs a plain `minecart install` and returns the Git operations that reach a
+# remote (clone, fetch, ls-remote), read from a Git trace of the child processes.
+private def install_transfers(options : String = "") : Array(String)
+  trace = File.expand_path("git.trace")
+  pack = File.expand_path("received.pack")
+  File.write(trace, "")
+  File.write(pack, "")
+  run "minecart install --no-color #{options}", env: {"GIT_TRACE" => trace, "GIT_TRACE_PACKFILE" => pack}
+  File.read(trace).lines.select { |line| /built-in: git (clone|fetch|ls-remote --refs) /.matches?(line) }
+end
+
+private def full_fetch?(list_of_transfers : Array(String)) : Bool
+  list_of_transfers.any? { |line| line.includes?("clone") && line.includes?("--mirror") }
+end
+
+private def locked_fetch?(list_of_transfers : Array(String)) : Bool
+  !list_of_transfers.empty? && list_of_transfers.all? { |line| line.includes?("--depth 1") || line.includes?("ls-remote --refs") }
+end
+
+describe "Shards::Commands::Install", tags: %w[git] do
+  describe "#run without --frozen" do
+    context "when shard.lock satisfies shard.yml" do
+      it "fetches only each locked commit and tag on a cold cache" do
+        parent = git_commits(:c).first
+        lock = {c: "0.2.0+git.commit.#{parent}", d: "0.2.0"}
+        with_shard({dependencies: {c: {git: git_url(:c), branch: "master"}}}, lock) do
+          Dir.exists?(cache_of("c")).should be_false
+
+          cold = install_transfers
+          cold.size.should eq(2)
+          locked_fetch?(cold).should be_true
+          cold.join.should contain("origin #{parent}:refs/minecart/#{parent}")
+          cold.join.should contain("origin refs/tags/v0.2.0:refs/tags/v0.2.0")
+          cached_commits("c").should eq(["commit #{parent}"])
+          cached_commits("d").should eq(["commit #{git_commits(:d).first}"])
+          cached_git("rev-parse --is-shallow-repository", "c").should eq("true")
+          assert_installed "c", "0.2.0", git: parent
+          assert_installed "d", "0.2.0"
+          File.read("shard.lock").should eq(to_lock_yaml(lock))
+        end
+      end
+
+      it "makes no fetch at all on a warm cache that holds every locked commit" do
+        parent = git_commits(:c).first
+        child = git_commits(:d).first
+        lock = {c: "0.2.0+git.commit.#{parent}", d: "0.2.0+git.commit.#{child}"}
+        with_shard({dependencies: {c: {git: git_url(:c), branch: "master"}}}, lock) do
+          install_transfers.size.should eq(2)
+
+          install_transfers.should be_empty
+          File.size("received.pack").should eq(0)
+
+          Shards::Helpers.rm_rf(install_path)
+          install_transfers.should be_empty
+          assert_installed "c", "0.2.0", git: parent
+          assert_installed "d", "0.2.0", git: child
+        end
+      end
+
+      it "leaves out an unlocked development dependency with --without-development" do
+        lock = {web: "1.2.0"}
+        with_shard({dependencies: {web: "~> 1.2"}, development_dependencies: {pg: "*"}}, lock) do
+          transfers = install_transfers("--without-development")
+          locked_fetch?(transfers).should be_true
+          assert_installed "web", "1.2.0"
+          refute_installed "pg"
+        end
+      end
+    end
+
+    context "when shard.lock does not satisfy shard.yml" do
+      it "fetches full history for an unlocked development dependency that is installed" do
+        lock = {web: "1.2.0"}
+        with_shard({dependencies: {web: "~> 1.2"}, development_dependencies: {pg: "*"}}, lock) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "web", "1.2.0"
+          assert_installed "pg", "0.3.0"
+        end
+      end
+
+      it "fetches full history and locks a dependency missing from shard.lock" do
+        with_shard({dependencies: {web: "*", pg: "*"}}, {web: "1.2.0"}) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "web", "1.2.0"
+          assert_installed "pg", "0.3.0"
+          File.read("shard.lock").should contain("pg:")
+        end
+      end
+
+      it "fetches full history and resolves again when the locked version no longer meets the requirement" do
+        with_shard({dependencies: {web: "~> 2.0"}}, {web: "1.2.0"}) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "web", "2.1.0"
+        end
+      end
+
+      it "fetches full history when an override names another version" do
+        with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}, {dependencies: {web: {git: git_url(:web), version: "~> 2.0"}}}) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "web", "2.1.0"
+        end
+      end
+
+      it "fetches full history when shard.lock has no entries" do
+        with_shard({dependencies: {web: "1.2.0"}}) do
+          File.write("shard.lock", "version: #{Shards::Lock::CURRENT_VERSION}\nshards: {}\n")
+          full_fetch?(install_transfers).should be_true
+          assert_installed "web", "1.2.0"
+        end
+      end
+    end
+
+    context "when a transitive lock entry conflicts with its parent" do
+      it "resolves again with full history instead of failing" do
+        parent = git_commits(:c).first
+        # c 0.2.0 requires d 0.2.0; the lock still names d 0.1.0.
+        lock = {c: "0.2.0+git.commit.#{parent}", d: "0.1.0"}
+        with_shard({dependencies: {c: {git: git_url(:c), branch: "master"}}}, lock) do
+          output = run "minecart install --no-color", env: {"GIT_TRACE" => File.expand_path("git.trace")}
+          output.should contain("shard.lock holds versions that no longer fit together; fetching full history to resolve them again")
+          assert_installed "c", "0.2.0", git: parent
+          assert_installed "d", "0.2.0"
+          cached_git("rev-parse --is-shallow-repository", "d").should eq("false")
+        end
+      end
+
+      it "still refuses the same lock with --frozen" do
+        parent = git_commits(:c).first
+        lock = {c: "0.2.0+git.commit.#{parent}", d: "0.1.0"}
+        with_shard({dependencies: {c: {git: git_url(:c), branch: "master"}}}, lock) do
+          ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color" }
+          ex.stdout.should contain("Outdated shard.lock (d requirements changed)")
+          refute_installed "d"
+        end
+      end
+    end
+  end
+end

@@ -58,9 +58,10 @@ license: MIT
 
 `minecart init` writes an example, `minecart install` installs and locks, and `minecart --help` lists every command. Commit `shard.yml` and `shard.lock` to reuse the resolved versions. For `sha256-v2:` checksums, keep [separate Windows and Unix locks](docs/compliance-guide.md#2-integrity-verification). File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a [semver](https://semver.org/)-like format, prefixed with `v` (`v1.2.3`, `v2.0.0-rc1`, `v2017.04.1`). The [`shard.yml` format](docs/shard.yml.adoc) is documented.
 
-### Frozen Git installs
+### Locked Git installs
 
-`minecart install --frozen` fetches a missing full 40-digit Git commit or
+`minecart install --frozen`, and a plain `minecart install` whose `shard.lock`
+satisfies `shard.yml`, fetch a missing full 40-digit Git commit or
 release tag at depth one. For example, `version: 1.2.0` selects only
 `refs/tags/v1.2.0`. A cached commit needs no network request. Online, Minecart
 checks the locked tag against the remote and fetches it again only if it moved.
@@ -77,6 +78,13 @@ SSH and credential rewrites for that repository work. A local file URL cannot
 replace a network origin. Abbreviated IDs, `minecart update` and installs
 without a lock still use full mirrors. After a frozen install, a shared resolver
 rechecks the repository before reusing an earlier pin or restoring full history.
+
+The lock satisfies `shard.yml` when every dependency (development ones too,
+unless `--without-development`), with any override in its place, has a lock
+entry from the same source whose version meets the requirement. Otherwise a
+plain install fetches full history and resolves as before. So does one whose
+lock turns out to hold transitive versions that no longer fit together; it says
+so in one line, and `--frozen` refuses that lock as before.
 
 ## What it adds to shards
 
