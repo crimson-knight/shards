@@ -1,5 +1,7 @@
 require "./spec_helper"
 require "../../src/package"
+require "../../src/script"
+require "../../src/installed_copy_digests"
 
 private def resolver(name)
   Shards::PathResolver.new(name, git_path(name))
@@ -81,6 +83,81 @@ module Shards
       package.install
 
       File.symlink?(install_path("library")).should be_true
+    end
+    describe "#computed_checksum" do
+      it "hashes the copy afresh on every call outside an install" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        package.install
+        digest_before = package.computed_checksum
+
+        File.write(install_path("repo", "edited.txt"), "edited")
+
+        package.computed_checksum.should_not eq(digest_before)
+        InstalledCopyDigests.remembered?(package.install_path).should be_false
+      end
+
+      it "reuses the digest during an install until Minecart writes the copy again" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
+
+          digest_after_install = package.computed_checksum.should_not be_nil
+          InstalledCopyDigests.remembered?(package.install_path).should be_true
+          # No script ran and Minecart did not write the copy, so the
+          # remembered digest is what the checks read.
+          File.write(install_path("repo", "edited.txt"), "edited")
+          package.computed_checksum.should eq(digest_after_install)
+          package.compute_checksum.should eq(digest_after_install)
+
+          package.install
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          package.computed_checksum.should eq(digest_after_install)
+        end
+      end
+
+      it "hashes the copy again after any script ran, passing or failing" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          digest_after_install = package.computed_checksum
+
+          Script.run(install_path("repo"), "echo passed > by_script.txt", "postinstall", "repo")
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          digest_after_passing_script = package.computed_checksum
+          digest_after_passing_script.should_not eq(digest_after_install)
+
+          expect_raises(Script::Error, "Failed postinstall of repo") do
+            Script.run(install_path("repo"), "echo failed > by_script.txt; exit 1", "postinstall", "repo")
+          end
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          package.computed_checksum.should_not eq(digest_after_passing_script)
+        end
+      end
+
+      it "forgets the digest when the copy is discarded" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          package.computed_checksum
+
+          package.discard_installation
+
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          package.computed_checksum.should be_nil
+        end
+      end
+
+      it "keeps the legacy algorithm for a legacy sha256 entry" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          package.checksum = "sha256:#{"0" * 64}"
+
+          package.compute_checksum.should eq(Checksum.compute_legacy_sha256(package.install_path))
+          package.compute_checksum.should_not eq(package.computed_checksum)
+        end
+      end
     end
   end
 end

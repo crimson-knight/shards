@@ -2,6 +2,7 @@ require "file_utils"
 require "./checksum"
 require "./helpers"
 require "./hand_project_lock_to_script"
+require "./installed_copy_digests"
 
 module Shards
   class Package
@@ -82,16 +83,19 @@ module Shards
         return Checksum.compute_legacy_sha256(install_path)
       end
 
-      Checksum.compute(install_path)
+      computed_checksum
     end
 
     # The current (`sha256-v2:`) checksum over the installed files. Callers
     # record it right after installation, before any postinstall script can
-    # change the directory.
+    # change the directory. During an install the digest is computed once and
+    # reused until this copy is written or removed or a script runs (see
+    # `InstalledCopyDigests`).
     def computed_checksum : String?
-      return nil unless File.exists?(install_path)
+      path = install_path
+      return nil unless File.exists?(path)
 
-      Checksum.compute(install_path)
+      InstalledCopyDigests.digest_of(path) { Checksum.compute(path) }
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this
@@ -166,13 +170,17 @@ module Shards
 
         cleanup_install_directory
 
-        # install the shard:
-        resolver.install_sources(version, install_path)
+        begin
+          # install the shard:
+          resolver.install_sources(version, install_path)
 
-        # link the project's lib path as the shard's lib path, so the dependency
-        # can access transitive dependencies:
-        unless resolver.is_a?(PathResolver)
-          install_lib_path
+          # link the project's lib path as the shard's lib path, so the dependency
+          # can access transitive dependencies:
+          unless resolver.is_a?(PathResolver)
+            install_lib_path
+          end
+        ensure
+          InstalledCopyDigests.forget(install_path)
         end
       end
 
@@ -193,6 +201,7 @@ module Shards
 
     protected def cleanup_install_directory
       Log.debug { "rm -rf #{Process.quote(install_path)}" }
+      InstalledCopyDigests.forget(install_path)
       Shards::Helpers.rm_rf(install_path)
     end
 
@@ -221,6 +230,7 @@ module Shards
         end
       ensure
         Log.debug { "rm -rf #{Process.quote(install_path)}" }
+        InstalledCopyDigests.forget(install_path)
         Shards::Helpers.rm_rf!(install_path)
       end
     end

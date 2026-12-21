@@ -3,6 +3,7 @@ require "./package"
 require "./resolvers/path"
 require "./helpers"
 require "./script"
+require "./installed_copy_digests"
 
 module Shards
   # A postinstall script such as `shards build` runs an install of its own
@@ -34,6 +35,8 @@ module Shards
         yield({"SHARDS_OPTS" => nested_install_options, NESTED_INSTALL_ENV_NAME => @script_owner.name} of String => String?)
       ensure
         restore_shipped_lock(shipped_lock)
+        # The restored lock is a write to the script owner's copy.
+        InstalledCopyDigests.forget(@script_owner.install_path)
       end
     end
 

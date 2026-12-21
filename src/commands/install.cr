@@ -2,6 +2,7 @@ require "./command"
 require "../molinillo_solver"
 require "../ai_docs"
 require "../checksum"
+require "../installed_copy_digests"
 require "../change_logger"
 require "../assistant_config"
 require "../verify_lib_entries_are_locked"
@@ -10,11 +11,15 @@ module Shards
   module Commands
     class Install < Command
       def run
-        list_of_restorations = [] of Proc(Nil)
-        begin
-          run_install(list_of_restorations)
-        ensure
-          list_of_restorations.reverse_each(&.call)
+        # Each installed copy is hashed once for the whole install, and again
+        # only after Minecart rewrites it or a script runs.
+        InstalledCopyDigests.remember_during do
+          list_of_restorations = [] of Proc(Nil)
+          begin
+            run_install(list_of_restorations)
+          ensure
+            list_of_restorations.reverse_each(&.call)
+          end
         end
       end
 
