@@ -67,13 +67,16 @@ checks the locked tag against the remote and fetches it again only if it moved.
 An unchanged tag transfers no pack data. `--local` uses the cached tag or commit
 offline. Each install still checks the locked checksum, including after a tag
 moves. If the host refuses a request, Minecart warns once and tries a full mirror.
+If the clone fails, the previous shallow cache remains available for
+`minecart install --frozen --local` with its original lock.
 
 Existing full mirrors work without migration. Both the configured origin
 (`git config --get remote.origin.url`) and the effective URL
 (`git ls-remote --get-url origin`) must name the locked host and path.
 SSH and credential rewrites for that repository work. A local file URL cannot
 replace a network origin. Abbreviated IDs, `minecart update` and installs
-without a lock still use full mirrors.
+without a lock still use full mirrors. After a frozen install, a shared resolver
+rechecks the repository before reusing an earlier pin or restoring full history.
 
 ## What it adds to shards
 

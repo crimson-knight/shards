@@ -64,7 +64,7 @@ describe "Shards::Commands::Install", tags: %w[git] do
         Dir.exists?(frozen_cache("tagged")).should be_false
         cold = frozen_transfers
         cold.size.should eq(1)
-        cold.first.should contain("fetch --quiet --no-tags --depth 1 --force origin refs/tags/v0.2.0:refs/tags/v0.2.0")
+        cold.first.should contain("fetch --quiet --no-tags --depth 1 --force -- origin refs/tags/v0.2.0:refs/tags/v0.2.0")
         File.size("received.pack").should be > 0
         cached_commits("tagged").should eq(["commit #{git_commits(:tagged)[1]}"])
         cached_git("for-each-ref --format=#{Process.quote("%(refname)")}", "tagged").should eq("refs/tags/v0.2.0")
@@ -73,7 +73,7 @@ describe "Shards::Commands::Install", tags: %w[git] do
 
         warm = frozen_transfers
         warm.size.should eq(1)
-        warm.first.should contain("ls-remote --refs origin refs/tags/v0.2.0")
+        warm.first.should contain("ls-remote --refs -- origin refs/tags/v0.2.0")
         File.size("received.pack").should eq(0)
         Shards::Helpers.rm_rf(install_path)
         frozen_transfers("--local").should be_empty
@@ -92,7 +92,7 @@ describe "Shards::Commands::Install", tags: %w[git] do
         cached_git("for-each-ref --format=#{Process.quote("%(refname)")}", "d").should eq("refs/tags/v0.2.0")
         warm = frozen_transfers("--jobs=1")
         warm.size.should eq(1)
-        warm.first.should contain("ls-remote --refs origin refs/tags/v0.2.0")
+        warm.first.should contain("ls-remote --refs -- origin refs/tags/v0.2.0")
         File.size("received.pack").should eq(0)
         assert_installed "c", "0.2.0", git: parent
         assert_installed "d", "0.2.0"
@@ -290,7 +290,7 @@ describe "Shards::Commands::Install", tags: %w[git] do
       output.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for mirror from localhost. Falling back to a full mirror."])
       transfers = File.read(trace).lines.select { |line| /built-in: git (clone|fetch) /.matches?(line) }
       transfers.size.should eq(2)
-      transfers.first.should contain("--depth 1 origin #{commit}:refs/minecart/#{commit}")
+      transfers.first.should contain("--depth 1 -- origin #{commit}:refs/minecart/#{commit}")
       transfers.last.should contain("fetch --all --quiet --force")
       File.exists?(File.join(path, "tried")).should be_true
       cached_git("rev-parse --is-shallow-repository", "mirror").should eq("false")
