@@ -84,6 +84,51 @@ module Shards
 
       File.symlink?(install_path("library")).should be_true
     end
+    describe "#pristine_checksum" do
+      it "takes a Git source's digest from the tree store, extracting the tree once" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        package.install
+        digest = package.pristine_checksum.should_not be_nil
+        digest.should eq(Checksum.compute(package.install_path))
+
+        tree_id = git_resolver("repo").tree_hash_for(version "0.1.2")
+        stored = File.join(TreeStore.in_cache.files_path(tree_id), "shard.yml")
+        stored_before = File.info(stored)
+
+        Package.new("repo", git_resolver("repo"), version "0.1.2").pristine_checksum.should eq(digest)
+        File.info(stored).same_file?(stored_before).should be_true
+      end
+
+      {% unless flag?(:win32) %}
+        it "checks the source out to a temporary directory when the cache cannot be written" do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          digest = package.pristine_checksum
+          store_root = TreeStore.in_cache.root
+          Helpers.rm_rf(store_root)
+          Dir.mkdir_p(store_root)
+          File.chmod(store_root, 0o555)
+          begin
+            Package.new("repo", git_resolver("repo"), version "0.1.2").pristine_checksum.should eq(digest)
+            Dir.children(store_root).should be_empty
+          ensure
+            File.chmod(store_root, 0o755)
+          end
+        end
+      {% end %}
+
+      it "keeps the store's digest for the source when the installed copy is edited" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        package.install
+        digest = package.pristine_checksum
+
+        File.write(install_path("repo", "edited.txt"), "edited")
+
+        package.pristine_checksum.should eq(digest)
+        package.installed_copy_matches_source?.should be_false
+      end
+    end
+
     describe "#computed_checksum" do
       it "hashes the copy afresh on every call outside an install" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")

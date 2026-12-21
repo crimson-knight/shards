@@ -1,5 +1,6 @@
 require "./sha256_digest"
 require "./config"
+require "./entry_stat"
 
 module Shards
   # Directory digests recorded as `shard.lock` checksums.
@@ -36,6 +37,43 @@ module Shards
     # The current (`sha256-v2:`) digest of the source tree at *path*.
     def self.compute(path : String) : String
       digest_entries(collect_entries(path))
+    end
+
+    # A tree's `sha256-v2:` digest, the relative paths it hashed (sorted),
+    # and the stats of those entries taken before any of them was read (nil
+    # where the platform keeps no stats).
+    record TreeDigest,
+      digest : String,
+      list_of_entry_paths : Array(String),
+      list_of_entry_stats : Array(EntryStat)?
+
+    # The `sha256-v2:` digest of the tree at *path* with its entry paths and
+    # their stats. Each stat is taken before the entry is read, so an entry
+    # written while it is hashed no longer matches its recorded stat.
+    def self.compute_with_stats(path : String) : TreeDigest
+      list_of_entries = collect_entries(path).sort_by!(&.[0])
+      list_of_stats = EntryStat.list_for(list_of_entries)
+      TreeDigest.new(digest_entries(list_of_entries), list_of_entries.map(&.[0]), list_of_stats)
+    end
+
+    # True when the tree at *path* holds exactly the entries of
+    # *list_of_stats* (sorted by path, as `compute_with_stats` records them),
+    # and each still reports its recorded stats. Entries `compute` skips are
+    # skipped here too. Always false on a platform that keeps no stats.
+    def self.entries_unchanged?(path : String, list_of_stats : Array(EntryStat)) : Bool
+      {% if flag?(:win32) %}
+        false
+      {% else %}
+        list_of_entries = collect_entries(path).sort_by!(&.[0])
+        return false unless list_of_entries.size == list_of_stats.size
+
+        list_of_entries.each_with_index do |(relative_path, full_path), index|
+          recorded = list_of_stats[index]
+          return false unless recorded.path == relative_path
+          return false unless EntryStat.of(relative_path, full_path) == recorded
+        end
+        true
+      {% end %}
     end
 
     # The relative paths `compute` hashes under *path*.

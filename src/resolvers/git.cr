@@ -3,6 +3,7 @@ require "./resolver"
 require "../versions"
 require "../logger"
 require "../helpers"
+require "../tree_store"
 
 module Shards
   abstract struct GitRef < Ref
@@ -226,11 +227,34 @@ module Shards
       ref = git_ref(version)
 
       Dir.mkdir_p(install_path)
+      check_out(ref, install_path)
+    end
+
+    # Yields the tree store's verified copy of *version*'s tree. The store
+    # checks the tree out of the mirror and hashes it once per tree id; later
+    # calls, in this run or the next, reuse its recorded digest while every
+    # entry keeps its recorded stats. When the cache cannot be written, the
+    # tree is checked out to a temporary directory and hashed there instead.
+    def with_verified_tree(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T
+      tree_id = tree_hash_for(version)
+      ref = git_ref(version)
+      extract = ->(directory : String) { check_out(ref, directory) }
+      store = TreeStore.in_cache
+      begin
+        store.with_verified_tree(tree_id, extract) { |tree| yield tree }
+      rescue ex : TreeStore::Unavailable
+        Log.debug { "#{ex.message}; using a temporary checkout of #{name}" }
+        TreeStore.with_temporary_tree(tree_id, extract) { |tree| yield tree }
+      end
+    end
+
+    # Writes the files of *ref* into the existing *directory*.
+    private def check_out(ref : GitRef, directory : String) : Nil
       # A scratch index per checkout, so concurrent Minecart runs that share
       # the mirror in the cache never contend for its index.lock.
       index_file = File.tempname("minecart-git-index")
       begin
-        run "git --work-tree=#{Process.quote(install_path)} checkout #{Process.quote(ref.to_git_ref)} -- .", env: {"GIT_INDEX_FILE" => index_file}
+        run "git --work-tree=#{Process.quote(directory)} checkout #{Process.quote(ref.to_git_ref)} -- .", env: {"GIT_INDEX_FILE" => index_file}
       ensure
         File.delete?(index_file)
       end
