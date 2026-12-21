@@ -33,17 +33,7 @@ module Shards
 
         Log.info { "Resolving dependencies" }
 
-        solver = MolinilloSolver.new(spec, override)
-
-        if lockfile?
-          # install must be as conservative as possible:
-          solver.locks = locks.shards
-          use_locked_git_versions(list_of_restorations) if Shards.frozen?
-        end
-
-        solver.prepare(development: Shards.with_development?)
-
-        packages = handle_resolver_errors { solver.solve }
+        packages = resolve_packages(list_of_restorations)
 
         list_of_locked_packages = copy_matching_locked_checksums(packages)
         locked_names = list_of_locked_packages.map(&.name).to_set
@@ -98,6 +88,65 @@ module Shards
         touch_install_path
 
         check_crystal_version(packages)
+      end
+
+      # Resolves the packages to install. With a lock that decides every
+      # version (`--frozen`, or a lock that satisfies `shard.yml`), each Git
+      # resolver fetches only its locked tag or commit. When that lock turns
+      # out not to decide a transitive version, a plain install restores the
+      # resolvers and resolves again with full fetches, as it did before.
+      private def resolve_packages(list_of_restorations : Array(Proc(Nil))) : Array(Package)
+        uses_locked_fetch = lockfile? && (Shards.frozen? || lock_satisfies_manifest?)
+        begin
+          solve(list_of_restorations, uses_locked_fetch)
+        rescue ex : LockConflict
+          raise ex if Shards.frozen? || !uses_locked_fetch
+
+          Log.debug { ex.message }
+          Log.info { "#{LOCK_FILENAME} holds versions that no longer fit together; fetching full history to resolve them again" }
+          list_of_restorations.reverse_each(&.call)
+          list_of_restorations.clear
+          solve(list_of_restorations, uses_locked_fetch: false)
+        end
+      end
+
+      private def solve(list_of_restorations : Array(Proc(Nil)), uses_locked_fetch : Bool) : Array(Package)
+        solver = MolinilloSolver.new(spec, override)
+
+        if lockfile?
+          # install must be as conservative as possible:
+          solver.locks = locks.shards
+          use_locked_git_versions(list_of_restorations) if uses_locked_fetch
+        end
+
+        solver.prepare(development: Shards.with_development?)
+
+        handle_resolver_errors { solver.solve }
+      end
+
+      # True when the lock decides every version this install needs: each
+      # dependency of `shard.yml` (development ones too when they are
+      # installed), with any override in its place, has a lock entry from the
+      # same source whose version meets the requirement. Transitive entries
+      # were resolved from those versions when the lock was written.
+      private def lock_satisfies_manifest? : Bool
+        dependencies_by_name = {} of String => Dependency
+        spec.dependencies.each { |dependency| dependencies_by_name[dependency.name] = dependency }
+        if Shards.with_development?
+          spec.development_dependencies.each { |dependency| dependencies_by_name[dependency.name] = dependency }
+        end
+        if overrides = override
+          overrides.dependencies.each { |dependency| dependencies_by_name[dependency.name] = dependency }
+        end
+
+        locked_by_name = locks.shards.index_by(&.name)
+        dependencies_by_name.each_value.all? do |dependency|
+          if locked = locked_by_name[dependency.name]?
+            locked.resolver == dependency.resolver && dependency.matches?(locked.version)
+          else
+            false
+          end
+        end
       end
 
       # Manifest and lock entries share a resolver by name and source.

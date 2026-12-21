@@ -404,6 +404,11 @@ module Shards
     end
 
     private def fetch_locked_ref(target : String, tag : Bool, cached : Bool) : Nil
+      # A complete mirror stays complete: a pin missing from it is fetched with
+      # its history, so a later `update` or lockless install still refreshes it
+      # in place instead of cloning it again. Any other cache fetches the pin
+      # alone.
+      depth = valid_repository? ? "" : "--depth 1 "
       if tag
         # Repeating a depth-one fetch can resend an annotated tag and turn
         # a complete mirror shallow. Compare the tag objects before fetching.
@@ -412,10 +417,10 @@ module Shards
           remote = capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp
           return if remote == "#{current}\t#{target}"
         end
-        run "git fetch --quiet --no-tags --depth 1 --force -- origin #{Process.quote("#{target}:#{target}")}"
+        run "git fetch --quiet --no-tags #{depth}--force -- origin #{Process.quote("#{target}:#{target}")}"
       else
         # Keep every pin reachable across lock changes and Git garbage collection.
-        run "git fetch --quiet --no-tags --depth 1 -- origin #{Process.quote("#{target}:refs/minecart/#{target}")}"
+        run "git fetch --quiet --no-tags #{depth}-- origin #{Process.quote("#{target}:refs/minecart/#{target}")}"
       end
     rescue ex : Error
       Log.debug { ex }
