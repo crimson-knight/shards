@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "json"
 require "../../src/package"
 require "../../src/ai_docs"
 require "../../src/ai_docs_info"
@@ -179,6 +180,68 @@ module Shards
         install_docs(package)
 
         File.read(File.join(project_path, ".claude/skills/docs_path--probe/SKILL.md")).should eq("edited path skill")
+      end
+    end
+  end
+
+  describe AIDocsInstaller do
+    describe "#install and #prune" do
+      it "installs each kind of doc a shard ships and prunes all of them" do
+        create_git_repository "kit"
+        create_file "kit", ".claude/skills/probe/SKILL.md", "kit skill"
+        create_file "kit", ".claude/agents/reviewer.md", "kit agent"
+        create_file "kit", ".claude/agents/notes.txt", "not an agent"
+        create_file "kit", ".claude/commands/check.md", "kit command"
+        create_file "kit", ".claude/commands/skipped.md", "excluded command"
+        create_file "kit", ".claude/settings.json", "{}"
+        create_file "kit", "CLAUDE.md", "kit context"
+        create_file "kit", "AGENTS.md", "kit agents"
+        create_file "kit", "docs/extra.md", "kit extra"
+        create_file "kit", ".mcp.json", %({"mcpServers": {"srv": {"command": "./bin/srv", "args": ["./data", "--flag"]}}})
+        create_git_release "kit", "1.0.0", {ai_docs: {include: ["docs/extra.md", "docs/missing.md"], exclude: [".claude/commands/skipped.md"]}}
+        create_git_repository "plain"
+        create_file "plain", "CLAUDE.md", "plain context"
+        create_git_release "plain", "1.0.0"
+        create_git_repository "bare", "1.0.0"
+        Dir.mkdir_p(project_path)
+
+        list_of_packages = ["kit", "plain", "bare"].map do |name|
+          package = Package.new(name, GitResolver.new(name, git_url(name)), Version.new("1.0.0"), checksum: CHECKSUM)
+          package.install
+          package
+        end
+        installer = AIDocsInstaller.new(project_path)
+        installer.has_ai_docs?(list_of_packages[2]).should be_false
+        installer.install(list_of_packages, tracker)
+
+        claude = File.join(project_path, ".claude")
+        File.read(File.join(claude, "skills/kit--probe/SKILL.md")).should eq("kit skill")
+        File.read(File.join(claude, "agents/kit--reviewer.md")).should eq("kit agent")
+        File.exists?(File.join(claude, "agents/kit--notes.txt")).should be_false
+        File.read(File.join(claude, "commands/kit:check.md")).should eq("kit command")
+        File.exists?(File.join(claude, "commands/kit:skipped.md")).should be_false
+        File.exists?(File.join(claude, "settings.json")).should be_false
+        File.read(File.join(claude, "skills/kit--docs/reference/CLAUDE.md")).should eq("kit context")
+        File.read(File.join(claude, "skills/kit--docs/reference/AGENTS.md")).should eq("kit agents")
+        File.read(File.join(claude, "skills/kit--docs/reference/extra.md")).should eq("kit extra")
+        File.read(File.join(claude, "skills/plain--docs/SKILL.md")).should contain("name: plain--docs\n")
+        File.read(File.join(claude, "skills/plain--docs/SKILL.md")).should end_with("plain context")
+        mcp_servers = JSON.parse(File.read(File.join(project_path, ".mcp-shards.json")))["mcpServers"]
+        mcp_servers["kit/srv"]["command"].should eq("lib/kit/bin/srv")
+        mcp_servers["kit/srv"]["args"].should eq(JSON.parse(%(["lib/kit/data", "--flag"])))
+        tracker.shards.keys.sort!.should eq(["kit", "plain"])
+
+        File.write(File.join(claude, "skills/kit--probe/SKILL.md.upstream"), "old upstream")
+        installer.prune(["kit"], tracker)
+
+        Dir.exists?(File.join(claude, "skills/kit--probe")).should be_false
+        Dir.exists?(File.join(claude, "skills/kit--docs")).should be_false
+        File.exists?(File.join(claude, "agents/kit--reviewer.md")).should be_false
+        File.exists?(File.join(claude, "commands/kit:check.md")).should be_false
+        File.exists?(File.join(project_path, ".mcp-shards.json")).should be_false
+        File.exists?(File.join(claude, "skills/plain--docs/SKILL.md")).should be_true
+        tracker.shards.keys.should eq(["plain"])
+        installer.prune([] of String, tracker)
       end
     end
   end

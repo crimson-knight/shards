@@ -96,12 +96,13 @@ module Shards
       nil
     end
 
-    # Removes all AI documentation files for the given shard names.
-    # Cleans up skills, agents, commands, .upstream files, and MCP server entries.
-    def prune(removed_shard_names : Array(String))
+    # Removes all AI documentation files for the given shard names, and their
+    # entries in *ai_docs_info*. Cleans up skills, agents, commands, .upstream
+    # files, and MCP server entries.
+    def prune(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = Shards.ai_docs_info)
       return if removed_shard_names.empty?
 
-      info = Shards.ai_docs_info
+      info = ai_docs_info
       claude_dir = File.join(@project_path, ".claude")
 
       removed_shard_names.each do |shard_name|
