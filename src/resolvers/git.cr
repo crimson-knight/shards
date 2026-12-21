@@ -227,9 +227,17 @@ module Shards
     # blocks), and as a plain copy elsewhere. The store checks each tree out
     # of the mirror once.
     def install_sources(version : Version, install_path : String)
+      install_verified_sources(version, install_path)
+    end
+
+    # Writes *version*'s files to *install_path* like `install_sources` and
+    # returns the store's `sha256-v2:` digest of the tree it copied, which a
+    # copy written to a missing *install_path* has too.
+    def install_verified_sources(version : Version, install_path : String) : String
       Dir.mkdir_p(File.dirname(install_path))
       with_verified_tree(version) do |tree|
         Helpers.clone_or_copy_tree(tree.files_path, install_path)
+        tree.digest
       end
     end
 
