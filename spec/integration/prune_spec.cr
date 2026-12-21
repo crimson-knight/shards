@@ -1,7 +1,9 @@
 require "./spec_helper"
 
+# The install directory's entries other than the state files Minecart keeps
+# there (`.shards.info`, and `.shards.stats` once an install recorded stats).
 private def installed_dependencies
-  Dir.children(install_path).reject!(".shards.info")
+  Dir.children(install_path).reject! { |entry| {".shards.info", Shards::INSTALLED_COPY_STATS_FILENAME}.includes?(entry) }
 end
 
 describe "prune" do
@@ -23,6 +25,18 @@ describe "prune" do
     installed_dependencies.should eq(["web"])
     Shards::Info.new(install_path).installed.keys.should eq(["web"])
   end
+
+  {% unless flag?(:win32) %}
+    it "drops the stat records of the dependencies it removes" do
+      stats_path = install_path(Shards::INSTALLED_COPY_STATS_FILENAME)
+      File.read(stats_path).should contain(%("orm"))
+
+      Dir.cd(application_path) { run "shards prune" }
+
+      File.read(stats_path).should_not contain(%("orm"))
+      File.read(stats_path).should contain(%("web"))
+    end
+  {% end %}
 
   it "removes directories" do
     Dir.mkdir(install_path("test"))

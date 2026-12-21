@@ -2,6 +2,7 @@ require "file_utils"
 require "./command"
 require "../helpers"
 require "../ai_docs"
+require "../installed_copy_stats"
 
 module Shards
   module Commands
@@ -22,6 +23,7 @@ module Shards
               Shards::Helpers.rm_rf(path)
 
               Shards.info.installed.delete(name)
+              InstalledCopyStats.in_install_path.forget(name)
               Log.info { "Pruned #{File.join(File.basename(Shards.install_path), name)}" }
             end
             pruned_names << name
