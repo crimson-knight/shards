@@ -84,7 +84,9 @@ unless `--without-development`), with any override in its place, has a lock
 entry from the same source whose version meets the requirement. Otherwise a
 plain install fetches full history and resolves as before. So does one whose
 lock turns out to hold transitive versions that no longer fit together; it says
-so in one line, and `--frozen` refuses that lock as before.
+so in one line, and `--frozen` refuses that lock as before. A cache that is
+already a complete mirror gets a missing locked revision with its history, so it
+stays complete for the next `minecart update`.
 
 ## What it adds to shards
 
