@@ -109,8 +109,22 @@ module Shards
       File.exists?(install_path("library", "shard.yml")).should be_true
       Spec.from_file(install_path("library", "shard.yml")).version.should eq(version "0.1.2")
 
+      Helpers.rm_rf(install_path("library"))
       library.install_sources(version("0.2.0"), install_path("library"))
       Spec.from_file(install_path("library", "shard.yml")).version.should eq(version "0.2.0")
+    end
+
+    it "installs into an empty directory and refuses one that holds entries" do
+      library = resolver("library")
+      Dir.mkdir_p(install_path("library"))
+
+      library.install_sources(version("0.1.2"), install_path("library"))
+      Spec.from_file(install_path("library", "shard.yml")).version.should eq(version "0.1.2")
+
+      expect_raises(File::AlreadyExistsError) do
+        library.install_sources(version("0.2.0"), install_path("library"))
+      end
+      Spec.from_file(install_path("library", "shard.yml")).version.should eq(version "0.1.2")
     end
 
     it "install commit" do
