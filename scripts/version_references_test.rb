@@ -286,6 +286,14 @@ class SmallProjectTest < Minitest::Test
     assert_includes assert_passes, 'agrees with 1.4.0 (previous version: 1.3.9)'
   end
 
+  def test_without_a_previous_file_check_wants_no_changelog_entry
+    without_previous = SETTINGS.lines.reject { |line| line.start_with?('previous:') }.join
+    refute_equal SETTINGS, without_previous
+    put('scripts/version_references.yml', without_previous)
+    put('CHANGELOG.md', "# Changelog\n\n## Unreleased\n\n- Faster reads.\n\n## 1.3.9 (2026-11-01)\n")
+    assert_includes assert_passes, 'agrees with 1.4.0 (previous version: none declared)'
+  end
+
   def test_check_counts_only_the_exact_current_version_as_its_entry
     %w[1.4.0.1 11.4.0 1.4.00].each do |near_miss|
       put('CHANGELOG.md', "# Changelog\n\n## #{near_miss} (2026-12-02)\n\n## 1.3.9 (2026-11-01)\n")

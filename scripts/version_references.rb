@@ -75,16 +75,6 @@ class VersionReferences
     problems_with(declared_references) + problems_in_version_free_files + undeclared_literals + missing_release_entry
   end
 
-  # A release records itself in the `previous` file, so the next release finds
-  # it there as its previous version.
-  def missing_release_entry
-    previous = @settings['previous']
-    return [] if previous.nil? || versions_at(previous).any? { |version, _| version == current_version }
-
-    [Problem.new(previous['path'], nil, "has no entry for the current version #{current_version}; " \
-                                        "add one at the `previous` text #{previous['text'].inspect}")]
-  end
-
   # Updates the text references, then runs the generator of each generated
   # group that is out of date. Returns the paths that changed. Writes nothing
   # when a text reference matches more or fewer places than it declares, or
@@ -221,6 +211,16 @@ class VersionReferences
         "names #{number}; say \"the latest release\", or add the sentence to `allowed_text` if this is not our version"
       end
     end
+  end
+
+  # A release records itself in the `previous` file, so the next release finds
+  # it there as its previous version.
+  def missing_release_entry
+    previous = @settings['previous']
+    return [] if previous.nil? || versions_at(previous).any? { |version, _| version == current_version }
+
+    [Problem.new(previous['path'], nil, "has no entry for the current version #{current_version}; " \
+                                        "add one at the `previous` text #{previous['text'].inspect}")]
   end
 
   def undeclared_literals
