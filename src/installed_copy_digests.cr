@@ -6,11 +6,12 @@ module Shards
   # older than the copy.
   #
   # A copy changes during an install only when Minecart writes or removes it,
-  # or when a dependency's script runs. `Package` forgets a copy's digest
-  # whenever it writes or removes that copy, and `Script.run` forgets every
-  # digest, because a script can reach every installed copy through the
-  # shared `lib` link. Edits made by other processes during an install are
-  # outside the threat model, as they are for the checks themselves.
+  # or when a dependency's script runs. `Package#install` forgets the digest
+  # of the copy it writes, a removed copy reads as missing before its digest
+  # is looked up, and `Script.run` forgets every digest, because a script can
+  # reach every installed copy through the shared `lib` link. Edits made by
+  # other processes during an install are outside the threat model, as they
+  # are for the checks themselves.
   module InstalledCopyDigests
     @@digests_by_path = {} of String => String
     # How many `remember_during` blocks are open; digests are remembered only
@@ -72,8 +73,8 @@ module Shards
       @@mutex.synchronize { @@digests_by_path.has_key?(key) }
     end
 
-    # Forgets the digest of the copy at *install_path*, before Minecart writes
-    # or removes that copy.
+    # Forgets the digest of the copy at *install_path*, once Minecart has
+    # written that copy.
     def self.forget(install_path : String) : Nil
       key = File.expand_path(install_path)
       @@mutex.synchronize do

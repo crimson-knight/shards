@@ -89,8 +89,8 @@ module Shards
     # The current (`sha256-v2:`) checksum over the installed files. Callers
     # record it right after installation, before any postinstall script can
     # change the directory. During an install the digest is computed once and
-    # reused until this copy is written or removed or a script runs (see
-    # `InstalledCopyDigests`).
+    # reused until `#install` writes this copy again or a script runs (see
+    # `InstalledCopyDigests`). A missing copy returns nil.
     def computed_checksum : String?
       path = install_path
       return nil unless File.exists?(path)
@@ -201,7 +201,6 @@ module Shards
 
     protected def cleanup_install_directory
       Log.debug { "rm -rf #{Process.quote(install_path)}" }
-      InstalledCopyDigests.forget(install_path)
       Shards::Helpers.rm_rf(install_path)
     end
 
@@ -230,7 +229,6 @@ module Shards
         end
       ensure
         Log.debug { "rm -rf #{Process.quote(install_path)}" }
-        InstalledCopyDigests.forget(install_path)
         Shards::Helpers.rm_rf!(install_path)
       end
     end

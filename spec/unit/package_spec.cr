@@ -122,11 +122,11 @@ module Shards
           package.install
           digest_after_install = package.computed_checksum
 
-          # The edit stands in for what a script may write; the scripts
-          # themselves only exit, so they behave alike on every platform.
+          # The edit stands in for what a script may write. The scripts run
+          # Git, which every platform's runner has on its path, and exit.
           File.write(install_path("repo", "by_script.txt"), "passed")
           package.computed_checksum.should eq(digest_after_install)
-          Script.run(install_path("repo"), "exit 0", "postinstall", "repo")
+          Script.run(install_path("repo"), "git --version", "postinstall", "repo")
           InstalledCopyDigests.remembered?(package.install_path).should be_false
           digest_after_passing_script = package.computed_checksum
           digest_after_passing_script.should_not eq(digest_after_install)
@@ -134,23 +134,10 @@ module Shards
           File.write(install_path("repo", "by_script.txt"), "failed")
           package.computed_checksum.should eq(digest_after_passing_script)
           expect_raises(Script::Error, "Failed postinstall of repo") do
-            Script.run(install_path("repo"), "exit 1", "postinstall", "repo")
+            Script.run(install_path("repo"), "git no-such-command", "postinstall", "repo")
           end
           InstalledCopyDigests.remembered?(package.install_path).should be_false
           package.computed_checksum.should_not eq(digest_after_passing_script)
-        end
-      end
-
-      it "forgets the digest when the copy is discarded" do
-        InstalledCopyDigests.remember_during do
-          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-          package.install
-          package.computed_checksum
-
-          package.discard_installation
-
-          InstalledCopyDigests.remembered?(package.install_path).should be_false
-          package.computed_checksum.should be_nil
         end
       end
 
