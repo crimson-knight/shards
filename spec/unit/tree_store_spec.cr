@@ -340,6 +340,16 @@ module Shards
         end
       end
 
+      it "tells the same file by inode, size and modification time, whatever its status-change time" do
+        stat = EntryStat.new("a", 7_u64, 8_u64, 0o100644_u16, 9_i64, 10_u32, 11_i64, 12_u32)
+
+        stat.same_file_as?(EntryStat.new("b", 7_u64, 8_u64, 0o100644_u16, 9_i64, 10_u32, 13_i64, 14_u32)).should be_true
+        stat.same_file_as?(EntryStat.new("a", 6_u64, 8_u64, 0o100644_u16, 9_i64, 10_u32, 11_i64, 12_u32)).should be_false
+        stat.same_file_as?(EntryStat.new("a", 7_u64, 9_u64, 0o100644_u16, 9_i64, 10_u32, 11_i64, 12_u32)).should be_false
+        stat.same_file_as?(EntryStat.new("a", 7_u64, 8_u64, 0o100644_u16, 8_i64, 10_u32, 11_i64, 12_u32)).should be_false
+        stat.same_file_as?(EntryStat.new("a", 7_u64, 8_u64, 0o100644_u16, 9_i64, 11_u32, 11_i64, 12_u32)).should be_false
+      end
+
       it "reads every unsigned field at zero and refuses one below it" do
         smallest = EntryStat.new("a", 0_u64, 0_u64, 0_u16, 0_i64, 0_u32, 0_i64, 0_u32)
         EntryStat.from_json(smallest.to_json).should eq(smallest)

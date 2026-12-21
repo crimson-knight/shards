@@ -1,5 +1,6 @@
 require "./spec_helper"
 require "../../src/install_scoped_memo"
+require "../support/count_kept_memo_values"
 
 module Shards
   describe InstallScopedMemo do
@@ -97,6 +98,23 @@ module Shards
       memo = InstallScopedMemo(UInt8).new
       memo.remember("key", 1_u8)
       InstalledCopyDigests.remember_during { memo.fetch("key") { 2_u8 } }.should eq(2)
+    end
+
+    it "frees an ended install's values at the first fetch or remember outside an install" do
+      memo = InstallScopedMemo(UInt8).new
+      InstalledCopyDigests.remember_during do
+        memo.fetch("first") { 1_u8 }
+        memo.fetch("second") { 2_u8 }
+        memo.count_of_kept_values.should eq(2)
+      end
+      memo.count_of_kept_values.should eq(2)
+      memo.fetch("third") { 3_u8 }
+      memo.count_of_kept_values.should eq(0)
+
+      InstalledCopyDigests.remember_during { memo.fetch("first") { 1_u8 } }
+      memo.count_of_kept_values.should eq(1)
+      memo.remember("third", 3_u8)
+      memo.count_of_kept_values.should eq(0)
     end
 
     it "forgets a key" do

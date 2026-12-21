@@ -8,9 +8,9 @@ module Shards
   # long-running process (the compliance MCP server) never reads an old
   # value.
   #
-  # Callers keep here only what nothing but a script (or a process outside
-  # the threat model) can change during an install, and `remember` their own
-  # writes, so the kept value always equals what is on disk.
+  # Callers `remember` their own writes. A value another process may replace
+  # during an install is kept with what tells it changed, and the caller
+  # compares that at each read (see `InstalledCopyStats`).
   class InstallScopedMemo(V)
     @values_by_key = {} of String => V
     @scope : UInt64? = nil
@@ -36,7 +36,7 @@ module Shards
     end
 
     # Keeps *value* for *key*, after the caller wrote it, when a scope is
-    # open; otherwise forgets *key*.
+    # open; otherwise keeps nothing and drops every value of the ended scope.
     def remember(key : String, value : V) : Nil
       if scope = InstalledCopyDigests.current_scope
         remember(key, value, scope)

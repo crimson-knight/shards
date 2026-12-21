@@ -29,9 +29,10 @@ module Shards
   # the file's own stats, and with every write this process makes, instead of
   # parsed again by each package's checks. Each read compares the file's
   # stats first: a file another process wrote meanwhile (a second install
-  # whose script marked it) is read again, so its mark is never lost. A
-  # script start ends the keeping; on Windows, which keeps no stats, every
-  # read parses the file.
+  # whose script marked it) is read again, so a mark in place before a read
+  # is kept. A mark written while this process is replacing the file can
+  # still be overwritten; #62 tracks closing that window. A script start ends
+  # the keeping; on Windows, which keeps no stats, every read parses the file.
   class InstalledCopyStats
     FORMAT_VERSION = 1_u8
     FILENAME       = INSTALLED_COPY_STATS_FILENAME
@@ -153,11 +154,12 @@ module Shards
 
     {% unless flag?(:win32) %}
       # Keeps *document* only while *path* is still the file staged here (the
-      # rename may move its status-change time, never its inode): another
-      # process may have replaced it already, and its mark must be read.
+      # rename may move its status-change time, never its inode, size or
+      # modification time): another process may have replaced it already, and
+      # its mark must be read.
       private def keep_written_document(document : Document, staged_stat : EntryStat?) : Nil
         file_stat = EntryStat.of(FILENAME, path)
-        if file_stat && staged_stat && file_stat.inode == staged_stat.inode
+        if file_stat && staged_stat && file_stat.same_file_as?(staged_stat)
           @@kept_documents_by_path.remember(memo_key, KeptDocument.new(document, file_stat))
         else
           @@kept_documents_by_path.forget(memo_key)
