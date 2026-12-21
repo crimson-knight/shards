@@ -481,8 +481,6 @@ module Shards
     # raises `ScriptLeftPathsBehind` naming any that are still there.
     private def discard_what_script_touched(script_owner : Package, list_of_changed : Array(Package), packages : Array(Package), trees_before_scripts : TreesBeforeScripts) : Array(String)
       Helpers.restore_owner_access(Shards.install_path)
-      # Restoring access can change modes, which the digests cover.
-      InstalledCopyDigests.forget_every_digest
       list_of_removed_paths = [] of String
       list_of_stuck_paths = [] of String
 

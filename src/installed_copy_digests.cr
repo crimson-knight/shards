@@ -5,13 +5,13 @@ module Shards
   # long-running process (the compliance MCP server) never reports a digest
   # older than the copy.
   #
-  # A copy changes during an install only when Minecart writes or removes it,
-  # or when a dependency's script runs. `Package#install` forgets the digest
-  # of the copy it writes, a removed copy reads as missing before its digest
-  # is looked up, and `Script.run` forgets every digest, because a script can
-  # reach every installed copy through the shared `lib` link. Edits made by
-  # other processes during an install are outside the threat model, as they
-  # are for the checks themselves.
+  # Before any script runs, a copy changes only when Minecart writes or
+  # removes it: `Package#install` forgets the digest of the copy it writes,
+  # and a removed copy reads as missing before its digest is looked up. Once a
+  # dependency's script starts, nothing is remembered for the rest of the
+  # install (`stop_remembering`): the script can reach every installed copy
+  # through the shared `lib` link, and a process it leaves behind can keep
+  # writing after it exits, so every later check hashes afresh.
   module InstalledCopyDigests
     @@digests_by_path = {} of String => String
     # How many `remember_during` blocks are open; digests are remembered only
@@ -20,6 +20,9 @@ module Shards
     # Counts every forget, so a digest computed while a forget ran is not
     # remembered for a copy that may have changed under it.
     @@count_of_forgets = 0_u64
+    # True once a script started in the open scope; cleared when the
+    # outermost `remember_during` block ends.
+    @@stopped = false
     @@mutex = Mutex.new
 
     # Remembers digests while the block runs, and forgets them all when the
@@ -37,30 +40,32 @@ module Shards
           if @@count_of_open_scopes == 0
             @@digests_by_path.clear
             @@count_of_forgets &+= 1
+            @@stopped = false
           end
         end
       end
     end
 
-    # Returns true while a `remember_during` block is open.
+    # Returns true while a `remember_during` block is open and no script has
+    # started in it.
     def self.remembering? : Bool
-      @@mutex.synchronize { @@count_of_open_scopes > 0 }
+      @@mutex.synchronize { @@count_of_open_scopes > 0 && !@@stopped }
     end
 
     # Returns the remembered digest of the copy at *install_path*, or computes
-    # it with the block and, inside `remember_during`, remembers it.
+    # it with the block and, inside `remember_during` before any script,
+    # remembers it.
     def self.digest_of(install_path : String, & : -> String) : String
       key = File.expand_path(install_path)
-      count_before = @@mutex.synchronize do
-        if remembered = @@digests_by_path[key]?
-          return remembered
-        end
-        @@count_of_forgets
+      remembered, stopped, count_before = @@mutex.synchronize do
+        {@@digests_by_path[key]?, @@stopped, @@count_of_forgets}
       end
+      return remembered if remembered
+      return yield if stopped
 
       digest = yield
       @@mutex.synchronize do
-        if @@count_of_open_scopes > 0 && @@count_of_forgets == count_before
+        if @@count_of_open_scopes > 0 && !@@stopped && @@count_of_forgets == count_before
           @@digests_by_path[key] = digest
         end
       end
@@ -83,11 +88,13 @@ module Shards
       end
     end
 
-    # Forgets every remembered digest, when a script may have changed any copy.
-    def self.forget_every_digest : Nil
+    # Forgets every remembered digest and remembers none for the rest of the
+    # open scope, before a dependency's script starts.
+    def self.stop_remembering : Nil
       @@mutex.synchronize do
         @@digests_by_path.clear
         @@count_of_forgets &+= 1
+        @@stopped = true if @@count_of_open_scopes > 0
       end
     end
   end

@@ -168,9 +168,9 @@ module Shards
       Log.with_context do
         Log.context.set package: name
 
-        cleanup_install_directory
-
         begin
+          cleanup_install_directory
+
           # install the shard:
           resolver.install_sources(version, install_path)
 

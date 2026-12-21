@@ -116,28 +116,44 @@ module Shards
         end
       end
 
-      it "hashes the copy again after any script ran, passing or failing" do
+      it "hashes the copy afresh on every read once a script started, passing or failing" do
         InstalledCopyDigests.remember_during do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
           package.install
           digest_after_install = package.computed_checksum
 
-          # The edit stands in for what a script may write. The scripts run
-          # Git, which every platform's runner has on its path, and exit.
+          # The edits stand in for what a script, or a process it leaves
+          # running, may write. The scripts run Git, which every platform's
+          # runner has on its path, and exit.
           File.write(install_path("repo", "by_script.txt"), "passed")
           package.computed_checksum.should eq(digest_after_install)
           Script.run(install_path("repo"), "git --version", "postinstall", "repo")
-          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          InstalledCopyDigests.remembering?.should be_false
           digest_after_passing_script = package.computed_checksum
           digest_after_passing_script.should_not eq(digest_after_install)
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
 
-          File.write(install_path("repo", "by_script.txt"), "failed")
-          package.computed_checksum.should eq(digest_after_passing_script)
+          File.write(install_path("repo", "by_script.txt"), "written after the script")
+          package.computed_checksum.should_not eq(digest_after_passing_script)
+
           expect_raises(Script::Error, "Failed postinstall of repo") do
             Script.run(install_path("repo"), "git no-such-command", "postinstall", "repo")
           end
           InstalledCopyDigests.remembered?(package.install_path).should be_false
-          package.computed_checksum.should_not eq(digest_after_passing_script)
+        end
+      end
+
+      it "stops remembering when the project's lock is handed to a script" do
+        InstalledCopyDigests.remember_during do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          package.computed_checksum
+          InstalledCopyDigests.remembered?(package.install_path).should be_true
+
+          HandProjectLockToScript.new(package, [package]).perform { }
+
+          InstalledCopyDigests.remembering?.should be_false
+          InstalledCopyDigests.remembered?(package.install_path).should be_false
         end
       end
 

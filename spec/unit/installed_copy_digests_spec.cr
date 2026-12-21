@@ -100,18 +100,45 @@ module Shards
       end
     end
 
-    describe ".forget_every_digest" do
-      it "forgets every copy and keeps remembering new digests" do
+    describe ".stop_remembering" do
+      it "forgets every copy and remembers none until the outermost block ends" do
         InstalledCopyDigests.remember_during do
           InstalledCopyDigests.digest_of("/copies/web") { "sha256-v2:a" }
           InstalledCopyDigests.digest_of("/copies/api") { "sha256-v2:b" }
 
-          InstalledCopyDigests.forget_every_digest
+          InstalledCopyDigests.stop_remembering
 
+          InstalledCopyDigests.remembering?.should be_false
           InstalledCopyDigests.remembered?("/copies/web").should be_false
           InstalledCopyDigests.remembered?("/copies/api").should be_false
+          count_of_computations = 0_u8
+          2.times do
+            InstalledCopyDigests.digest_of("/copies/web") { count_of_computations += 1; "sha256-v2:c" }.should eq("sha256-v2:c")
+          end
+          count_of_computations.should eq(2)
+          InstalledCopyDigests.remembered?("/copies/web").should be_false
+        end
+
+        InstalledCopyDigests.remember_during do
           InstalledCopyDigests.remembering?.should be_true
-          InstalledCopyDigests.digest_of("/copies/web") { "sha256-v2:c" }.should eq("sha256-v2:c")
+          InstalledCopyDigests.digest_of("/copies/web") { "sha256-v2:d" }
+          InstalledCopyDigests.remembered?("/copies/web").should be_true
+        end
+      end
+
+      it "keeps an outer block stopped when a nested block ends" do
+        InstalledCopyDigests.remember_during do
+          InstalledCopyDigests.remember_during { InstalledCopyDigests.stop_remembering }
+          InstalledCopyDigests.remembering?.should be_false
+          InstalledCopyDigests.digest_of("/copies/web") { "sha256-v2:a" }
+          InstalledCopyDigests.remembered?("/copies/web").should be_false
+        end
+      end
+
+      it "changes nothing outside remember_during" do
+        InstalledCopyDigests.stop_remembering
+        InstalledCopyDigests.remember_during do
+          InstalledCopyDigests.digest_of("/copies/web") { "sha256-v2:a" }
           InstalledCopyDigests.remembered?("/copies/web").should be_true
         end
       end
