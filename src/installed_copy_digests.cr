@@ -23,6 +23,9 @@ module Shards
     # True once a script started in the open scope; cleared when the
     # outermost `remember_during` block ends.
     @@stopped = false
+    # Counts every outermost scope that ended and every script start, so each
+    # stretch in which values may be remembered has its own number.
+    @@count_of_scope_changes = 0_u64
     @@mutex = Mutex.new
 
     # Remembers digests while the block runs, and forgets them all when the
@@ -40,6 +43,7 @@ module Shards
           if @@count_of_open_scopes == 0
             @@digests_by_path.clear
             @@count_of_forgets &+= 1
+            @@count_of_scope_changes &+= 1
             @@stopped = false
           end
         end
@@ -50,6 +54,17 @@ module Shards
     # started in it.
     def self.remembering? : Bool
       @@mutex.synchronize { @@count_of_open_scopes > 0 && !@@stopped }
+    end
+
+    # The number of the stretch in which values may be remembered now: inside
+    # `remember_during` before any script started. Nil outside one. The
+    # number changes when the outermost block ends and when a script starts,
+    # so a value kept under one number (see `InstallScopedMemo`) is never
+    # read under another.
+    def self.current_scope : UInt64?
+      @@mutex.synchronize do
+        @@count_of_open_scopes > 0 && !@@stopped ? @@count_of_scope_changes : nil
+      end
     end
 
     # Returns the remembered digest of the copy at *install_path*, or computes
@@ -94,6 +109,7 @@ module Shards
       @@mutex.synchronize do
         @@digests_by_path.clear
         @@count_of_forgets &+= 1
+        @@count_of_scope_changes &+= 1
         @@stopped = true if @@count_of_open_scopes > 0
       end
     end

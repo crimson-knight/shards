@@ -2,6 +2,7 @@ require "json"
 require "./checksum"
 require "./config"
 require "./entry_stat"
+require "./install_scoped_memo"
 
 module Shards
   # The stats of every entry of each installed copy, kept beside the copies in
@@ -23,6 +24,10 @@ module Shards
   # set back, so a stale record never matches; a process with local write
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.
+  #
+  # During an install (see `InstallScopedMemo`) the file is read once and
+  # kept with every write this process makes, instead of read again by each
+  # package's checks; a script start ends that.
   class InstalledCopyStats
     FORMAT_VERSION = 1_u8
     FILENAME       = INSTALLED_COPY_STATS_FILENAME
@@ -53,6 +58,8 @@ module Shards
                      @format_version : UInt8 = FORMAT_VERSION)
       end
     end
+
+    @@documents_by_path = InstallScopedMemo(Document?).new
 
     getter path : String
 
@@ -96,7 +103,7 @@ module Shards
     def record(name : String, digest : String, list_of_entry_stats : Array(EntryStat)?) : Nil
       return if a_dependency_script_has_run?
 
-      copies_by_name = read_copies_by_name
+      copies_by_name = read_copies_by_name.dup
       if list_of_entry_stats
         copies_by_name[name] = CopyRecord.new(digest, list_of_entry_stats)
       else
@@ -109,7 +116,7 @@ module Shards
     def forget(name : String) : Nil
       document = read_document
       return unless document
-      copies_by_name = document.copies_by_name
+      copies_by_name = document.copies_by_name.dup
       write(Document.new(copies_by_name, document.a_dependency_script_has_run?)) if copies_by_name.delete(name)
     end
 
@@ -123,6 +130,14 @@ module Shards
     # The document on disk, or nil when it is missing, unreadable or of
     # another format.
     private def read_document : Document?
+      @@documents_by_path.fetch(memo_key) { read_document_from_disk }
+    end
+
+    private def memo_key : String
+      File.expand_path(path)
+    end
+
+    private def read_document_from_disk : Document?
       return nil unless File.file?(path)
 
       document = Document.from_json(File.read(path))
@@ -135,12 +150,19 @@ module Shards
     # a file.
     private def write(document : Document) : Nil
       directory = File.dirname(path)
-      return unless Dir.exists?(directory)
+      unless Dir.exists?(directory)
+        @@documents_by_path.forget(memo_key)
+        return
+      end
 
       staging = File.tempname(FILENAME, nil, dir: directory)
       begin
         File.write(staging, document.to_json)
         File.rename(staging, path)
+        @@documents_by_path.remember(memo_key, document)
+      rescue ex
+        @@documents_by_path.forget(memo_key)
+        raise ex
       ensure
         File.delete?(staging)
       end

@@ -1,5 +1,6 @@
 require "./spec_helper"
 require "../../src/installed_copy_stats"
+require "../../src/installed_copy_digests"
 
 private def copy_path : String
   File.join(tmp_path, "stats_copy")
@@ -45,6 +46,33 @@ module Shards
 
         File.delete(File.join(copy_path, "src", "copy.cr"))
         stats.digest_if_unchanged("copy", copy_path).should be_nil
+      end
+
+      it "reads the file once per install and keeps its own writes" do
+        tree = Checksum.compute_with_stats(copy_path)
+        InstalledCopyStats.new(stats_path).record("copy", tree.digest, tree.list_of_entry_stats)
+        recorded = File.read(stats_path)
+
+        InstalledCopyDigests.remember_during do
+          InstalledCopyStats.new(stats_path).digest_if_unchanged("copy", copy_path).should eq(tree.digest)
+          File.delete(stats_path)
+          InstalledCopyStats.new(stats_path).digest_if_unchanged("copy", copy_path).should eq(tree.digest)
+
+          InstalledCopyStats.new(stats_path).record("second", tree.digest, tree.list_of_entry_stats)
+          File.write(stats_path, recorded)
+          InstalledCopyStats.new(stats_path).digest_if_unchanged("second", copy_path).should eq(tree.digest)
+        end
+        InstalledCopyStats.new(stats_path).digest_if_unchanged("second", copy_path).should be_nil
+      end
+
+      it "reads the file afresh once a script started" do
+        tree = Checksum.compute_with_stats(copy_path)
+        InstalledCopyDigests.remember_during do
+          InstalledCopyStats.new(stats_path).record("copy", tree.digest, tree.list_of_entry_stats)
+          InstalledCopyDigests.stop_remembering
+          File.delete(stats_path)
+          InstalledCopyStats.new(stats_path).digest_if_unchanged("copy", copy_path).should be_nil
+        end
       end
 
       it "keeps other copies' records when one is recorded or forgotten" do

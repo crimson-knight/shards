@@ -4,6 +4,7 @@ require "../versions"
 require "../logger"
 require "../helpers"
 require "../tree_store"
+require "../install_scoped_memo"
 
 module Shards
   abstract struct GitRef < Ref
@@ -237,8 +238,11 @@ module Shards
     # copy has too: the destination was missing or empty.
     def install_verified_sources(version : Version, install_path : String) : String
       Dir.mkdir_p(File.dirname(install_path))
-      with_verified_tree(version) do |tree|
+      tree_id = tree_hash_for(version)
+      with_verified_tree_of(tree_id) do |tree|
         Helpers.clone_or_copy_tree(tree.files_path, install_path)
+        # The tree was just verified: later checks in this install reuse it.
+        @@verified_records_by_key.remember(verified_record_key(tree_id), tree.record)
         tree.digest
       end
     end
@@ -249,7 +253,26 @@ module Shards
     # entry keeps its recorded stats. When the cache cannot be written, the
     # tree is checked out to a temporary directory and hashed there instead.
     def with_verified_tree(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T
+      with_verified_tree_of(tree_hash_for(version)) { |tree| yield tree }
+    end
+
+    @@verified_records_by_key = InstallScopedMemo(TreeStore::TreeRecord).new
+
+    # The store's record of *version*'s tree: its digest and entry paths.
+    # During an install each tree is verified once (see `InstallScopedMemo`);
+    # later reads of the same tree id reuse that record. A Git tree id names
+    # its content, so another process that stores the same tree id meanwhile
+    # stores the same digest and paths; a script start ends the reuse.
+    def verified_tree_record(version : Version) : TreeStore::TreeRecord
       tree_id = tree_hash_for(version)
+      @@verified_records_by_key.fetch(verified_record_key(tree_id)) { with_verified_tree_of(tree_id, &.record) }
+    end
+
+    private def verified_record_key(tree_id : String) : String
+      File.join(File.expand_path(Shards.cache_path), tree_id)
+    end
+
+    private def with_verified_tree_of(tree_id : String, & : TreeStore::VerifiedTree -> T) : T forall T
       # Check out the tree id itself, not the tag or commit: another install
       # sharing the cache may move a tag in the mirror between the two reads,
       # and the store must hold the content that id names.

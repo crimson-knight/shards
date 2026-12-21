@@ -141,7 +141,7 @@ module Shards
     def pristine_checksum : String?
       source = resolver
       return computed_checksum if source.is_a?(PathResolver)
-      return source.with_verified_tree(version, &.digest) if source.is_a?(GitResolver)
+      return source.verified_tree_record(version).digest if source.is_a?(GitResolver)
 
       with_pristine_sources { |directory| Checksum.compute(directory) }
     end
@@ -190,7 +190,8 @@ module Shards
     private def source_entry_paths_and_digest : {Array(String), String}
       source = resolver
       if source.is_a?(GitResolver)
-        source.with_verified_tree(version) { |tree| {tree.list_of_entry_paths, tree.digest} }
+        record = source.verified_tree_record(version)
+        {record.list_of_entry_paths, record.digest}
       else
         with_pristine_sources { |directory| {Checksum.entry_paths(directory), Checksum.compute(directory)} }
       end
