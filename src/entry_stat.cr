@@ -7,8 +7,11 @@ module Shards
   # rename all move the entry's status-change time or its inode number, and
   # neither can be set back by an unprivileged process. So a tree whose
   # entries all report the stats recorded for them still holds the bytes it
-  # held when the stats were taken. Local write access stays outside the
-  # threat model: a process that can write the record can also write the tree.
+  # held when the stats were taken. On a file system with coarse timestamps
+  # (HFS+ keeps whole seconds, FAT two seconds) a same-size rewrite in place
+  # within the same tick as the recorded stats keeps all of them; that needs
+  # local write access, which stays outside the threat model: a process that
+  # can write the record can also write the tree.
   #
   # Stats are taken on Unix only. On Windows `EntryStat.list_for` returns nil
   # and every caller hashes the tree instead.

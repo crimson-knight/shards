@@ -221,7 +221,7 @@ module Shards
     # A legacy entry leaves parts of the installed copy unchecked (`git-tree:`
     # is read from the Git mirror; v1 `sha256:` skips `lib/` and symlinked
     # directories). Once the entry has verified the locked version, the
-    # installed copy must equal a fresh checkout of that version file for file.
+    # installed copy must equal a fresh copy of that version file for file.
     private def verify_installed_copy_matches_source(package : Package)
       return if package.resolver.is_a?(PathResolver)
 
@@ -238,7 +238,7 @@ module Shards
         next if already_verified.includes?(package.name)
 
         # A reused copy is never trusted as it stands: it is compared with a
-        # fresh checkout that is verified against the lock (or, with no lock
+        # fresh copy of its source that is verified against the lock (or, with no lock
         # entry, trusted on first use), whatever its installed manifest says.
         unless package.resolver.is_a?(PathResolver)
           verify_locked_source(package) unless verified_sources.includes?(package.name)
@@ -282,11 +282,12 @@ module Shards
     end
 
     # Verifies the lock entry of a reused installed package. The locked
-    # version is checked out fresh (or, for a legacy `git-tree:` entry, its
+    # version is read fresh from its source (a Git source from the tree store,
+    # which extracts each tree id once; for a legacy `git-tree:` entry, its
     # tree id is read from the mirror) and must match the recorded checksum.
-    # Without a recorded checksum, the fresh checkout's checksum is trusted on
+    # Without a recorded checksum, the fresh copy's checksum is trusted on
     # first use. Either way, the installed copy may hold postinstall output,
-    # but every file of the fresh checkout must still be unchanged in it.
+    # but every file of the fresh copy must still be unchanged in it.
     # Path dependencies are local source and are not checked here.
     protected def verify_locked_source(package : Package)
       return if package.resolver.is_a?(PathResolver)
@@ -303,7 +304,7 @@ module Shards
       if File.exists?(package.install_path) && !package.installed_copy_matches_source?
         raise InstalledCopyModified.new(package.name, package.install_path)
       end
-      Log.debug { "Checksum verified for #{package.name} against a fresh checkout of #{package.report_version}" }
+      Log.debug { "Checksum verified for #{package.name} against a fresh copy of #{package.report_version}" }
     end
 
     # Runs the postinstall script of each newly installed package (with access
