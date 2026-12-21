@@ -330,11 +330,10 @@ module Shards
         @locked_version = version if match[2].bytesize == 40
       end
 
-      -> do
+      Proc(Nil).new do
         @locked_version = previous_version
         @origin_url = previous_origin
         @updated_cache = previous_update
-        nil
       end
     end
 
