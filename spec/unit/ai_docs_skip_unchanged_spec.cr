@@ -205,6 +205,9 @@ module Shards
           install_docs(package)
           link_target = File.join(tmp_path, "linked_target.md")
           File.write(link_target, "upstream skill")
+          # Linux file times can repeat within one clock tick; an older time
+          # makes the swap to a link visible in the stats on every system.
+          File.touch(link_target, Time.unix(1_600_000_000))
           File.delete(destination)
           File.symlink(link_target, destination)
           change_installed_source("changed under a link")
@@ -215,6 +218,7 @@ module Shards
           File.read(link_target).should eq("changed under a link")
 
           File.write(link_target, "edited through the link")
+          File.touch(link_target, Time.unix(1_600_000_100))
           change_installed_source("changed again")
           install_docs(package)
 
