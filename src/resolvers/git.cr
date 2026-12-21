@@ -319,6 +319,11 @@ module Shards
     # Restricts a frozen install to the exact commit in *version*. Tags and
     # abbreviated IDs still need a full mirror to resolve them.
     def use_locked_version(version : Version) : Nil
+      # Resolver instances are shared by source. A new lock must check the
+      # cache and its origin again, even if the previous lock was satisfied.
+      @updated_cache = false
+      @origin_url = nil
+      @locked_commit = nil
       match = version.value.match(VERSION_AT_GIT_COMMIT)
       return unless match && match[2].bytesize == 40
 
