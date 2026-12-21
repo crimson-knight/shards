@@ -2,6 +2,7 @@ require "file_utils"
 require "./checksum"
 require "./helpers"
 require "./hand_project_lock_to_script"
+require "./installed_copy_digests"
 
 module Shards
   class Package
@@ -82,16 +83,19 @@ module Shards
         return Checksum.compute_legacy_sha256(install_path)
       end
 
-      Checksum.compute(install_path)
+      computed_checksum
     end
 
     # The current (`sha256-v2:`) checksum over the installed files. Callers
     # record it right after installation, before any postinstall script can
-    # change the directory.
+    # change the directory. During an install the digest is computed once and
+    # reused until `#install` writes this copy again or a script runs (see
+    # `InstalledCopyDigests`). A missing copy returns nil.
     def computed_checksum : String?
-      return nil unless File.exists?(install_path)
+      path = install_path
+      return nil unless File.exists?(path)
 
-      Checksum.compute(install_path)
+      InstalledCopyDigests.digest_of(path) { Checksum.compute(path) }
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this
@@ -164,15 +168,19 @@ module Shards
       Log.with_context do
         Log.context.set package: name
 
-        cleanup_install_directory
+        begin
+          cleanup_install_directory
 
-        # install the shard:
-        resolver.install_sources(version, install_path)
+          # install the shard:
+          resolver.install_sources(version, install_path)
 
-        # link the project's lib path as the shard's lib path, so the dependency
-        # can access transitive dependencies:
-        unless resolver.is_a?(PathResolver)
-          install_lib_path
+          # link the project's lib path as the shard's lib path, so the dependency
+          # can access transitive dependencies:
+          unless resolver.is_a?(PathResolver)
+            install_lib_path
+          end
+        ensure
+          InstalledCopyDigests.forget(install_path)
         end
       end
 

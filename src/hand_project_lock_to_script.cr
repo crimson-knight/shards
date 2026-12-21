@@ -3,6 +3,7 @@ require "./package"
 require "./resolvers/path"
 require "./helpers"
 require "./script"
+require "./installed_copy_digests"
 
 module Shards
   # A postinstall script such as `shards build` runs an install of its own
@@ -27,6 +28,8 @@ module Shards
     end
 
     def perform(& : Hash(String, String?) ->) : Nil
+      # The handed lock is the first write of the script's turn.
+      InstalledCopyDigests.stop_remembering
       shipped_lock = read_shipped_lock
       write_handed_lock
       Log.debug { "Handed the project's lock to the postinstall script of #{@script_owner.name} at #{lock_path}" }

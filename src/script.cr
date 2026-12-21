@@ -1,9 +1,15 @@
+require "./installed_copy_digests"
+
 module Shards
   module Script
     class Error < Error
     end
 
+    # Runs *command* in *path*. The script, and anything it leaves running,
+    # can reach every installed copy through the shared `lib` link, so the
+    # install stops remembering digests before it starts.
     def self.run(path, command, script_name, dependency_name, env : Hash(String, String?)? = nil)
+      InstalledCopyDigests.stop_remembering
       Dir.cd(path) do
         output = IO::Memory.new
         status = Process.run(command, shell: true, env: env, output: output, error: output)
