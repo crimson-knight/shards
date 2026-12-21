@@ -99,12 +99,15 @@ module Shards
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this
-    # version writes. The sources are written to a temporary directory, so
-    # postinstall output in the installed copy never enters the checksum. Path
-    # dependencies are hashed where they are, because their source is the
-    # directory itself.
+    # version writes, so postinstall output in the installed copy never enters
+    # the checksum. A Git source's digest comes from the tree store, which
+    # hashes each tree once; other sources are written to a temporary
+    # directory and hashed there. Path dependencies are hashed where they are,
+    # because their source is the directory itself.
     def pristine_checksum : String?
-      return computed_checksum if resolver.is_a?(PathResolver)
+      source = resolver
+      return computed_checksum if source.is_a?(PathResolver)
+      return source.with_verified_tree(version, &.digest) if source.is_a?(GitResolver)
 
       with_pristine_sources { |directory| Checksum.compute(directory) }
     end
@@ -124,10 +127,11 @@ module Shards
       with_pristine_sources(as_installed: true) { |directory| Checksum.compute_legacy_sha256(directory) }
     end
 
-    # True when the installed copy matches a fresh checkout of this version
+    # True when the installed copy matches a fresh copy of this version
+    # (for a Git source, the tree store's verified tree)
     # under the `sha256-v2:` entry rules (mode, bytes, symlinks by link text;
     # a real top-level `lib/` included). Callers first verify the lock entry
-    # against that checkout under the entry's own rules. A package whose
+    # against that copy under the entry's own rules. A package whose
     # source declares a postinstall script may also hold files the source
     # does not have (its script's output); every other installed copy is
     # compared against the whole checkout. VCS metadata directories and the
@@ -137,9 +141,21 @@ module Shards
       return true if resolver.is_a?(PathResolver)
       return false unless File.exists?(install_path)
 
-      list_of_paths, source = with_pristine_sources { |directory| {Checksum.entry_paths(directory), Checksum.compute(directory)} }
+      list_of_paths, source = source_entry_paths_and_digest
       installed = spec.scripts["postinstall"]? ? Checksum.compute_entries(install_path, list_of_paths) : computed_checksum
       installed == source
+    end
+
+    # The relative paths and the `sha256-v2:` digest of a fresh install of
+    # this version: from the tree store for a Git source, from a temporary
+    # checkout for any other.
+    private def source_entry_paths_and_digest : {Array(String), String}
+      source = resolver
+      if source.is_a?(GitResolver)
+        source.with_verified_tree(version) { |tree| {tree.list_of_entry_paths, tree.digest} }
+      else
+        with_pristine_sources { |directory| {Checksum.entry_paths(directory), Checksum.compute(directory)} }
+      end
     end
 
     # Writes a fresh copy of this version to a temporary directory and yields

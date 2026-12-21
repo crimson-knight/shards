@@ -11,6 +11,16 @@ private def git_resolver(name)
   Shards::GitResolver.new(name, git_path(name))
 end
 
+# A resolver that reads the tree id an earlier read of the mirror returned,
+# as a run does when another install moves the tag in between.
+private class TreeIdReadEarlierGitResolver < Shards::GitResolver
+  class_property tree_id_read_earlier = ""
+
+  def tree_hash_for(version : Shards::Version) : String
+    TreeIdReadEarlierGitResolver.tree_id_read_earlier
+  end
+end
+
 module Shards
   describe Package do
     before_each do
@@ -84,6 +94,69 @@ module Shards
 
       File.symlink?(install_path("library")).should be_true
     end
+    describe "#pristine_checksum" do
+      it "takes a Git source's digest from the tree store, extracting the tree once" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        package.install
+        digest = package.pristine_checksum.should_not be_nil
+        digest.should eq(Checksum.compute(package.install_path))
+
+        tree_id = git_resolver("repo").tree_hash_for(version "0.1.2")
+        stored = File.join(TreeStore.in_cache.files_path(tree_id), "shard.yml")
+        stored_before = File.info(stored)
+
+        Package.new("repo", git_resolver("repo"), version "0.1.2").pristine_checksum.should eq(digest)
+        File.info(stored).same_file?(stored_before).should be_true
+      end
+
+      {% unless flag?(:win32) %}
+        it "checks the source out to a temporary directory when the cache cannot be written" do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          package.install
+          digest = package.pristine_checksum
+          store_root = TreeStore.in_cache.root
+          Helpers.rm_rf(store_root)
+          Dir.mkdir_p(store_root)
+          File.chmod(store_root, 0o555)
+          begin
+            Package.new("repo", git_resolver("repo"), version "0.1.2").pristine_checksum.should eq(digest)
+            Dir.children(store_root).should be_empty
+          ensure
+            File.chmod(store_root, 0o755)
+          end
+        end
+      {% end %}
+
+      it "stores the content of the tree id it read, even when the tag moved after that read" do
+        source = git_path("repo")
+        tree_id_read_earlier = run("git -C #{Process.quote(source)} rev-parse #{Process.quote("v0.1.2^{tree}")}").strip
+        run "git -C #{Process.quote(source)} branch keep-old-v0.1.2 v0.1.2"
+        create_file "repo", "moved.cr", "# only after the tag moved\n"
+        create_git_commit "repo", "move the tag"
+        run "git -C #{Process.quote(source)} tag -f v0.1.2"
+
+        TreeIdReadEarlierGitResolver.tree_id_read_earlier = tree_id_read_earlier
+        resolver = TreeIdReadEarlierGitResolver.new("repo", source)
+        resolver.update_local_cache
+        resolver.with_verified_tree(version "0.1.2") do |tree|
+          tree.record.tree_id.should eq(tree_id_read_earlier)
+          File.exists?(File.join(tree.files_path, "moved.cr")).should be_false
+          tree.list_of_entry_paths.should_not contain("moved.cr")
+        end
+      end
+
+      it "keeps the store's digest for the source when the installed copy is edited" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        package.install
+        digest = package.pristine_checksum
+
+        File.write(install_path("repo", "edited.txt"), "edited")
+
+        package.pristine_checksum.should eq(digest)
+        package.installed_copy_matches_source?.should be_false
+      end
+    end
+
     describe "#computed_checksum" do
       it "hashes the copy afresh on every call outside an install" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
