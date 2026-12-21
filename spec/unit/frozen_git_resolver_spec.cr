@@ -122,6 +122,27 @@ describe Shards::GitResolver, tags: %w[git] do
   end
 
   describe "#update_local_cache" do
+    it "adds just the missing pin to a full mirror and restores history on update" do
+      source = pin_source
+      source.update_local_cache
+      shallow = File.join(source.local_path, "shallow")
+      File.exists?(shallow).should be_false
+      create_git_release "pin", "0.3.0"
+      create_git_release "pin", "0.4.0"
+      newest = git_commits(:pin).first
+      middle = git_commits(:pin)[1]
+      source.use_locked_version(version("0.4.0+git.commit.#{newest}"))
+      source.update_local_cache
+      source.commit_sha1_at(commit(newest)).should eq(newest)
+      File.read(shallow).strip.should eq(newest)
+      expect_raises(Shards::Error, "Failed git log") { source.commit_sha1_at(commit(middle)) }
+
+      full = pin_source
+      full.update_local_cache
+      File.exists?(shallow).should be_false
+      full.commit_sha1_at(commit(middle)).should eq(middle)
+    end
+
     it "pins the fetched object without naming a branch or tag" do
       source = locked_source
       source.update_local_cache
@@ -142,6 +163,19 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     context "just past the boundary of an offline cache hit" do
+      it "rechecks a previously accepted origin after a local URL rewrite" do
+        locked_source.update_local_cache
+        source = locked_source
+        source.update_local_cache
+        Dir.cd(source.local_path) do
+          run "git config url.#{Process.quote(git_url(:other))}.insteadOf #{Process.quote(git_url(:pin))}"
+        end
+        with_offline_cache do
+          source.use_locked_version(first_pin)
+          expect_raises(Shards::Error, MISSING_PIN_CACHE) { source.update_local_cache }
+        end
+      end
+
       it "refuses a missing commit and preserves the first pin" do
         locked_source.update_local_cache
         with_offline_cache do
