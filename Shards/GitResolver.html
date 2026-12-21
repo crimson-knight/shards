@@ -1283,8 +1283,18 @@
       
     </li>
   
-  <li class=" " data-id="Ashard/Shards/Checksum" data-name="shards::checksum">
+  <li class="parent " data-id="Ashard/Shards/Checksum" data-name="shards::checksum">
       <a href="../Shards/Checksum.html">Checksum</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Checksum/TreeDigest" data-name="shards::checksum::treedigest">
+      <a href="../Shards/Checksum/TreeDigest.html">TreeDigest</a>
+      
+    </li>
+  
+</ul>
+
       
     </li>
   
@@ -1600,6 +1610,11 @@
   
 </ul>
 
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/EntryStat" data-name="shards::entrystat">
+      <a href="../Shards/EntryStat.html">EntryStat</a>
       
     </li>
   
@@ -2163,6 +2178,36 @@
       
     </li>
   
+  <li class="parent " data-id="Ashard/Shards/TreeStore" data-name="shards::treestore">
+      <a href="../Shards/TreeStore.html">TreeStore</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/InvalidTreeId" data-name="shards::treestore::invalidtreeid">
+      <a href="../Shards/TreeStore/InvalidTreeId.html">InvalidTreeId</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/TreeRecord" data-name="shards::treestore::treerecord">
+      <a href="../Shards/TreeStore/TreeRecord.html">TreeRecord</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/Unavailable" data-name="shards::treestore::unavailable">
+      <a href="../Shards/TreeStore/Unavailable.html">Unavailable</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/VerifiedTree" data-name="shards::treestore::verifiedtree">
+      <a href="../Shards/TreeStore/VerifiedTree.html">VerifiedTree</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/UnlockedLibEntry" data-name="shards::unlockedlibentry">
       <a href="../Shards/UnlockedLibEntry.html">UnlockedLibEntry</a>
       
@@ -2277,7 +2322,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L92" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L93" target="_blank">
         resolvers/git.cr
       </a>
     
@@ -2405,6 +2450,13 @@
         <a href="#versions_for%28req%3ARequirement%29%3AArray%28Version%29-instance-method" class="signature"><strong>#versions_for</strong>(req : Requirement) : Array(Version)</a>
         
           <div class="summary"><p>Returns the locked candidate without looking up a branch tip or tags that a single-commit cache intentionally lacks.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#with_verified_tree%28version%3AVersion%2C%26%3ATreeStore%3A%3AVerifiedTree-%3ET%29%3ATforallT-instance-method" class="signature"><strong>#with_verified_tree</strong>(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T</a>
+        
+          <div class="summary"><p>Yields the tree store's verified copy of <em>version</em>'s tree.</p></div>
         
       </li>
     
@@ -2605,7 +2657,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L101" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2621,7 +2673,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L115" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L116" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2651,7 +2703,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L187" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L188" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2673,7 +2725,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L245" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L277" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2689,7 +2741,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L239" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L271" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2705,7 +2757,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L276" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L308" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2721,7 +2773,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L224" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L225" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2737,7 +2789,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L192" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L193" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2753,7 +2805,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L256" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L288" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2769,7 +2821,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L205" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L206" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2785,7 +2837,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L280" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L312" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2801,7 +2853,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L155" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L156" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2817,7 +2869,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L606" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L638" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2833,7 +2885,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L249" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L281" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2849,7 +2901,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L353" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L385" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2871,7 +2923,7 @@ Returns a callback to restore this shared resolver when the install ends.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L320" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L352" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2893,7 +2945,32 @@ that a single-commit cache intentionally lacks.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L344" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L376" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="with_verified_tree(version:Version,&amp;:TreeStore::VerifiedTree-&gt;T):TforallT-instance-method">
+      <div class="signature">
+        
+        def <strong>with_verified_tree</strong>(version : <a href="../Shards/Version.html">Version</a>, & : <a href="../Shards/TreeStore/VerifiedTree.html">TreeStore::VerifiedTree</a> -> T) : T forall T
+
+        <a class="method-permalink" href="#with_verified_tree%28version%3AVersion%2C%26%3ATreeStore%3A%3AVerifiedTree-%3ET%29%3ATforallT-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Yields the tree store's verified copy of <em>version</em>'s tree. The store
+checks the tree out of the mirror and hashes it once per tree id; later
+calls, in this run or the next, reuse its recorded digest while every
+entry keeps its recorded stats. When the cache cannot be written, the
+tree is checked out to a temporary directory and hashed there instead.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L238" target="_blank">View source</a>]
         
       </div>
     </div>

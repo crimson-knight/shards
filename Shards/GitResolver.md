@@ -47,6 +47,14 @@ Returns a callback to restore this shared resolver when the install ends.
 Returns the locked candidate without looking up a branch tip or tags
 that a single-commit cache intentionally lacks.
 
+### `with_verified_tree(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T`
+
+Yields the tree store's verified copy of *version*'s tree. The store
+checks the tree out of the mirror and hashes it once per tree id; later
+calls, in this run or the next, reuse its recorded digest while every
+entry keeps its recorded stats. When the cache cannot be written, the
+tree is checked out to a temporary directory and hashed there instead.
+
 ## Types
 
 - `Shards::GitResolver::GitVersion` (struct)

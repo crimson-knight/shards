@@ -49,7 +49,20 @@ lock entry written by an earlier Minecart can still be verified.
 
 Computes the digest of *path* with the algorithm that produced *expected*.
 
+### `compute_with_stats(path : String) : TreeDigest`
+
+The `sha256-v2:` digest of the tree at *path* with its entry paths and
+their stats. Each stat is taken before the entry is read, so an entry
+written while it is hashed no longer matches its recorded stat.
+
 ### `current?(checksum : String) : Bool`
+
+### `entries_unchanged?(path : String, list_of_stats : Array(EntryStat)) : Bool`
+
+True when the tree at *path* holds exactly the entries of
+*list_of_stats* (sorted by path, as `compute_with_stats` records them),
+and each still reports its recorded stats. Entries `compute` skips are
+skipped here too. Always false on a platform that keeps no stats.
 
 ### `entry_paths(path : String) : Array(String)`
 
@@ -62,4 +75,8 @@ True for an entry an earlier Minecart wrote (`git-tree:` or v1 `sha256:`).
 ### `legacy_sha256?(checksum : String) : Bool`
 
 ### `verify(path : String, expected : String) : Bool`
+
+## Types
+
+- `Shards::Checksum::TreeDigest` (struct)
 

@@ -1283,8 +1283,18 @@
       
     </li>
   
-  <li class=" current" data-id="Ashard/Shards/Checksum" data-name="shards::checksum">
+  <li class="parent open current" data-id="Ashard/Shards/Checksum" data-name="shards::checksum">
       <a href="../Shards/Checksum.html">Checksum</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/Checksum/TreeDigest" data-name="shards::checksum::treedigest">
+      <a href="../Shards/Checksum/TreeDigest.html">TreeDigest</a>
+      
+    </li>
+  
+</ul>
+
       
     </li>
   
@@ -1600,6 +1610,11 @@
   
 </ul>
 
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/EntryStat" data-name="shards::entrystat">
+      <a href="../Shards/EntryStat.html">EntryStat</a>
       
     </li>
   
@@ -2163,6 +2178,36 @@
       
     </li>
   
+  <li class="parent " data-id="Ashard/Shards/TreeStore" data-name="shards::treestore">
+      <a href="../Shards/TreeStore.html">TreeStore</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/InvalidTreeId" data-name="shards::treestore::invalidtreeid">
+      <a href="../Shards/TreeStore/InvalidTreeId.html">InvalidTreeId</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/TreeRecord" data-name="shards::treestore::treerecord">
+      <a href="../Shards/TreeStore/TreeRecord.html">TreeRecord</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/Unavailable" data-name="shards::treestore::unavailable">
+      <a href="../Shards/TreeStore/Unavailable.html">Unavailable</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/VerifiedTree" data-name="shards::treestore::verifiedtree">
+      <a href="../Shards/TreeStore/VerifiedTree.html">VerifiedTree</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/UnlockedLibEntry" data-name="shards::unlockedlibentry">
       <a href="../Shards/UnlockedLibEntry.html">UnlockedLibEntry</a>
       
@@ -2302,7 +2347,7 @@ current lock files keep installing; <code>minecart lock --update-checksums</code
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L24" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L25" target="_blank">
         checksum.cr
       </a>
     
@@ -2394,7 +2439,21 @@ project install path (one <code>..</code> per part of INSTALL_DIR).</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#compute_with_stats%28path%3AString%29%3ATreeDigest-class-method" class="signature"><strong>.compute_with_stats</strong>(path : String) : TreeDigest</a>
+        
+          <div class="summary"><p>The <code>sha256-v2:</code> digest of the tree at <em>path</em> with its entry paths and their stats.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#current%3F%28checksum%3AString%29%3ABool-class-method" class="signature"><strong>.current?</strong>(checksum : String) : Bool</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#entries_unchanged%3F%28path%3AString%2Clist_of_stats%3AArray%28EntryStat%29%29%3ABool-class-method" class="signature"><strong>.entries_unchanged?</strong>(path : String, list_of_stats : Array(EntryStat)) : Bool</a>
+        
+          <div class="summary"><p>True when the tree at <em>path</em> holds exactly the entries of <em>list_of_stats</em> (sorted by path, as <code><a href="../Shards/Checksum.html#compute_with_stats%28path%3AString%29%3ATreeDigest-class-method">.compute_with_stats</a></code> records them), and each still reports its recorded stats.</p></div>
         
       </li>
     
@@ -2462,7 +2521,7 @@ project install path (one <code>..</code> per part of INSTALL_DIR).</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L38" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2486,7 +2545,7 @@ installed copy that also holds postinstall output.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L50" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L88" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2508,7 +2567,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L59" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L97" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2529,7 +2588,30 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L107" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L145" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="compute_with_stats(path:String):TreeDigest-class-method">
+      <div class="signature">
+        
+        def self.<strong>compute_with_stats</strong>(path : String) : <a href="../Shards/Checksum/TreeDigest.html">TreeDigest</a>
+
+        <a class="method-permalink" href="#compute_with_stats%28path%3AString%29%3ATreeDigest-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The <code>sha256-v2:</code> digest of the tree at <em>path</em> with its entry paths and
+their stats. Each stat is taken before the entry is read, so an entry
+written while it is hashed no longer matches its recorded stat.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L53" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2545,7 +2627,31 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L115" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L153" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="entries_unchanged?(path:String,list_of_stats:Array(EntryStat)):Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>entries_unchanged?</strong>(path : String, list_of_stats : Array(<a href="../Shards/EntryStat.html">EntryStat</a>)) : Bool
+
+        <a class="method-permalink" href="#entries_unchanged%3F%28path%3AString%2Clist_of_stats%3AArray%28EntryStat%29%29%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>True when the tree at <em>path</em> holds exactly the entries of
+<em>list_of_stats</em> (sorted by path, as <code><a href="../Shards/Checksum.html#compute_with_stats%28path%3AString%29%3ATreeDigest-class-method">.compute_with_stats</a></code> records them),
+and each still reports its recorded stats. Entries <code><a href="../Shards/Checksum.html#compute%28path%3AString%29%3AString-class-method">.compute</a></code> skips are
+skipped here too. Always false on a platform that keeps no stats.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L63" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2566,7 +2672,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L42" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L80" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2587,7 +2693,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L124" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L162" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2603,7 +2709,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L119" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L157" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2619,7 +2725,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L111" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L149" target="_blank">View source</a>]
         
       </div>
     </div>

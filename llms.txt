@@ -229,6 +229,7 @@ Additional markdown pages:
 - /Shards/Beryl/TLS/X25519Exchange.md
 - /Shards/ChangeLogger.md
 - /Shards/Checksum.md
+- /Shards/Checksum/TreeDigest.md
 - /Shards/ChecksumMismatch.md
 - /Shards/ClaudeConfig.md
 - /Shards/Command.md
@@ -286,6 +287,7 @@ Additional markdown pages:
 - /Shards/Docs/PublishingGuide.md
 - /Shards/Docs/SBOMGeneration.md
 - /Shards/Docs/ShardYmlFormat.md
+- /Shards/EntryStat.md
 - /Shards/Error.md
 - /Shards/FossilBranchRef.md
 - /Shards/FossilCommitRef.md
@@ -385,6 +387,11 @@ Additional markdown pages:
 - /Shards/Spec/Author.md
 - /Shards/Spec/Library.md
 - /Shards/Target.md
+- /Shards/TreeStore.md
+- /Shards/TreeStore/InvalidTreeId.md
+- /Shards/TreeStore/TreeRecord.md
+- /Shards/TreeStore/Unavailable.md
+- /Shards/TreeStore/VerifiedTree.md
 - /Shards/UnlockedLibEntry.md
 - /Shards/VerifyLibEntriesAreLocked.md
 - /Shards/Version.md

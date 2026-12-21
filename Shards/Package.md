@@ -63,10 +63,11 @@ for a fetched package, and a live link for a path dependency.
 
 ### `installed_copy_matches_source?`
 
-True when the installed copy matches a fresh checkout of this version
+True when the installed copy matches a fresh copy of this version
+(for a Git source, the tree store's verified tree)
 under the `sha256-v2:` entry rules (mode, bytes, symlinks by link text;
 a real top-level `lib/` included). Callers first verify the lock entry
-against that checkout under the entry's own rules. A package whose
+against that copy under the entry's own rules. A package whose
 source declares a postinstall script may also hold files the source
 does not have (its script's output); every other installed copy is
 compared against the whole checkout. VCS metadata directories and the
@@ -92,10 +93,11 @@ script gets the project's locked packages for any install it runs.
 ### `pristine_checksum`
 
 The current (`sha256-v2:`) checksum of the files a fresh install of this
-version writes. The sources are written to a temporary directory, so
-postinstall output in the installed copy never enters the checksum. Path
-dependencies are hashed where they are, because their source is the
-directory itself.
+version writes, so postinstall output in the installed copy never enters
+the checksum. A Git source's digest comes from the tree store, which
+hashes each tree once; other sources are written to a temporary
+directory and hashed there. Path dependencies are hashed where they are,
+because their source is the directory itself.
 
 ### `report_version`
 
