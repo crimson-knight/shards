@@ -89,6 +89,15 @@ describe "Shards::Commands::Install", tags: %w[git] do
         end
       end
 
+      it "fetches only the locked version when an override names the fork the lock came from" do
+        lock = {awesome: {git: git_url(:forked_awesome), version: "0.1.0"}, d: "0.1.0"}
+        override = {dependencies: {awesome: {git: git_url(:forked_awesome)}}}
+        with_shard({dependencies: {awesome: "*"}}, lock, override) do
+          locked_fetch?(install_transfers).should be_true
+          assert_installed "awesome", "0.1.0", source: {git: git_url(:forked_awesome)}
+        end
+      end
+
       it "keeps a complete mirror complete when the lock moves to a revision it lacks" do
         create_git_repository "mirrored", "1.0.0"
         with_shard({dependencies: {mirrored: "*"}}) do
@@ -134,6 +143,16 @@ describe "Shards::Commands::Install", tags: %w[git] do
           assert_installed "web", "1.2.0"
           assert_installed "pg", "0.3.0"
           File.read("shard.lock").should contain("pg:")
+        end
+      end
+
+      it "fetches full history when an override names a fork the lock did not come from" do
+        lock = {awesome: {git: git_url(:awesome), version: "0.1.0"}, d: "0.1.0"}
+        override = {dependencies: {awesome: {git: git_url(:forked_awesome)}}}
+        with_shard({dependencies: {awesome: "*"}}, lock, override) do
+          full_fetch?(install_transfers).should be_true
+          assert_installed "awesome", "0.1.0", source: {git: git_url(:forked_awesome)}
+          assert_locked "awesome", "0.1.0", source: {git: git_url(:forked_awesome)}
         end
       end
 

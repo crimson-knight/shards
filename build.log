@@ -1,3 +1,0 @@
-SHARDS_CONFIG_BUILD_COMMIT="" SOURCE_DATE_EPOCH="1797867774" crystal-alpha build --release  src/shards.cr -o "bin/minecart"
-sh: pkg-config: command not found
-sh: pkg-config: command not found
