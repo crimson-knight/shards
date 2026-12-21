@@ -90,14 +90,17 @@ class HomebrewLagTest < Minitest::Test
 
   def test_unreadable_formula
     [nil, '', '# ' + SOURCE, 'url "invalid"'].each do |formula|
-      assert_equal ['Cannot read Formula/minecart.rb source URL', 1, nil, nil], decide(formula)
+      error = assert_raises(HomebrewLag::UnreadableInput) { decide(formula) }
+      assert_equal 'Cannot read Formula/minecart.rb source URL', error.message
     end
   end
 
   def test_unreadable_release
     [nil, 'invalid'].each do |value|
-      assert_equal ['Cannot read latest release tag', 1, nil, nil], decide(OLD, tag: value)
-      assert_equal ['Cannot read latest release published_at', 1, nil, nil], decide(OLD, published_at: value)
+      error = assert_raises(HomebrewLag::UnreadableInput) { decide(OLD, tag: value) }
+      assert_equal 'Cannot read latest release tag', error.message
+      error = assert_raises(HomebrewLag::UnreadableInput) { decide(OLD, published_at: value) }
+      assert_equal 'Cannot read latest release published_at', error.message
     end
   end
 
@@ -152,6 +155,12 @@ class HomebrewLagTest < Minitest::Test
   def test_dry_run_previews_without_writing
     message, _, title, body = overdue('bottle pins')
     assert_equal [1, "#{message}\nWould open: #{title}\n#{body}\n", ''], run_check('--dry-run')
+    assert_empty @writes
+  end
+
+  def test_unreadable_formula_is_reported_on_stderr
+    @formula = "class Minecart < Formula\nend\n"
+    assert_equal [1, '', "Cannot read Formula/minecart.rb source URL\n"], run_check
     assert_empty @writes
   end
 

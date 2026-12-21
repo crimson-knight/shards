@@ -11,6 +11,9 @@ module HomebrewLag
   FORMULA = 'repos/amberframework/homebrew-amber_cli/contents/Formula/minecart.rb?ref=main'
   CHECKLIST = "https://github.com/#{REPO}/blob/alpha/docs/RELEASE_CHECKLIST.md"
   GRACE = 48 * 60 * 60
+
+  # Input that cannot be read is an error, reported on stderr like a failed download.
+  class UnreadableInput < IOError; end
   Decision = Struct.new(:message, :status, :title, :body)
 
   # Inspect the tap's literal declarations without executing downloaded Ruby.
@@ -23,15 +26,15 @@ module HomebrewLag
   # Decide what to print, how to exit, and whether to propose an issue.
   def self.decide(tag:, published_at:, now:, formula:, open_titles:)
     version = tag.to_s[/\Av(\d{4}\.\d{2}\.\d{2}\.\d+)\z/, 1]
-    return Decision.new('Cannot read latest release tag', 1) unless version
+    raise UnreadableInput, 'Cannot read latest release tag' unless version
 
     begin
       published = Time.iso8601(published_at.to_s)
     rescue ArgumentError
-      return Decision.new('Cannot read latest release published_at', 1)
+      raise UnreadableInput, 'Cannot read latest release published_at'
     end
     url = formula.to_s[%r{^[ \t]*url[ \t]+(["'])(https?://[^"'\n]+/minecart-source-[\d.]+\.tar\.gz)\1}, 2]
-    return Decision.new('Cannot read Formula/minecart.rb source URL', 1) unless url
+    raise UnreadableInput, 'Cannot read Formula/minecart.rb source URL' unless url
 
     if !url.end_with?("/v#{version}/minecart-source-#{version}.tar.gz")
       step = 'bump'
