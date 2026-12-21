@@ -56,6 +56,12 @@ module Shards
       TreeDigest.new(digest_entries(list_of_entries), list_of_entries.map(&.[0]), list_of_stats)
     end
 
+    # The stats of the entries `compute` hashes under *path*, sorted by path,
+    # without reading any of them; nil where the platform keeps no stats.
+    def self.entry_stats(path : String) : Array(EntryStat)?
+      EntryStat.list_for(collect_entries(path).sort_by!(&.[0]))
+    end
+
     # True when the tree at *path* holds exactly the entries of
     # *list_of_stats* (sorted by path, as `compute_with_stats` records them),
     # and each still reports its recorded stats. Entries `compute` skips are

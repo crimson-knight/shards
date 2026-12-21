@@ -228,11 +228,19 @@ module Shards
     # of the mirror once. *install_path* must be missing or an empty
     # directory.
     def install_sources(version : Version, install_path : String) : Nil
+      install_verified_sources(version, install_path)
+      nil
+    end
+
+    # Writes *version*'s files to *install_path* like `install_sources` and
+    # returns the store's `sha256-v2:` digest of the tree it copied, which the
+    # copy has too: the destination was missing or empty.
+    def install_verified_sources(version : Version, install_path : String) : String
       Dir.mkdir_p(File.dirname(install_path))
       with_verified_tree(version) do |tree|
         Helpers.clone_or_copy_tree(tree.files_path, install_path)
+        tree.digest
       end
-      nil
     end
 
     # Yields the tree store's verified copy of *version*'s tree. The store

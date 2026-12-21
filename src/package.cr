@@ -3,6 +3,7 @@ require "./checksum"
 require "./helpers"
 require "./hand_project_lock_to_script"
 require "./installed_copy_digests"
+require "./installed_copy_stats"
 
 module Shards
   class Package
@@ -95,7 +96,40 @@ module Shards
       path = install_path
       return nil unless File.exists?(path)
 
-      InstalledCopyDigests.digest_of(path) { Checksum.compute(path) }
+      InstalledCopyDigests.digest_of(path) { digest_of_installed_copy(path) }
+    end
+
+    # The digest of the installed copy at *path*. While its stat record may
+    # vouch for it (see `#stats_may_vouch?`) and every entry still reports
+    # its recorded stats, the recorded digest; otherwise the copy is hashed
+    # in full, and its record replaced when records may vouch.
+    private def digest_of_installed_copy(path : String) : String
+      return Checksum.compute(path) unless stats_may_vouch?
+
+      stat_records = InstalledCopyStats.in_install_path
+      if digest = stat_records.digest_if_unchanged(name, path)
+        return digest
+      end
+
+      tree_digest = Checksum.compute_with_stats(path)
+      stat_records.record(name, tree_digest.digest, tree_digest.list_of_entry_stats)
+      tree_digest.digest
+    end
+
+    # A stat record vouches for a fetched copy only during an install, before
+    # any script starts in it, and only while no dependency script has ever
+    # run in this install directory: neither the mark `Script.run` leaves in
+    # the record file nor a postinstall record says one ran. A script, or a
+    # process it leaves running, can reach every copy and the record file
+    # through the shared `lib` link, in this run or a later one, so once any
+    # script has run every check hashes in full, as before stat records
+    # existed. Outside an install every check hashes.
+    private def stats_may_vouch? : Bool
+      return false if resolver.is_a?(PathResolver)
+      return false unless InstalledCopyDigests.remembering?
+      return false if Shards.postinstall_info.shards.each_value.any?(&.has_run)
+
+      !InstalledCopyStats.in_install_path.a_dependency_script_has_run?
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this
@@ -137,6 +171,10 @@ module Shards
     # compared against the whole checkout. VCS metadata directories and the
     # `lib` link Minecart writes are skipped on both sides. This is a
     # best-effort check: local write access is outside the threat model.
+    # That covers the cache (the Git mirror and the tree store, whose records
+    # are trusted while their entries keep their stats) and `lib/.shards.stats`
+    # (trusted only while no dependency script has ever run here; see
+    # `#stats_may_vouch?`).
     def installed_copy_matches_source? : Bool
       return true if resolver.is_a?(PathResolver)
       return false unless File.exists?(install_path)
@@ -185,15 +223,23 @@ module Shards
         Log.context.set package: name
 
         begin
+          # A copy is written only where nothing is left: an entry that
+          # cannot be removed raises `PathNotRemoved` instead of ending up
+          # inside the new copy.
           cleanup_install_directory
+          Helpers.rm_rf!(install_path)
 
           # install the shard:
-          resolver.install_sources(version, install_path)
-
-          # link the project's lib path as the shard's lib path, so the dependency
-          # can access transitive dependencies:
-          unless resolver.is_a?(PathResolver)
+          source = resolver
+          if source.is_a?(GitResolver)
+            digest = source.install_verified_sources(version, install_path)
+            # link the project's lib path as the shard's lib path, so the
+            # dependency can access transitive dependencies:
             install_lib_path
+            record_stats_of_fresh_copy(digest)
+          else
+            source.install_sources(version, install_path)
+            install_lib_path unless source.is_a?(PathResolver)
           end
         ensure
           InstalledCopyDigests.forget(install_path)
@@ -202,6 +248,15 @@ module Shards
 
       Shards.info.installed[name] = self
       Shards.info.save
+    end
+
+    # The copy was just written from a tree the store verified, so it holds
+    # the store's bytes and digest (the `lib` link is not hashed). Recording
+    # its stats now spares the first check a full hash.
+    private def record_stats_of_fresh_copy(digest : String) : Nil
+      return unless stats_may_vouch?
+
+      InstalledCopyStats.in_install_path.record(name, digest, Checksum.entry_stats(install_path))
     end
 
     private def install_lib_path
@@ -216,6 +271,7 @@ module Shards
     end
 
     protected def cleanup_install_directory
+      InstalledCopyStats.in_install_path.forget(name)
       Log.debug { "rm -rf #{Process.quote(install_path)}" }
       Shards::Helpers.rm_rf(install_path)
     end
@@ -243,6 +299,7 @@ module Shards
         if postinstall_records.shards.delete(name)
           postinstall_records.save
         end
+        InstalledCopyStats.in_install_path.forget(name)
       ensure
         Log.debug { "rm -rf #{Process.quote(install_path)}" }
         Shards::Helpers.rm_rf!(install_path)
