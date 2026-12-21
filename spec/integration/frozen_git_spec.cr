@@ -67,6 +67,7 @@ describe "frozen Git installs", tags: %w[git] do
       transfers.size.should eq(1)
       transfers.first.should contain(second)
       cached_commits.should eq(["commit #{first}", "commit #{second}"].sort)
+      cached_git("rev-list --all").lines.sort!.should eq([first, second].sort)
       assert_installed "web", "1.2.0", git: second
       File.write("shard.lock", to_lock_yaml(original))
       frozen_transfers.should be_empty
@@ -96,18 +97,15 @@ describe "frozen Git installs", tags: %w[git] do
     end
   end
 
-  it "warns once and clones a mirror when the server refuses an unadvertised SHA" do
+  it "warns once and clones a mirror when the server refuses a single commit" do
     commit = git_commits(:web)[2]
-    with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
-      # Protocol v0 refuses an unadvertised SHA. The branch still contains it.
-      env = {
-        "GIT_CONFIG_COUNT"   => "2",
-        "GIT_CONFIG_KEY_0"   => "protocol.version",
-        "GIT_CONFIG_VALUE_0" => "0",
-        "GIT_CONFIG_KEY_1"   => "uploadpack.hideRefs",
-        "GIT_CONFIG_VALUE_1" => "refs/tags/",
-      }
-      output = run "minecart install --frozen --no-color", env: env
+    with_shard({dependencies: {web: "*"}}, {web: "1.1.1+git.commit.#{git_commits(:web)[4]}"}) do
+      frozen_transfers
+      # Refuse the fetch at the upload-pack boundary. The fresh mirror
+      # negotiates with the original repository's normal upload-pack.
+      cached_git("config remote.origin.uploadpack false")
+      File.write("shard.lock", to_lock_yaml({web: "1.2.0+git.commit.#{commit}"}))
+      output = run "minecart install --frozen --no-color"
       output.lines.select(&.includes?("Falling back")).should eq(["W: Could not fetch the locked commit for web from localhost. Falling back to a full mirror."])
       cached_git("config remote.origin.mirror").should eq("true")
       cached_commits.size.should eq(git_commits(:web).size)
@@ -128,7 +126,7 @@ describe "frozen Git installs", tags: %w[git] do
   end
 
   {"configured", "effective", "missing"}.each do |change|
-    it "refuses a seeded mirror offline with a #{change} origin mismatch" do
+    it "refuses a seeded mirror offline on origin mismatch (#{change})" do
       commit = git_commits(:web)[2]
       with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
         seed_web_mirror
@@ -181,7 +179,7 @@ describe "frozen Git installs", tags: %w[git] do
   end
 
   it "leaves an overlong commit ID to the existing locked-version error" do
-    version = "1.2.0+git.commit.#{git_commits(:web)[2]}0"
+    version = "1.2.0+git.commit.0#{git_commits(:web)[2]}"
     with_shard({dependencies: {web: "*"}}, {web: version}) do
       ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color" }
       ex.stdout.should contain("Locked version #{version} for web was not found in git: #{git_url(:web)}")
