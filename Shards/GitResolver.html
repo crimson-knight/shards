@@ -2330,7 +2330,7 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#commit_sha1_at%28ref%3AGitRef%29-instance-method" class="signature"><strong>#commit_sha1_at</strong>(ref : GitRef)</a>
+        <a href="#commit_sha1_at%28ref%3AGitRef%29%3AString-instance-method" class="signature"><strong>#commit_sha1_at</strong>(ref : GitRef) : String</a>
         
       </li>
     
@@ -2381,6 +2381,20 @@
     
       <li class="entry-summary">
         <a href="#update_local_cache-instance-method" class="signature"><strong>#update_local_cache</strong></a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#use_locked_version%28version%3AVersion%29%3AProc%28Nil%29-instance-method" class="signature"><strong>#use_locked_version</strong>(version : Version) : Proc(Nil)</a>
+        
+          <div class="summary"><p>Selects the release tag or full commit in <em>version</em> before prefetch.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#versions_for%28req%3ARequirement%29%3AArray%28Version%29-instance-method" class="signature"><strong>#versions_for</strong>(req : Requirement) : Array(Version)</a>
+        
+          <div class="summary"><p>Returns the locked candidate without looking up a branch tip or tags that a single-commit cache intentionally lacks.</p></div>
         
       </li>
     
@@ -2581,7 +2595,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L99" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2597,7 +2611,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L115" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2627,7 +2641,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L186" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L187" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2649,23 +2663,23 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L244" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L245" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="commit_sha1_at(ref:GitRef)-instance-method">
+    <div class="entry-detail" id="commit_sha1_at(ref:GitRef):String-instance-method">
       <div class="signature">
         
-        def <strong>commit_sha1_at</strong>(ref : <a href="../Shards/GitRef.html">GitRef</a>)
+        def <strong>commit_sha1_at</strong>(ref : <a href="../Shards/GitRef.html">GitRef</a>) : String
 
-        <a class="method-permalink" href="#commit_sha1_at%28ref%3AGitRef%29-instance-method">#</a>
+        <a class="method-permalink" href="#commit_sha1_at%28ref%3AGitRef%29%3AString-instance-method">#</a>
       </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L238" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L239" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2681,7 +2695,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L275" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L276" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2697,7 +2711,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L223" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L224" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2713,7 +2727,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L191" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L192" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2729,7 +2743,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L255" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L256" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2745,7 +2759,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L204" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L205" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2761,7 +2775,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L279" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L280" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2777,7 +2791,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L154" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L155" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2793,7 +2807,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L481" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L601" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2809,7 +2823,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L248" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L249" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2825,7 +2839,51 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L317" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L353" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="use_locked_version(version:Version):Proc(Nil)-instance-method">
+      <div class="signature">
+        
+        def <strong>use_locked_version</strong>(version : <a href="../Shards/Version.html">Version</a>) : Proc(Nil)
+
+        <a class="method-permalink" href="#use_locked_version%28version%3AVersion%29%3AProc%28Nil%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Selects the release tag or full commit in <em>version</em> before prefetch.
+Returns a callback to restore this shared resolver when the install ends.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L320" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="versions_for(req:Requirement):Array(Version)-instance-method">
+      <div class="signature">
+        
+        def <strong>versions_for</strong>(req : <a href="../Shards/Requirement.html">Requirement</a>) : Array(<a href="../Shards/Version.html">Version</a>)
+
+        <a class="method-permalink" href="#versions_for%28req%3ARequirement%29%3AArray%28Version%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns the locked candidate without looking up a branch tip or tags
+that a single-commit cache intentionally lacks.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L344" target="_blank">View source</a>]
         
       </div>
     </div>

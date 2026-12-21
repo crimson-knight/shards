@@ -2284,6 +2284,27 @@ development_dependencies:
 
 license: MIT</code></pre>
 <p><code>minecart init</code> writes an example, <code>minecart install</code> installs and locks, and <code>minecart --help</code> lists every command. Commit <code>shard.yml</code> and <code>shard.lock</code> to reuse the resolved versions. For <code>sha256-v2:</code> checksums, keep <a href="docs/compliance-guide.md#2-integrity-verification">separate Windows and Unix locks</a>. File modes and line endings can change the checksum across platforms. Libraries installed from Git are expected to have version tags in a <a href="https://semver.org/">semver</a>-like format, prefixed with <code>v</code> (<code>v1.2.3</code>, <code>v2.0.0-rc1</code>, <code>v2017.04.1</code>). The <a href="docs/shard.yml.adoc"><code>shard.yml</code> format</a> is documented.</p>
+<h3><a id="frozen-git-installs" class="anchor" href="#frozen-git-installs">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>Frozen Git installs</h3>
+<p><code>minecart install --frozen</code> fetches a missing full 40-digit Git commit or
+release tag at depth one. For example, <code>version: 1.2.0</code> selects only
+<code>refs/tags/v1.2.0</code>. A cached commit needs no network request. Online, Minecart
+checks the locked tag against the remote and fetches it again only if it moved.
+An unchanged tag transfers no pack data. <code>--local</code> uses the cached tag or commit
+offline. Each install still checks the locked checksum, including after a tag
+moves. If the host refuses a request, Minecart warns once and tries a full mirror.
+If the clone fails, the previous shallow cache remains available for
+<code>minecart install --frozen --local</code> with its original lock.</p>
+<p>Existing full mirrors work without migration. Both the configured origin
+(<code>git config --get remote.origin.url</code>) and the effective URL
+(<code>git ls-remote --get-url origin</code>) must name the locked host and path.
+SSH and credential rewrites for that repository work. A local file URL cannot
+replace a network origin. Abbreviated IDs, <code>minecart update</code> and installs
+without a lock still use full mirrors. After a frozen install, a shared resolver
+rechecks the repository before reusing an earlier pin or restoring full history.</p>
 <h2><a id="what-it-adds-to-shards" class="anchor" href="#what-it-adds-to-shards">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>

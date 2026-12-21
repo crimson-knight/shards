@@ -15,7 +15,7 @@
 The commit's root tree id from the Git mirror, used to verify legacy
 `git-tree:` lock entries. New lock entries record `sha256:` instead.
 
-### `commit_sha1_at(ref : GitRef)`
+### `commit_sha1_at(ref : GitRef) : String`
 
 ### `git_url`
 
@@ -36,6 +36,16 @@ The commit's root tree id from the Git mirror, used to verify legacy
 ### `tree_hash_for(version : Version) : String`
 
 ### `update_local_cache`
+
+### `use_locked_version(version : Version) : Proc(Nil)`
+
+Selects the release tag or full commit in *version* before prefetch.
+Returns a callback to restore this shared resolver when the install ends.
+
+### `versions_for(req : Requirement) : Array(Version)`
+
+Returns the locked candidate without looking up a branch tip or tags
+that a single-commit cache intentionally lacks.
 
 ## Types
 
