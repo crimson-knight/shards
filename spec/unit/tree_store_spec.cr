@@ -233,9 +233,8 @@ module Shards
           File.write(File.join(store.files_path(SHA1_TREE_ID), "added.cr"), "")
           reader = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0)
 
-          started = Time.monotonic
-          stored_digest(store, extraction).should eq(digest)
-          (Time.monotonic - started).should be >= 0.8.seconds
+          waited = Time.measure { stored_digest(store, extraction).should eq(digest) }
+          waited.should be >= 0.8.seconds
           reader.wait
           extraction.count_of_calls.should eq(2)
           File.exists?(File.join(store.files_path(SHA1_TREE_ID), "added.cr")).should be_false
@@ -270,9 +269,8 @@ module Shards
           digest = stored_digest(store, extraction)
           writer = hold_lock_in_child(File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock"), 1.0, exclusive: true)
 
-          started = Time.monotonic
-          stored_digest(store, extraction).should eq(digest)
-          (Time.monotonic - started).should be >= 0.8.seconds
+          waited = Time.measure { stored_digest(store, extraction).should eq(digest) }
+          waited.should be >= 0.8.seconds
           writer.wait
           extraction.count_of_calls.should eq(1)
         end
