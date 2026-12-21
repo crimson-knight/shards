@@ -3,7 +3,6 @@ require "json"
 require "./ai_docs_info"
 require "./helpers"
 require "./clone_or_copy_file"
-require "./resolvers/path"
 require "./keep_generated_ai_docs_out_of_git_status"
 
 module Shards
