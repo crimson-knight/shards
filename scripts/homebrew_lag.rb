@@ -15,7 +15,7 @@ module HomebrewLag
 
   # Inspect the tap's literal declarations without executing downloaded Ruby.
   def self.bottled?(formula, version)
-    blocks = formula.scan(/^[ \t]*bottle[ \t]+do[ \t]*$.*?^[ \t]*end\b/m)
+    blocks = formula.scan(/^[ \t]*bottle[ \t]+do[ \t]*\r?$.*?^[ \t]*end\b/m)
     root = %r{^[ \t]*root_url[ \t]+(["'])[^"'\n]*/minecart-#{Regexp.escape(version)}(?:_\d+)?\1}
     blocks.any? { |block| block.match?(root) }
   end

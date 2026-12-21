@@ -51,6 +51,10 @@ class HomebrewLagTest < Minitest::Test
     assert_equal ['Minecart 2025.11.25.11: current', 0, nil, nil], decide("#{SOURCE}\n#{BOTTLE}")
   end
 
+  def test_crlf_formula_with_its_bottle_block_is_current
+    assert_equal ['Minecart 2025.11.25.11: current', 0, nil, nil], decide("#{SOURCE}\n#{BOTTLE}".gsub("\n", "\r\n"))
+  end
+
   def test_any_matching_bottle_block_is_enough
     stale = BOTTLE.sub('2025.11.25.11', '2025.11.25.10_8')
     assert_equal ['Minecart 2025.11.25.11: current', 0, nil, nil], decide("#{SOURCE}\n#{stale}#{BOTTLE}")
@@ -173,6 +177,11 @@ class HomebrewLagTest < Minitest::Test
   def test_invalid_release_response
     @release = 'null'
     assert_equal [1, '', "Cannot read latest release\n"], run_check
+    assert_empty @writes
+    @release = '{'
+    status, out, err = run_check
+    assert_equal [1, ''], [status, out]
+    assert_match(/\ACannot read latest release: \S/, err)
     assert_empty @writes
   end
 
