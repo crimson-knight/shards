@@ -50,6 +50,7 @@ Map of shard name to its tracked entry.
 
 ## Types
 
+- `Shards::AIDocsInfo::DestinationStat` (struct)
 - `Shards::AIDocsInfo::FileEntry` (class)
 - `Shards::AIDocsInfo::ShardEntry` (class)
 

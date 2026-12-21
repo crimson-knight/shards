@@ -73,6 +73,11 @@
       
         <ul>
   
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/DestinationStat" data-name="shards::aidocsinfo::destinationstat">
+      <a href="../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
       <a href="../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
       
@@ -1753,6 +1758,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstalledCopyDigests" data-name="shards::installedcopydigests">
+      <a href="../Shards/InstalledCopyDigests.html">InstalledCopyDigests</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
       <a href="../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
       
@@ -2265,6 +2275,13 @@
   </h2>
   
     
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/clone_or_copy_file.cr#L8" target="_blank">
+        clone_or_copy_file.cr
+      </a>
+    
+    <br/>
+  
+    
       <a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L32" target="_blank">
         helpers.cr
       </a>
@@ -2288,6 +2305,13 @@
     Class Method Summary
   </h2>
   <ul class="list-summary">
+    
+      <li class="entry-summary">
+        <a href="#clone_or_copy_file%28source_path%3AString%2Cdestination_path%3AString%29%3ABool-class-method" class="signature"><strong>.clone_or_copy_file</strong>(source_path : String, destination_path : String) : Bool</a>
+        
+          <div class="summary"><p>Writes <em>destination_path</em> as a copy of the regular file <em>source_path</em>, replacing any file or link already there (a link is replaced, not written through).</p></div>
+        
+      </li>
     
       <li class="entry-summary">
         <a href="#developer_mode%3F%3ABool-class-method" class="signature"><strong>.developer_mode?</strong> : Bool</a>
@@ -2365,6 +2389,32 @@
 </a>
     Class Method Detail
   </h2>
+  
+    <div class="entry-detail" id="clone_or_copy_file(source_path:String,destination_path:String):Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>clone_or_copy_file</strong>(source_path : String, destination_path : String) : Bool
+
+        <a class="method-permalink" href="#clone_or_copy_file%28source_path%3AString%2Cdestination_path%3AString%29%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Writes <em>destination_path</em> as a copy of the regular file <em>source_path</em>,
+replacing any file or link already there (a link is replaced, not
+written through). On macOS the copy is an APFS clone,
+which shares the source's blocks until either file changes; where the
+volume cannot clone (another volume, HFS+, another OS) it is a plain copy
+with the same bytes. Returns true when the copy is a clone.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/clone_or_copy_file.cr#L15" target="_blank">View source</a>]
+        
+      </div>
+    </div>
   
     <div class="entry-detail" id="developer_mode?:Bool-class-method">
       <div class="signature">

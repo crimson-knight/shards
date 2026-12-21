@@ -73,6 +73,11 @@
       
         <ul>
   
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/DestinationStat" data-name="shards::aidocsinfo::destinationstat">
+      <a href="../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
       <a href="../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
       
@@ -1753,6 +1758,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstalledCopyDigests" data-name="shards::installedcopydigests">
+      <a href="../Shards/InstalledCopyDigests.html">InstalledCopyDigests</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
       <a href="../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
       
@@ -2265,7 +2275,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L2" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L4" target="_blank">
         script.cr
       </a>
     
@@ -2291,6 +2301,8 @@
     
       <li class="entry-summary">
         <a href="#run%28path%2Ccommand%2Cscript_name%2Cdependency_name%2Cenv%3AHash%28String%2CString%7CNil%29%7CNil%3Dnil%29-class-method" class="signature"><strong>.run</strong>(path, command, script_name, dependency_name, env : Hash(String, String | Nil) | Nil = <span class="n">nil</span>)</a>
+        
+          <div class="summary"><p>Runs <em>command</em> in <em>path</em>.</p></div>
         
       </li>
     
@@ -2326,10 +2338,17 @@
         <a class="method-permalink" href="#run%28path%2Ccommand%2Cscript_name%2Cdependency_name%2Cenv%3AHash%28String%2CString%7CNil%29%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
+        <div class="doc">
+          
+          <p>Runs <em>command</em> in <em>path</em>. The script, and anything it leaves running,
+can reach every installed copy through the shared <code>lib</code> link, so the
+install stops remembering digests before it starts.</p>
+        </div>
+      
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L6" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L11" target="_blank">View source</a>]
         
       </div>
     </div>

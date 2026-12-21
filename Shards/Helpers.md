@@ -2,6 +2,15 @@
 
 ## Class Methods
 
+### `clone_or_copy_file(source_path : String, destination_path : String) : Bool`
+
+Writes *destination_path* as a copy of the regular file *source_path*,
+replacing any file or link already there (a link is replaced, not
+written through). On macOS the copy is an APFS clone,
+which shares the source's blocks until either file changes; where the
+volume cannot clone (another volume, HFS+, another OS) it is a plain copy
+with the same bytes. Returns true when the copy is a clone.
+
 ### `developer_mode?`
 
 ### `exe(name)`

@@ -214,6 +214,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::IgnoreRule` (struct)
 - `Shards::Info` (class)
 - `Shards::InstalledCopyChangedByScript` (class)
+- `Shards::InstalledCopyDigests` (module)
 - `Shards::InstalledCopyModified` (class)
 - `Shards::InvalidLock` (class)
 - `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)

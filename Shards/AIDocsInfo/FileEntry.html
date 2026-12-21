@@ -73,6 +73,11 @@
       
         <ul>
   
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/DestinationStat" data-name="shards::aidocsinfo::destinationstat">
+      <a href="../../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a>
+      
+    </li>
+  
   <li class=" current" data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
       <a href="../../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
       
@@ -1753,6 +1758,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstalledCopyDigests" data-name="shards::installedcopydigests">
+      <a href="../../Shards/InstalledCopyDigests.html">InstalledCopyDigests</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
       <a href="../../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
       
@@ -2278,7 +2288,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L20" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L36" target="_blank">
         ai_docs_info.cr
       </a>
     
@@ -2301,7 +2311,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28upstream_checksum%3AString%2Cinstalled_checksum%3AString%29-class-method" class="signature"><strong>.new</strong>(upstream_checksum : String, installed_checksum : String)</a>
+        <a href="#new%28upstream_checksum%3AString%2Cinstalled_checksum%3AString%2Cdestination_stat%3ADestinationStat%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(upstream_checksum : String, installed_checksum : String, destination_stat : DestinationStat | Nil = <span class="n">nil</span>)</a>
         
       </li>
     
@@ -2322,6 +2332,20 @@
     Instance Method Summary
   </h2>
   <ul class="list-summary">
+    
+      <li class="entry-summary">
+        <a href="#destination_stat%3ADestinationStat%7CNil-instance-method" class="signature"><strong>#destination_stat</strong> : DestinationStat | Nil</a>
+        
+          <div class="summary"><p>Nil when the entry was written by a Minecart that did not record stats, or after <code>minecart ai-docs reset</code> restored the file.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#destination_stat%3D%28destination_stat%3ADestinationStat%7CNil%29-instance-method" class="signature"><strong>#destination_stat=</strong>(destination_stat : DestinationStat | Nil)</a>
+        
+          <div class="summary"><p>Nil when the entry was written by a Minecart that did not record stats, or after <code>minecart ai-docs reset</code> restored the file.</p></div>
+        
+      </li>
     
       <li class="entry-summary">
         <a href="#installed_checksum%3AString-instance-method" class="signature"><strong>#installed_checksum</strong> : String</a>
@@ -2394,18 +2418,18 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(upstream_checksum:String,installed_checksum:String)-class-method">
+    <div class="entry-detail" id="new(upstream_checksum:String,installed_checksum:String,destination_stat:DestinationStat|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(upstream_checksum : String, installed_checksum : String)
+        def self.<strong>new</strong>(upstream_checksum : String, installed_checksum : String, destination_stat : <a href="../../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a> | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28upstream_checksum%3AString%2Cinstalled_checksum%3AString%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28upstream_checksum%3AString%2Cinstalled_checksum%3AString%2Cdestination_stat%3ADestinationStat%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L24" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2426,6 +2450,50 @@
     Instance Method Detail
   </h2>
   
+    <div class="entry-detail" id="destination_stat:DestinationStat|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>destination_stat</strong> : <a href="../../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a> | Nil
+
+        <a class="method-permalink" href="#destination_stat%3ADestinationStat%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Nil when the entry was written by a Minecart that did not record stats,
+or after <code>minecart ai-docs reset</code> restored the file.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L41" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="destination_stat=(destination_stat:DestinationStat|Nil)-instance-method">
+      <div class="signature">
+        
+        def <strong>destination_stat=</strong>(destination_stat : <a href="../../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a> | Nil)
+
+        <a class="method-permalink" href="#destination_stat%3D%28destination_stat%3ADestinationStat%7CNil%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Nil when the entry was written by a Minecart that did not record stats,
+or after <code>minecart ai-docs reset</code> restored the file.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L41" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
     <div class="entry-detail" id="installed_checksum:String-instance-method">
       <div class="signature">
         
@@ -2437,7 +2505,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L38" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2453,7 +2521,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L22" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L38" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2469,7 +2537,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L21" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L37" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2485,7 +2553,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L21" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L37" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2507,7 +2575,7 @@ indicating the user has made local modifications.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L29" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>

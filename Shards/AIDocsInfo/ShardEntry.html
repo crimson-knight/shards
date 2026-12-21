@@ -73,6 +73,11 @@
       
         <ul>
   
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/DestinationStat" data-name="shards::aidocsinfo::destinationstat">
+      <a href="../../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
       <a href="../../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
       
@@ -1753,6 +1758,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstalledCopyDigests" data-name="shards::installedcopydigests">
+      <a href="../../Shards/InstalledCopyDigests.html">InstalledCopyDigests</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
       <a href="../../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
       
@@ -2278,7 +2288,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L35" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L54" target="_blank">
         ai_docs_info.cr
       </a>
     
@@ -2301,7 +2311,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28version%3AString%2Cfiles%3AHash%28String%2CShards%3A%3AAIDocsInfo%3A%3AFileEntry%29%3DHash%28String%2CFileEntry%29.new%29-class-method" class="signature"><strong>.new</strong>(version : String, files : Hash(String, Shards::AIDocsInfo::FileEntry) = <span class="t">Hash</span>(<span class="t">String</span>, <span class="t">FileEntry</span>).new)</a>
+        <a href="#new%28version%3AString%2Cfiles%3AHash%28String%2CShards%3A%3AAIDocsInfo%3A%3AFileEntry%29%3DHash%28String%2CFileEntry%29.new%2Csource_checksum%3AString%7CNil%3Dnil%29-class-method" class="signature"><strong>.new</strong>(version : String, files : Hash(String, Shards::AIDocsInfo::FileEntry) = <span class="t">Hash</span>(<span class="t">String</span>, <span class="t">FileEntry</span>).new, source_checksum : String | Nil = <span class="n">nil</span>)</a>
         
       </li>
     
@@ -2330,6 +2340,20 @@
     
       <li class="entry-summary">
         <a href="#files%3D%28files%3AHash%28String%2CFileEntry%29%29-instance-method" class="signature"><strong>#files=</strong>(files : Hash(String, FileEntry))</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#source_checksum%3AString%7CNil-instance-method" class="signature"><strong>#source_checksum</strong> : String | Nil</a>
+        
+          <div class="summary"><p>The lock checksum of the shard's source when its docs were installed; nil when it was not known.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#source_checksum%3D%28source_checksum%3AString%7CNil%29-instance-method" class="signature"><strong>#source_checksum=</strong>(source_checksum : String | Nil)</a>
+        
+          <div class="summary"><p>The lock checksum of the shard's source when its docs were installed; nil when it was not known.</p></div>
         
       </li>
     
@@ -2387,18 +2411,18 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(version:String,files:Hash(String,Shards::AIDocsInfo::FileEntry)=Hash(String,FileEntry).new)-class-method">
+    <div class="entry-detail" id="new(version:String,files:Hash(String,Shards::AIDocsInfo::FileEntry)=Hash(String,FileEntry).new,source_checksum:String|Nil=nil)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(version : String, files : Hash(String, <a href="../../Shards/AIDocsInfo/FileEntry.html">Shards::AIDocsInfo::FileEntry</a>) = <span class="t">Hash</span>(<span class="t">String</span>, <span class="t">FileEntry</span>).new)
+        def self.<strong>new</strong>(version : String, files : Hash(String, <a href="../../Shards/AIDocsInfo/FileEntry.html">Shards::AIDocsInfo::FileEntry</a>) = <span class="t">Hash</span>(<span class="t">String</span>, <span class="t">FileEntry</span>).new, source_checksum : String | Nil = <span class="n">nil</span>)
 
-        <a class="method-permalink" href="#new%28version%3AString%2Cfiles%3AHash%28String%2CShards%3A%3AAIDocsInfo%3A%3AFileEntry%29%3DHash%28String%2CFileEntry%29.new%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28version%3AString%2Cfiles%3AHash%28String%2CShards%3A%3AAIDocsInfo%3A%3AFileEntry%29%3DHash%28String%2CFileEntry%29.new%2Csource_checksum%3AString%7CNil%3Dnil%29-class-method">#</a>
       </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L39" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2430,7 +2454,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L56" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2446,7 +2470,51 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L56" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="source_checksum:String|Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>source_checksum</strong> : String | Nil
+
+        <a class="method-permalink" href="#source_checksum%3AString%7CNil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The lock checksum of the shard's source when its docs were installed;
+nil when it was not known.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L59" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="source_checksum=(source_checksum:String|Nil)-instance-method">
+      <div class="signature">
+        
+        def <strong>source_checksum=</strong>(source_checksum : String | Nil)
+
+        <a class="method-permalink" href="#source_checksum%3D%28source_checksum%3AString%7CNil%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The lock checksum of the shard's source when its docs were installed;
+nil when it was not known.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L59" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2462,7 +2530,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L55" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2478,7 +2546,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L36" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs_info.cr#L55" target="_blank">View source</a>]
         
       </div>
     </div>

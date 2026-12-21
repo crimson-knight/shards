@@ -17,6 +17,7 @@ Primary markdown entry points:
 
 Additional markdown pages:
 - /Shards/AIDocsInfo.md
+- /Shards/AIDocsInfo/DestinationStat.md
 - /Shards/AIDocsInfo/FileEntry.md
 - /Shards/AIDocsInfo/ShardEntry.md
 - /Shards/AIDocsInstaller.md
@@ -313,6 +314,7 @@ Additional markdown pages:
 - /Shards/IgnoreRule.md
 - /Shards/Info.md
 - /Shards/InstalledCopyChangedByScript.md
+- /Shards/InstalledCopyDigests.md
 - /Shards/InstalledCopyModified.md
 - /Shards/InvalidLock.md
 - /Shards/KeepGeneratedAIDocsOutOfGitStatus.md

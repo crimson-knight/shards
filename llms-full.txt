@@ -221,6 +221,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::IgnoreRule` (struct)
 - `Shards::Info` (class)
 - `Shards::InstalledCopyChangedByScript` (class)
+- `Shards::InstalledCopyDigests` (module)
 - `Shards::InstalledCopyModified` (class)
 - `Shards::InvalidLock` (class)
 - `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)
@@ -321,8 +322,43 @@ Map of shard name to its tracked entry.
 
 ## Types
 
+- `Shards::AIDocsInfo::DestinationStat` (struct)
 - `Shards::AIDocsInfo::FileEntry` (class)
 - `Shards::AIDocsInfo::ShardEntry` (class)
+
+
+
+## /Shards/AIDocsInfo/DestinationStat.md
+
+# struct Shards::AIDocsInfo::DestinationStat
+
+The size and modification time of an installed file when Minecart last
+wrote or compared it. A later install that finds the same stats on every
+file of a shard skips reading and hashing them.
+
+## Constructors
+
+### `new(size : UInt64, modified_at_unix_seconds : Int64, modified_at_nanosecond : UInt32)`
+
+## Class Methods
+
+### `of(path : String) : DestinationStat | Nil`
+
+The stats of the file at *path*, or of the file a link there points
+to (an edit through the link changes those), or nil when nothing is
+there or the link is dangling.
+
+## Instance Methods
+
+### `clone`
+
+### `copy_with(size _size = @size, modified_at_unix_seconds _modified_at_unix_seconds = @modified_at_unix_seconds, modified_at_nanosecond _modified_at_nanosecond = @modified_at_nanosecond)`
+
+### `modified_at_nanosecond`
+
+### `modified_at_unix_seconds`
+
+### `size`
 
 
 
@@ -334,9 +370,19 @@ Represents a single tracked file with dual checksums.
 
 ## Constructors
 
-### `new(upstream_checksum : String, installed_checksum : String)`
+### `new(upstream_checksum : String, installed_checksum : String, destination_stat : DestinationStat | Nil = nil)`
 
 ## Instance Methods
+
+### `destination_stat`
+
+Nil when the entry was written by a Minecart that did not record stats,
+or after `minecart ai-docs reset` restored the file.
+
+### `destination_stat=(destination_stat : DestinationStat | Nil)`
+
+Nil when the entry was written by a Minecart that did not record stats,
+or after `minecart ai-docs reset` restored the file.
 
 ### `installed_checksum`
 
@@ -361,13 +407,23 @@ Tracks all AI doc files installed from a single shard.
 
 ## Constructors
 
-### `new(version : String, files : Hash(String, Shards::AIDocsInfo::FileEntry) = Hash(String, FileEntry).new)`
+### `new(version : String, files : Hash(String, Shards::AIDocsInfo::FileEntry) = Hash(String, FileEntry).new, source_checksum : String | Nil = nil)`
 
 ## Instance Methods
 
 ### `files`
 
 ### `files=(files : Hash(String, FileEntry))`
+
+### `source_checksum`
+
+The lock checksum of the shard's source when its docs were installed;
+nil when it was not known.
+
+### `source_checksum=(source_checksum : String | Nil)`
+
+The lock checksum of the shard's source when its docs were installed;
+nil when it was not known.
 
 ### `version`
 
@@ -427,11 +483,12 @@ are preserved during updates, with an `.upstream` copy saved for comparison.
 Returns `true` if the package contains any auto-detectable AI docs
 or has explicit `ai_docs.include` entries in its spec.
 
-### `install(packages : Array(Package))`
+### `install(packages : Array(Package), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil`
 
 Installs AI documentation from the given packages into the project's
-`.claude/` directory. Skips packages without AI docs and respects
-the `--skip-ai-docs` flag.
+`.claude/` directory, recording what it installed in *ai_docs_info*.
+Skips packages without AI docs, and the files of a package unchanged
+since the last install, and respects the `--skip-ai-docs` flag.
 
 ### `install_mcp_config(package : Package, mcp_json_path : String)`
 
@@ -444,10 +501,11 @@ to point into `lib/<shard>/`.
 
 Root path of the project receiving AI docs.
 
-### `prune(removed_shard_names : Array(String))`
+### `prune(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil`
 
-Removes all AI documentation files for the given shard names.
-Cleans up skills, agents, commands, .upstream files, and MCP server entries.
+Removes all AI documentation files for the given shard names, and their
+entries in *ai_docs_info*. Cleans up skills, agents, commands, .upstream
+files, and MCP server entries.
 
 
 
@@ -9460,6 +9518,15 @@ and cleanup run on it as they do for a failing script.
 
 ## Class Methods
 
+### `clone_or_copy_file(source_path : String, destination_path : String) : Bool`
+
+Writes *destination_path* as a copy of the regular file *source_path*,
+replacing any file or link already there (a link is replaced, not
+written through). On macOS the copy is an APFS clone,
+which shares the source's blocks until either file changes; where the
+volume cannot clone (another volume, HFS+, another OS) it is a plain copy
+with the same bytes. Returns true when the copy is a clone.
+
 ### `developer_mode?`
 
 ### `exe(name)`
@@ -9724,6 +9791,58 @@ The install has already removed what the script touched.
 ## Constructors
 
 ### `new(package_name : String, install_path : String, script_owner_name : String, expected : String, actual : String, list_of_removed_paths : Array(String))`
+
+
+
+## /Shards/InstalledCopyDigests.md
+
+# module Shards::InstalledCopyDigests
+
+Remembers the `sha256-v2:` digest of each installed copy while an install
+runs, so the install hashes a copy once instead of at every check that
+reads it. Outside `remember_during`, every digest is computed afresh, so a
+long-running process (the compliance MCP server) never reports a digest
+older than the copy.
+
+Before any script runs, a copy changes only when Minecart writes or
+removes it: `Package#install` forgets the digest of the copy it writes,
+and a removed copy reads as missing before its digest is looked up. Once a
+dependency's script starts, nothing is remembered for the rest of the
+install (`stop_remembering`): the script can reach every installed copy
+through the shared `lib` link, and a process it leaves behind can keep
+writing after it exits, so every later check hashes afresh.
+
+## Class Methods
+
+### `digest_of(install_path : String, & :  -> String) : String`
+
+Returns the remembered digest of the copy at *install_path*, or computes
+it with the block and, inside `remember_during` before any script,
+remembers it.
+
+### `forget(install_path : String) : Nil`
+
+Forgets the digest of the copy at *install_path*, once Minecart has
+written that copy.
+
+### `remember_during`
+
+Remembers digests while the block runs, and forgets them all when the
+outermost block ends. Raises `Error` past 255 nested blocks.
+
+### `remembered?(install_path : String) : Bool`
+
+Returns true when a digest is remembered for the copy at *install_path*.
+
+### `remembering?`
+
+Returns true while a `remember_during` block is open and no script has
+started in it.
+
+### `stop_remembering`
+
+Forgets every remembered digest and remembers none for the rest of the
+open scope, before a dependency's script starts.
 
 
 
@@ -10506,7 +10625,9 @@ recorded checksum so any lock entry can be compared with it. A legacy
 
 The current (`sha256-v2:`) checksum over the installed files. Callers
 record it right after installation, before any postinstall script can
-change the directory.
+change the directory. During an install the digest is computed once and
+reused until `#install` writes this copy again or a script runs (see
+`InstalledCopyDigests`). A missing copy returns nil.
 
 ### `discard_installation`
 
@@ -11388,6 +11509,10 @@ Returns `true` if this enum value equals `WeakCopyleft`
 ## Class Methods
 
 ### `run(path, command, script_name, dependency_name, env : Hash(String, String | Nil) | Nil = nil)`
+
+Runs *command* in *path*. The script, and anything it leaves running,
+can reach every installed copy through the shared `lib` link, so the
+install stops remembering digests before it starts.
 
 ## Types
 

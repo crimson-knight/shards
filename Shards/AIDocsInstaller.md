@@ -48,11 +48,12 @@ are preserved during updates, with an `.upstream` copy saved for comparison.
 Returns `true` if the package contains any auto-detectable AI docs
 or has explicit `ai_docs.include` entries in its spec.
 
-### `install(packages : Array(Package))`
+### `install(packages : Array(Package), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil`
 
 Installs AI documentation from the given packages into the project's
-`.claude/` directory. Skips packages without AI docs and respects
-the `--skip-ai-docs` flag.
+`.claude/` directory, recording what it installed in *ai_docs_info*.
+Skips packages without AI docs, and the files of a package unchanged
+since the last install, and respects the `--skip-ai-docs` flag.
 
 ### `install_mcp_config(package : Package, mcp_json_path : String)`
 
@@ -65,8 +66,9 @@ to point into `lib/<shard>/`.
 
 Root path of the project receiving AI docs.
 
-### `prune(removed_shard_names : Array(String))`
+### `prune(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil`
 
-Removes all AI documentation files for the given shard names.
-Cleans up skills, agents, commands, .upstream files, and MCP server entries.
+Removes all AI documentation files for the given shard names, and their
+entries in *ai_docs_info*. Cleans up skills, agents, commands, .upstream
+files, and MCP server entries.
 

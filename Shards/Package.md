@@ -24,7 +24,9 @@ recorded checksum so any lock entry can be compared with it. A legacy
 
 The current (`sha256-v2:`) checksum over the installed files. Callers
 record it right after installation, before any postinstall script can
-change the directory.
+change the directory. During an install the digest is computed once and
+reused until `#install` writes this copy again or a script runs (see
+`InstalledCopyDigests`). A missing copy returns nil.
 
 ### `discard_installation`
 

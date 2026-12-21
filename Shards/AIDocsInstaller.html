@@ -73,6 +73,11 @@
       
         <ul>
   
+  <li class=" " data-id="Ashard/Shards/AIDocsInfo/DestinationStat" data-name="shards::aidocsinfo::destinationstat">
+      <a href="../Shards/AIDocsInfo/DestinationStat.html">DestinationStat</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/AIDocsInfo/FileEntry" data-name="shards::aidocsinfo::fileentry">
       <a href="../Shards/AIDocsInfo/FileEntry.html">FileEntry</a>
       
@@ -1753,6 +1758,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/InstalledCopyDigests" data-name="shards::installedcopydigests">
+      <a href="../Shards/InstalledCopyDigests.html">InstalledCopyDigests</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InstalledCopyModified" data-name="shards::installedcopymodified">
       <a href="../Shards/InstalledCopyModified.html">InstalledCopyModified</a>
       
@@ -2317,7 +2327,7 @@ are preserved during updates, with an <code>.upstream</code> copy saved for comp
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L40" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L41" target="_blank">
         ai_docs.cr
       </a>
     
@@ -2393,9 +2403,9 @@ are preserved during updates, with an <code>.upstream</code> copy saved for comp
       </li>
     
       <li class="entry-summary">
-        <a href="#install%28packages%3AArray%28Package%29%29-instance-method" class="signature"><strong>#install</strong>(packages : Array(Package))</a>
+        <a href="#install%28packages%3AArray%28Package%29%2Cai_docs_info%3AAIDocsInfo%3DShards.ai_docs_info%29%3ANil-instance-method" class="signature"><strong>#install</strong>(packages : Array(Package), ai_docs_info : AIDocsInfo = <span class="t">Shards</span>.ai_docs_info) : Nil</a>
         
-          <div class="summary"><p>Installs AI documentation from the given packages into the project's <code>.claude/</code> directory.</p></div>
+          <div class="summary"><p>Installs AI documentation from the given packages into the project's <code>.claude/</code> directory, recording what it installed in <em>ai_docs_info</em>.</p></div>
         
       </li>
     
@@ -2414,9 +2424,9 @@ are preserved during updates, with an <code>.upstream</code> copy saved for comp
       </li>
     
       <li class="entry-summary">
-        <a href="#prune%28removed_shard_names%3AArray%28String%29%29-instance-method" class="signature"><strong>#prune</strong>(removed_shard_names : Array(String))</a>
+        <a href="#prune%28removed_shard_names%3AArray%28String%29%2Cai_docs_info%3AAIDocsInfo%3DShards.ai_docs_info%29%3ANil-instance-method" class="signature"><strong>#prune</strong>(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = <span class="t">Shards</span>.ai_docs_info) : Nil</a>
         
-          <div class="summary"><p>Removes all AI documentation files for the given shard names.</p></div>
+          <div class="summary"><p>Removes all AI documentation files for the given shard names, and their entries in <em>ai_docs_info</em>.</p></div>
         
       </li>
     
@@ -2475,7 +2485,7 @@ are preserved during updates, with an <code>.upstream</code> copy saved for comp
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L47" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L48" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2513,30 +2523,31 @@ or has explicit <code>ai_docs.include</code> entries in its spec.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L122" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L123" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="install(packages:Array(Package))-instance-method">
+    <div class="entry-detail" id="install(packages:Array(Package),ai_docs_info:AIDocsInfo=Shards.ai_docs_info):Nil-instance-method">
       <div class="signature">
         
-        def <strong>install</strong>(packages : Array(<a href="../Shards/Package.html">Package</a>))
+        def <strong>install</strong>(packages : Array(<a href="../Shards/Package.html">Package</a>), ai_docs_info : <a href="../Shards/AIDocsInfo.html">AIDocsInfo</a> = <span class="t">Shards</span>.ai_docs_info) : Nil
 
-        <a class="method-permalink" href="#install%28packages%3AArray%28Package%29%29-instance-method">#</a>
+        <a class="method-permalink" href="#install%28packages%3AArray%28Package%29%2Cai_docs_info%3AAIDocsInfo%3DShards.ai_docs_info%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
           
           <p>Installs AI documentation from the given packages into the project's
-<code>.claude/</code> directory. Skips packages without AI docs and respects
-the <code>--skip-ai-docs</code> flag.</p>
+<code>.claude/</code> directory, recording what it installed in <em>ai_docs_info</em>.
+Skips packages without AI docs, and the files of a package unchanged
+since the last install, and respects the <code>--skip-ai-docs</code> flag.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L53" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L55" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2560,7 +2571,7 @@ to point into <code>lib/&lt;shard&gt;/</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L389" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L445" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2581,29 +2592,30 @@ to point into <code>lib/&lt;shard&gt;/</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L45" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L46" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="prune(removed_shard_names:Array(String))-instance-method">
+    <div class="entry-detail" id="prune(removed_shard_names:Array(String),ai_docs_info:AIDocsInfo=Shards.ai_docs_info):Nil-instance-method">
       <div class="signature">
         
-        def <strong>prune</strong>(removed_shard_names : Array(String))
+        def <strong>prune</strong>(removed_shard_names : Array(String), ai_docs_info : <a href="../Shards/AIDocsInfo.html">AIDocsInfo</a> = <span class="t">Shards</span>.ai_docs_info) : Nil
 
-        <a class="method-permalink" href="#prune%28removed_shard_names%3AArray%28String%29%29-instance-method">#</a>
+        <a class="method-permalink" href="#prune%28removed_shard_names%3AArray%28String%29%2Cai_docs_info%3AAIDocsInfo%3DShards.ai_docs_info%29%3ANil-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>Removes all AI documentation files for the given shard names.
-Cleans up skills, agents, commands, .upstream files, and MCP server entries.</p>
+          <p>Removes all AI documentation files for the given shard names, and their
+entries in <em>ai_docs_info</em>. Cleans up skills, agents, commands, .upstream
+files, and MCP server entries.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L100" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/ai_docs.cr#L102" target="_blank">View source</a>]
         
       </div>
     </div>
