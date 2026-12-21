@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "../../src/commands/install"
 
 private def pin_source : Shards::GitResolver
   Shards::GitResolver.new("pin", git_url(:pin))
@@ -59,17 +60,30 @@ describe Shards::GitResolver, tags: %w[git] do
       end
     end
 
-    context "just past the boundary of a full commit ID" do
-      it "drops the previous commit constraint when the next lock names a tag" do
+    context "when switching between pins and tags" do
+      it "selects only the new release after serving a commit and can switch back" do
         source = locked_source
         source.update_local_cache
+        source.versions_for(Shards::Any).should eq([first_pin])
         source.use_locked_version(version("0.2.0"))
-        source.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
+        source.versions_for(Shards::Any).should eq(versions(["0.2.0"]))
+        source.available_releases.should eq(versions(["0.2.0"]))
+        source.use_locked_version(first_pin)
+        source.versions_for(Shards::Any).should eq([first_pin])
+        with_offline_cache { source.spec(first_pin).original_version.should eq(version("0.1.0")) }
       end
 
-      it "keeps tags available for 39 digits, 41 digits or a missing ID" do
+      it "selects the release without populating the cache when the commit ID is absent" do
+        source = locked_source(version("0.1.0"))
+        source.versions_for(Shards::Any).should eq(versions(["0.1.0"]))
+        Dir.exists?(source.local_path).should be_false
+      end
+    end
+
+    context "just past the boundary of a full commit ID" do
+      it "keeps tags available for 39 or 41 digits" do
         value = first_pin.value
-        [value[0...-1], "#{value}0", "0.1.0"].each do |entry|
+        [value[0...-1], "#{value}0"].each do |entry|
           source = locked_source(version(entry))
           source.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
           File.exists?(File.join(source.local_path, "shallow")).should be_false
@@ -163,6 +177,17 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     context "just past the boundary of an offline cache hit" do
+      it "requires the exact tag offline even when its commit is cached" do
+        locked_source.update_local_cache
+        tag = version("0.1.0")
+        with_offline_cache do
+          expect_raises(Shards::Error, MISSING_PIN_CACHE) { locked_source(tag).update_local_cache }
+          locked_source.spec(first_pin).original_version.should eq(tag)
+        end
+        locked_source(tag).update_local_cache
+        with_offline_cache { locked_source(tag).spec(tag).original_version.should eq(tag) }
+      end
+
       it "rechecks a previously accepted origin after a local URL rewrite" do
         locked_source.update_local_cache
         source = locked_source
@@ -288,6 +313,63 @@ describe Shards::GitResolver, tags: %w[git] do
       it "reports the missing cache offline" do
         with_offline_cache do
           expect_raises(Shards::Error, MISSING_PIN_CACHE) { locked_source.available_releases }
+        end
+      end
+    end
+  end
+end
+
+describe Shards::Commands::Install, tags: %w[git] do
+  describe "#run" do
+    {"success", "checksum failure"}.each do |outcome|
+      it "restores both shared resolvers after #{outcome}" do
+        create_git_repository "pin", "0.1.0", "0.2.0"
+        create_git_repository "other", "0.1.0", "0.2.0"
+        Dir.cd(tmp_path) do
+          File.write "shard.yml", <<-YAML
+            name: example
+            version: 0.1.0
+            dependencies:
+              pin:
+                git: #{git_url(:pin)}
+              other:
+                git: #{git_url(:other)}
+            YAML
+          pin = Shards::Resolver.find_resolver("git", "pin", git_url(:pin))
+          other = Shards::Resolver.find_resolver("git", "other", git_url(:other))
+          raise "Expected a Git resolver" unless pin.is_a?(Shards::GitResolver)
+          raise "Expected a Git resolver" unless other.is_a?(Shards::GitResolver)
+          pin.use_locked_version(first_pin)
+          pin.versions_for(Shards::Any).should eq([first_pin])
+          Dir.exists?(other.local_path).should be_false
+          digest = Shards::Checksum.compute(git_path(:pin))
+          expected = outcome == "success" ? digest : "sha256-v2:#{"0" * 64}"
+          Shards::Lock.write([
+            Shards::Package.new("pin", pin, next_pin, checksum: expected),
+            Shards::Package.new("other", other, version("0.2.0"), checksum: Shards::Checksum.compute(git_path(:other))),
+          ], nil, "shard.lock")
+
+          previous = Shards.frozen?
+          Shards.frozen = true
+          begin
+            command = Shards::Commands::Install.new(tmp_path)
+            if outcome == "success"
+              command.run
+              Shards.info.installed["pin"].version.should eq(next_pin)
+            else
+              expect_raises(Shards::ChecksumMismatch, "Checksum verification failed for pin.\n  Expected: #{expected}\n  Got:      #{digest}") do
+                command.run
+              end
+            end
+          ensure
+            Shards.frozen = previous
+          end
+
+          File.exists?(File.join(other.local_path, "shallow")).should be_true
+          pin.versions_for(Shards::Any).should eq([first_pin])
+          pin.spec(first_pin).original_version.should eq(version("0.1.0"))
+          other.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
+          File.exists?(File.join(other.local_path, "shallow")).should be_false
         end
       end
     end
