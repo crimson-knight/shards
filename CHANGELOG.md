@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## Minecart 2025.11.25.12 (2026-12-21)
+
+- `minecart install` hashes each installed copy once per install and reuses that digest until a dependency's script starts; from then on every check hashes afresh, as before (#47, #50). On the standard Amber V2 app lock (amber 2.0.0-beta.23, grant 0.32.1, asset_pipeline 0.44.2) a cold install retires 67% fewer instructions (179 G to 59 G) and uses 17% less CPU time. Upgrade: nothing to do.
+- A plain `minecart install` with a `shard.lock` that still satisfies `shard.yml` now uses the locked-only Git fetch that `--frozen` uses, and skips `git fetch` for a locked commit already in the cache (#48, #52). On the same lock a cold install downloads 30.6% fewer bytes, keeps a 30.8% smaller cache and peaks 26% lower in memory; a warm install makes no fetch. When the lock no longer fits, the install fetches full history and resolves again as before; `update` and lockless installs keep full fetches. A locked fetch into a cache that is already a complete mirror now brings the missing revision's history, so the mirror stays complete. Upgrade: nothing to do.
+- The AI docs install skips a shard whose version, lock checksum and installed file sizes and times are unchanged since the last install, and writes new copies with an APFS clone on macOS (a plain copy elsewhere) (#49, #51). A path dependency or a shard with a postinstall script is always compared in full. Upgrade: the first install after upgrading compares every shard once and records the file stats in `.claude/.ai-docs-info.yml`.
+
 ## Minecart 2025.11.25.11 (2026-12-21)
 
 - `minecart install --frozen` fetches each locked tag or commit at depth one instead of cloning every shard's whole history (#40). On a standard lock (six tags, one commit) the cold download falls 30.7%, the cache 30.9% and peak install memory 24.7%; a warm install downloads nothing. A shared resolver rechecks its cache on disk after a locked install, an unreadable remote URL counts as a changed origin, and a failed fallback keeps the working shallow cache for a later `install --frozen --local`. Every Git command that takes a URL or a ref ends its options with `--`; the `--end-of-options` form needs Git 2.24 or newer. Upgrade: nothing to do; locks and caches need no migration.
