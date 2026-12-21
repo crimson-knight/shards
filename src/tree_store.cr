@@ -28,7 +28,8 @@ module Shards
   #
   # Two Minecart processes may share the store. Readers hold a shared lock on
   # the tree id while they read the tree; extraction and removal hold the
-  # exclusive lock, so a reader never sees a tree half written or half gone.
+  # exclusive lock (and the process that extracted a tree uses it under that
+  # lock), so a reader never sees a tree half written or half gone.
   class TreeStore
     FORMAT_VERSION = 1_u8
     # A SHA-1 (40) or SHA-256 (64) Git object id in lowercase hex.
@@ -44,7 +45,7 @@ module Shards
     # Raised when the store cannot be written (a read-only or unwritable
     # cache); callers then check the tree out without storing it.
     class Unavailable < Error
-      def initialize(root : String, cause : File::Error)
+      def initialize(root : String, cause : IO::Error)
         super("The tree store at #{root} cannot be written (#{cause.message})", cause)
       end
     end
@@ -105,20 +106,17 @@ module Shards
 
       lock = open_lock(tree_id)
       begin
-        lock.flock_shared
-        unless verified = verified_tree(tree_id)
-          # Upgrade by releasing first: two readers that both wait for the
-          # exclusive lock while holding the shared one would deadlock.
-          lock.flock_unlock
-          lock.flock_exclusive
-          replace_tree(tree_id, extract) unless verified_tree(tree_id)
-          lock.flock_unlock
-          lock.flock_shared
-          # Only another process replacing the tree between the two locks
-          # can get here, and its tree is verified the same way.
-          verified = verified_tree(tree_id)
-          raise Error.new("The tree store at #{root} lost tree #{tree_id} while it was in use") unless verified
+        if verified = verified_tree(tree_id)
+          return yield verified
         end
+
+        # Not stored, or changed: replace it under the exclusive lock and use
+        # it while still holding that lock. The shared lock is released first,
+        # because two readers that both waited for the exclusive lock while
+        # holding the shared one would deadlock.
+        lock.flock_unlock
+        lock.flock_exclusive
+        verified = verified_tree(tree_id) || replace_tree(tree_id, extract)
         yield verified
       ensure
         lock.close
@@ -141,9 +139,19 @@ module Shards
       end
     end
 
+    # Opens the lock file of *tree_id* and takes its shared lock. A store
+    # whose lock cannot be created or taken (an unwritable cache, a file
+    # system without locks) is `Unavailable`.
     private def open_lock(tree_id : String) : File
       Dir.mkdir_p(locks_path)
-      File.open(lock_path(tree_id), "a")
+      lock = File.open(lock_path(tree_id), "a")
+      begin
+        lock.flock_shared
+      rescue ex : IO::Error
+        lock.close
+        raise Unavailable.new(root, ex)
+      end
+      lock
     rescue ex : File::Error
       raise Unavailable.new(root, ex)
     end
@@ -154,10 +162,12 @@ module Shards
       with_verified_tree(tree_id, extract, &.digest)
     end
 
+    # The directory holding *tree_id*'s files and record.
     def tree_path(tree_id : String) : String
       File.join(root, "trees", tree_id)
     end
 
+    # The directory holding *tree_id*'s extracted files.
     def files_path(tree_id : String) : String
       File.join(tree_path(tree_id), "files")
     end
@@ -206,15 +216,25 @@ module Shards
       nil
     end
 
+    # Every staging directory of *tree_id* was left by a process that died
+    # while extracting it: a live extraction holds the exclusive lock this
+    # caller holds now.
+    private def remove_abandoned_staging(tree_id : String) : Nil
+      Dir.each_child(staging_path) do |entry|
+        Helpers.rm_rf(File.join(staging_path, entry)) if entry.starts_with?(tree_id)
+      end
+    end
+
     # Runs under the exclusive lock. Extracts into a staging directory, hashes
     # it, writes its record, and renames it into place whole, so a crash at
     # any point leaves either the old tree, no tree, or the complete new one.
-    private def replace_tree(tree_id : String, extract : Proc(String, Nil)) : Nil
+    private def replace_tree(tree_id : String, extract : Proc(String, Nil)) : VerifiedTree
       staging = File.tempname(tree_id, nil, dir: staging_path)
       begin
         begin
           Dir.mkdir_p(staging_path)
           Dir.mkdir_p(File.join(root, "trees"))
+          remove_abandoned_staging(tree_id)
           Dir.mkdir(staging)
         rescue ex : File::Error
           raise Unavailable.new(root, ex)
@@ -233,6 +253,7 @@ module Shards
         # so the stats recorded in staging still hold in place.
         File.rename(staging, destination)
         Log.debug { "Stored tree #{tree_id} as #{record.digest}" }
+        VerifiedTree.new(files_path(tree_id), record)
       ensure
         Helpers.rm_rf(staging) if File.info?(staging, follow_symlinks: false)
       end
