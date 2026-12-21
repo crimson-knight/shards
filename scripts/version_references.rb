@@ -72,7 +72,17 @@ class VersionReferences
   end
 
   def problems
-    problems_with(declared_references) + problems_in_version_free_files + undeclared_literals
+    problems_with(declared_references) + problems_in_version_free_files + undeclared_literals + missing_release_entry
+  end
+
+  # A release records itself in the `previous` file, so the next release finds
+  # it there as its previous version.
+  def missing_release_entry
+    previous = @settings['previous']
+    return [] if previous.nil? || versions_at(previous).any? { |version, _| version == current_version }
+
+    [Problem.new(previous['path'], nil, "has no entry for the current version #{current_version}; " \
+                                        "add one at the `previous` text #{previous['text'].inspect}")]
   end
 
   # Updates the text references, then runs the generator of each generated

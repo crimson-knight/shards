@@ -167,6 +167,8 @@ class SmallProjectTest < Minitest::Test
   end
 
   def test_write_updates_text_and_generated_files_and_leaves_history
+    # A release names itself in the changelog before `write` runs.
+    put('CHANGELOG.md', "# Changelog\n\n## 1.5.0-beta.1 (2026-12-21)\n\n#{get('CHANGELOG.md').delete_prefix("# Changelog\n\n")}")
     history = %w[CHANGELOG.md SECURITY.md docs/guide.md docs/benchmarks.md].map { |path| [path, get(path)] }
     put('shard.yml', "name: pebble\nversion: 1.5.0-beta.1\n")
     assert_check_names('README.md:3: shows 1.4.0, the current version is 1.5.0-beta.1')
@@ -240,6 +242,7 @@ class SmallProjectTest < Minitest::Test
       assert_passes('write')
       assert_equal "v1.4.0\n", get('pin.txt')
     end
+    put('CHANGELOG.md', "# Changelog\n\n## 1.5.0-dev (2026-12-21)\n\n## 1.4.0 (2026-12-01)\n")
     put('shard.yml', "name: pebble\nversion: 1.5.0-dev\n")
     assert_includes assert_passes('write'), 'agrees with 1.5.0-dev'
   end
@@ -274,6 +277,20 @@ class SmallProjectTest < Minitest::Test
     assert_check_names('CHANGELOG.md: no version at the `previous` text')
     put('CHANGELOG.md', "# Changelog\n\n## 1.4.0 (2026-12-01)\n")
     assert_passes
+  end
+
+  def test_check_wants_a_changelog_entry_for_the_current_version
+    put('CHANGELOG.md', "# Changelog\n\n## Unreleased\n\n- Faster reads.\n\n## 1.3.9 (2026-11-01)\n")
+    assert_check_names('CHANGELOG.md: has no entry for the current version 1.4.0; add one at the `previous` text "\n## {version} ("')
+    put('CHANGELOG.md', "# Changelog\n\n## Unreleased\n\n## 1.4.0 (2026-12-01)\n\n- Faster reads.\n\n## 1.3.9 (2026-11-01)\n")
+    assert_includes assert_passes, 'agrees with 1.4.0 (previous version: 1.3.9)'
+  end
+
+  def test_check_counts_only_the_exact_current_version_as_its_entry
+    %w[1.4.0.1 11.4.0 1.4.00].each do |near_miss|
+      put('CHANGELOG.md', "# Changelog\n\n## #{near_miss} (2026-12-02)\n\n## 1.3.9 (2026-11-01)\n")
+      assert_check_names('CHANGELOG.md: has no entry for the current version 1.4.0')
+    end
   end
 
   def test_untracked_files_are_left_out_of_a_git_checkout
