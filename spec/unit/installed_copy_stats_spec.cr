@@ -83,12 +83,15 @@ module Shards
       stats.record("copy", tree.digest, tree.list_of_entry_stats)
       File.read(stats_path).should eq("{")
 
-      File.delete(stats_path)
-      stats.record("copy", tree.digest, tree.list_of_entry_stats)
-      document = File.read(stats_path)
-      File.write(stats_path, document.sub(%("format_version":#{InstalledCopyStats::FORMAT_VERSION}), %("format_version":#{InstalledCopyStats::FORMAT_VERSION + 1})))
-      stats.digest_if_unchanged("copy", copy_path).should be_nil
-      stats.a_dependency_script_has_run?.should be_true
+      # Windows keeps no stats, so nothing is recorded there to change.
+      {% unless flag?(:win32) %}
+        File.delete(stats_path)
+        stats.record("copy", tree.digest, tree.list_of_entry_stats)
+        document = File.read(stats_path)
+        File.write(stats_path, document.sub(%("format_version":#{InstalledCopyStats::FORMAT_VERSION}), %("format_version":#{InstalledCopyStats::FORMAT_VERSION + 1})))
+        stats.digest_if_unchanged("copy", copy_path).should be_nil
+        stats.a_dependency_script_has_run?.should be_true
+      {% end %}
     end
 
     it "reads no script run for a missing file" do
