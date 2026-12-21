@@ -33,7 +33,7 @@ private WEB_ORIGIN = "https://example.invalid/team/web.git"
 # the URL in both manifests. Only the child Git processes see this config.
 private def with_web_origin(configured : String, effective : String, shallow : Bool, & : String, Hash(String, String) ->) : Nil
   commit = git_commits(:web).first
-  with_shard({dependencies: {web: "*"}}, {web: "2.1.0+git.commit.#{commit}"}) do
+  with_shard({dependencies: {web: {git: git_url(:web), commit: commit}}}, {web: "2.1.0+git.commit.#{commit}"}) do
     {"shard.yml", "shard.lock"}.each do |file|
       File.write(file, File.read(file).sub(git_url(:web), WEB_ORIGIN))
     end
@@ -41,9 +41,15 @@ private def with_web_origin(configured : String, effective : String, shallow : B
     mode = shallow ? "--bare --depth 1" : "--mirror"
     run "git clone --quiet #{mode} #{Process.quote(git_url(:web))} #{Process.quote(path)}"
     run "git -C #{Process.quote(path)} remote set-url origin #{Process.quote(configured)}"
-    config = File.expand_path("rewrite.config")
-    run "git config --file #{Process.quote(config)} url.#{Process.quote(effective)}.insteadOf #{Process.quote(configured)}"
-    env = {"GIT_CONFIG_GLOBAL" => config, "GIT_ALLOW_PROTOCOL" => "file", "GIT_TRACE" => File.expand_path("rewrite.trace")}
+    # Layer the rewrite over the runner's checkout settings. Replacing the
+    # global config changes line endings on Git for Windows.
+    env = {
+      "GIT_CONFIG_COUNT"   => "1",
+      "GIT_CONFIG_KEY_0"   => "url.#{effective}.insteadOf",
+      "GIT_CONFIG_VALUE_0" => configured,
+      "GIT_ALLOW_PROTOCOL" => "file",
+      "GIT_TRACE"          => File.expand_path("rewrite.trace"),
+    }
     run("git -C #{Process.quote(path)} ls-remote --get-url origin", env: env).strip.should eq(effective)
     yield path, env
   end
