@@ -52,7 +52,7 @@ module Shards
     # `.claude/` directory, recording what it installed in *ai_docs_info*.
     # Skips packages without AI docs, and the files of a package unchanged
     # since the last install, and respects the `--skip-ai-docs` flag.
-    def install(packages : Array(Package), ai_docs_info : AIDocsInfo = Shards.ai_docs_info)
+    def install(packages : Array(Package), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil
       return if Shards.skip_ai_docs?
 
       packages_with_docs = packages.select { |pkg| has_ai_docs?(pkg) }
@@ -99,18 +99,17 @@ module Shards
     # Removes all AI documentation files for the given shard names, and their
     # entries in *ai_docs_info*. Cleans up skills, agents, commands, .upstream
     # files, and MCP server entries.
-    def prune(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = Shards.ai_docs_info)
+    def prune(removed_shard_names : Array(String), ai_docs_info : AIDocsInfo = Shards.ai_docs_info) : Nil
       return if removed_shard_names.empty?
 
-      info = ai_docs_info
       claude_dir = File.join(@project_path, ".claude")
 
       removed_shard_names.each do |shard_name|
         prune_shard(shard_name, claude_dir)
-        info.shards.delete(shard_name)
+        ai_docs_info.shards.delete(shard_name)
       end
 
-      info.save
+      ai_docs_info.save
 
       # Clean up .mcp-shards.json entries
       mcp_shards_path = File.join(@project_path, ".mcp-shards.json")
@@ -182,9 +181,11 @@ module Shards
     # source with the same lock checksum, and every recorded file still
     # unmodified by the user and at the size and modification time recorded
     # when Minecart wrote or compared it. A path dependency is its own,
-    # editable source, so it never counts as unchanged.
+    # editable source, and a postinstall script may write docs that the lock
+    # checksum does not cover, so neither ever counts as unchanged.
     private def unchanged_since_last_install?(package : Package, shard_entry : AIDocsInfo::ShardEntry) : Bool
       return false if package.resolver.is_a?(PathResolver)
+      return false if package.spec.scripts.has_key?("postinstall")
       return false unless shard_entry.version == package.version.to_s
       source_checksum = package.checksum
       return false unless source_checksum && shard_entry.source_checksum == source_checksum
@@ -305,7 +306,7 @@ module Shards
       end
     end
 
-    private def install_directory(src_dir : String, dest_dir : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
+    private def install_directory(src_dir : String, dest_dir : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String)) : Nil
       Dir.glob(Path[src_dir, "**", "*"].to_posix.to_s).each do |src_file|
         next if File.directory?(src_file)
         relative = Path[src_file].relative_to(src_dir).to_posix.to_s
@@ -315,12 +316,14 @@ module Shards
     end
 
     # A regular source file is written as an APFS clone where the volume
-    # allows it; a source reached through a link is written from its bytes.
-    private def install_file(src : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
+    # allows it. A source that is a link is written from the bytes it points
+    # to, and a destination that is a link is written through, as before
+    # clones: the link stays and its target gets the bytes.
+    private def install_file(src : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String)) : Nil
       content = File.read(src)
       source_is_regular_file = File.info(src, follow_symlinks: false).file?
       install_content(content, dest, entry, installed_files) do
-        if source_is_regular_file
+        if source_is_regular_file && !File.symlink?(dest)
           Helpers.clone_or_copy_file(src, dest)
         else
           File.write(dest, content)
@@ -328,7 +331,7 @@ module Shards
       end
     end
 
-    private def install_generated_file(content : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String))
+    private def install_generated_file(content : String, dest : String, entry : AIDocsInfo::ShardEntry, installed_files : Set(String)) : Nil
       install_content(content, dest, entry, installed_files) { File.write(dest, content) }
     end
 

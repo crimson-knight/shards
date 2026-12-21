@@ -20,10 +20,11 @@ module Shards
     # wrote or compared it. A later install that finds the same stats on every
     # file of a shard skips reading and hashing them.
     record DestinationStat, size : UInt64, modified_at_unix_seconds : Int64, modified_at_nanosecond : UInt32 do
-      # The stats of the file at *path*, without following a final link, or
-      # nil when nothing is there.
+      # The stats of the file at *path*, or of the file a link there points
+      # to (an edit through the link changes those), or nil when nothing is
+      # there or the link is dangling.
       def self.of(path : String) : DestinationStat?
-        info = File.info?(path, follow_symlinks: false)
+        info = File.info?(path)
         return nil unless info
 
         modified_at = info.modification_time

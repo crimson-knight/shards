@@ -7,12 +7,13 @@
 
 module Shards::Helpers
   # Writes *destination_path* as a copy of the regular file *source_path*,
-  # replacing any file already there. On macOS the copy is an APFS clone,
+  # replacing any file or link already there (a link is replaced, not
+  # written through). On macOS the copy is an APFS clone,
   # which shares the source's blocks until either file changes; where the
   # volume cannot clone (another volume, HFS+, another OS) it is a plain copy
   # with the same bytes. Returns true when the copy is a clone.
   def self.clone_or_copy_file(source_path : String, destination_path : String) : Bool
-    File.delete(destination_path) if File.exists?(destination_path) || File.symlink?(destination_path)
+    File.delete(destination_path) if File.info?(destination_path, follow_symlinks: false)
 
     {% if flag?(:darwin) %}
       return true if LibC.clonefile(source_path.check_no_null_byte, destination_path.check_no_null_byte, 0_u32) == 0

@@ -169,6 +169,60 @@ module Shards
         saved_tracker.shards["docs_shard"].files[SKILL_PATH].destination_stat.should_not be_nil
       end
 
+      it "compares in full on every install for a shard with a postinstall script" do
+        create_git_repository "docs_script"
+        create_file "docs_script", SOURCE_SKILL, "scripted skill"
+        create_git_release "docs_script", "1.0.0", {scripts: {postinstall: "true"}}
+        package = Package.new("docs_script", GitResolver.new("docs_script", git_url(:docs_script)), Version.new("1.0.0"), checksum: CHECKSUM)
+        package.install
+        install_docs(package)
+
+        File.write(File.join(Shards.install_path, "docs_script", SOURCE_SKILL), "written by the script")
+        install_docs(package)
+
+        File.read(File.join(project_path, ".claude/skills/docs_script--probe/SKILL.md")).should eq("written by the script")
+      end
+
+      {% unless flag?(:win32) %}
+        it "writes a linked source file from the bytes it points to" do
+          create_git_repository "docs_link"
+          create_file "docs_link", "docs/real.md", "linked skill"
+          Dir.mkdir_p(File.join(git_path(:docs_link), ".claude/skills/probe"))
+          File.symlink("../../../docs/real.md", File.join(git_path(:docs_link), ".claude/skills/probe/SKILL.md"))
+          create_git_release "docs_link", "1.0.0"
+          package = Package.new("docs_link", GitResolver.new("docs_link", git_url(:docs_link)), Version.new("1.0.0"), checksum: CHECKSUM)
+          package.install
+
+          install_docs(package)
+
+          linked_destination = File.join(project_path, ".claude/skills/docs_link--probe/SKILL.md")
+          File.symlink?(linked_destination).should be_false
+          File.read(linked_destination).should eq("linked skill")
+        end
+
+        it "writes through a destination link, keeps it, and sees an edit through it" do
+          package = docs_package
+          install_docs(package)
+          link_target = File.join(tmp_path, "linked_target.md")
+          File.write(link_target, "upstream skill")
+          File.delete(destination)
+          File.symlink(link_target, destination)
+          change_installed_source("changed under a link")
+
+          install_docs(package)
+
+          File.symlink?(destination).should be_true
+          File.read(link_target).should eq("changed under a link")
+
+          File.write(link_target, "edited through the link")
+          change_installed_source("changed again")
+          install_docs(package)
+
+          File.read(link_target).should eq("edited through the link")
+          File.read("#{destination}.upstream").should eq("changed again")
+        end
+      {% end %}
+
       it "compares a path dependency in full on every install" do
         create_path_repository "docs_path", "1.0.0"
         create_file "docs_path", SOURCE_SKILL, "path skill"
@@ -265,7 +319,7 @@ module Shards
         loaded.shards["docs_shard"].files[SKILL_PATH].destination_stat.should eq(stat)
       end
 
-      it "records no stats for a nanosecond past 999999999, a negative size or a missing field" do
+      it "records no stats for a field one step outside its type or a missing field" do
         path = File.join(project_path, ".claude", AI_DOCS_INFO_FILENAME)
         Dir.mkdir_p(File.dirname(path))
         File.write(path, <<-YAML)
@@ -296,12 +350,47 @@ module Shards
                   size: 0
                   modified_at_unix_seconds: 0
                   modified_at_nanosecond: 0
+                largest_seconds:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                  modified_at_unix_seconds: 9223372036854775807
+                  modified_at_nanosecond: 0
+                size_past_largest:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 18446744073709551616
+                  modified_at_unix_seconds: 1
+                  modified_at_nanosecond: 0
+                seconds_past_largest:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                  modified_at_unix_seconds: 9223372036854775808
+                  modified_at_nanosecond: 0
+                seconds_past_smallest:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                  modified_at_unix_seconds: -9223372036854775809
+                  modified_at_nanosecond: 0
+                negative_nanosecond:
+                  upstream_checksum: sha256:x
+                  installed_checksum: sha256:x
+                  size: 1
+                  modified_at_unix_seconds: 1
+                  modified_at_nanosecond: -1
           YAML
 
         files = AIDocsInfo.new(path).shards["docs_shard"].files
         files["past_nanosecond"].destination_stat.should be_nil
         files["negative_size"].destination_stat.should be_nil
         files["missing_time"].destination_stat.should be_nil
+        files["largest_seconds"].destination_stat.should eq(AIDocsInfo::DestinationStat.new(1_u64, Int64::MAX, 0_u32))
+        files["size_past_largest"].destination_stat.should be_nil
+        files["seconds_past_largest"].destination_stat.should be_nil
+        files["seconds_past_smallest"].destination_stat.should be_nil
+        files["negative_nanosecond"].destination_stat.should be_nil
         files["smallest"].destination_stat.should eq(AIDocsInfo::DestinationStat.new(0_u64, 0_i64, 0_u32))
         AIDocsInfo.new(path).shards["docs_shard"].source_checksum.should be_nil
       end
@@ -340,6 +429,28 @@ module Shards
 
         File.size(target).should eq(0)
       end
+
+      {% unless flag?(:win32) %}
+        it "replaces a live or dangling link at the destination with a file" do
+          source = File.join(tmp_path, "link_source.md")
+          File.write(source, "new bytes")
+          link_target = File.join(tmp_path, "link_target.md")
+          File.write(link_target, "untouched")
+          live_link = File.join(tmp_path, "live_link.md")
+          dangling_link = File.join(tmp_path, "dangling_link.md")
+          File.symlink(link_target, live_link)
+          File.symlink(File.join(tmp_path, "missing.md"), dangling_link)
+
+          Helpers.clone_or_copy_file(source, live_link)
+          Helpers.clone_or_copy_file(source, dangling_link)
+
+          {live_link, dangling_link}.each do |path|
+            File.symlink?(path).should be_false
+            File.read(path).should eq("new bytes")
+          end
+          File.read(link_target).should eq("untouched")
+        end
+      {% end %}
 
       it "raises when the source is missing, and leaves no file behind" do
         target = File.join(tmp_path, "missing_target.md")
