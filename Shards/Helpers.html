@@ -1783,6 +1783,21 @@
       
     </li>
   
+  <li class="parent " data-id="Ashard/Shards/InstalledCopyStats" data-name="shards::installedcopystats">
+      <a href="../Shards/InstalledCopyStats.html">InstalledCopyStats</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/InstalledCopyStats/CopyRecord" data-name="shards::installedcopystats::copyrecord">
+      <a href="../Shards/InstalledCopyStats/CopyRecord.html">CopyRecord</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
       <a href="../Shards/InvalidLock.html">InvalidLock</a>
       
@@ -2320,14 +2335,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/clone_or_copy_file.cr#L8" target="_blank">
-        clone_or_copy_file.cr
-      </a>
-    
-    <br/>
-  
-    
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L32" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L41" target="_blank">
         helpers.cr
       </a>
     
@@ -2355,6 +2363,13 @@
         <a href="#clone_or_copy_file%28source_path%3AString%2Cdestination_path%3AString%29%3ABool-class-method" class="signature"><strong>.clone_or_copy_file</strong>(source_path : String, destination_path : String) : Bool</a>
         
           <div class="summary"><p>Writes <em>destination_path</em> as a copy of the regular file <em>source_path</em>, replacing any file or link already there (a link is replaced, not written through).</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#clone_or_copy_tree%28source_directory%3AString%2Cdestination_directory%3AString%29%3ABool-class-method" class="signature"><strong>.clone_or_copy_tree</strong>(source_directory : String, destination_directory : String) : Bool</a>
+        
+          <div class="summary"><p>Writes the tree at <em>source_directory</em> (a real directory, never a link) to <em>destination_directory</em>: files with their bytes and mode, symlinks with their link text (never followed), directories with their mode.</p></div>
         
       </li>
     
@@ -2456,7 +2471,39 @@ with the same bytes. Returns true when the copy is a clone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/clone_or_copy_file.cr#L15" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L194" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="clone_or_copy_tree(source_directory:String,destination_directory:String):Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>clone_or_copy_tree</strong>(source_directory : String, destination_directory : String) : Bool
+
+        <a class="method-permalink" href="#clone_or_copy_tree%28source_directory%3AString%2Cdestination_directory%3AString%29%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Writes the tree at <em>source_directory</em> (a real directory, never a link)
+to <em>destination_directory</em>: files with their bytes and mode, symlinks
+with their link text (never followed), directories with their mode. On
+APFS the whole tree is one copy-on-write clone, which shares every block
+with the source until either side changes, so the copy takes almost no
+space; elsewhere (another volume, HFS+, Linux, Windows) each entry is
+copied. Apple's clonefile(2) page discourages cloning directories because
+a large tree is cloned in one uninterruptible call; a shard's source tree
+is small, and one call is what makes a project's copy nearly free. The
+destination must be missing or an empty directory (which is replaced), so
+a copy never mixes with entries already there. Returns true when the
+copy is a clone.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L214" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2472,7 +2519,7 @@ with the same bytes. Returns true when the copy is a clone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L164" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L173" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2488,7 +2535,7 @@ with the same bytes. Returns true when the copy is a clone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L111" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L120" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2511,7 +2558,7 @@ an entry, because it can hold code.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L91" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L100" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2527,7 +2574,7 @@ an entry, because it can hold code.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L119" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L128" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2549,7 +2596,7 @@ it holds can be listed and removed. Leaves symlinks and their targets alone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L66" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L75" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2571,7 +2618,7 @@ lacks them. Listing needs nothing more, so a read-only directory keeps its mode.
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L77" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L86" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2587,7 +2634,7 @@ lacks them. Listing needs nothing more, so a read-only directory keeps its mode.
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L42" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2609,7 +2656,7 @@ afterward, so a caller can say &quot;removed&quot; and mean it.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L59" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L68" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2625,7 +2672,7 @@ afterward, so a caller can say &quot;removed&quot; and mean it.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L105" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/helpers.cr#L114" target="_blank">View source</a>]
         
       </div>
     </div>

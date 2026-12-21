@@ -19,7 +19,19 @@ The commit's root tree id from the Git mirror, used to verify legacy
 
 ### `git_url`
 
-### `install_sources(version : Version, install_path : String)`
+### `install_sources(version : Version, install_path : String) : Nil`
+
+Writes *version*'s files to *install_path* from the tree store: as one
+APFS clone of the stored tree where the volume allows it (sharing its
+blocks), and as a plain copy elsewhere. The store checks each tree out
+of the mirror once. *install_path* must be missing or an empty
+directory.
+
+### `install_verified_sources(version : Version, install_path : String) : String`
+
+Writes *version*'s files to *install_path* like `install_sources` and
+returns the store's `sha256-v2:` digest of the tree it copied, which the
+copy has too: the destination was missing or empty.
 
 ### `latest_version_for_ref(ref : GitRef | Nil) : Version`
 

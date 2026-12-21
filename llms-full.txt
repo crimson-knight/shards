@@ -42,7 +42,8 @@ Source manifest: /llms.json
   end
 end`
 - `INSTALL_DIR` = `"lib"`
-- `INSTALL_STATE_ENTRIES` = `{".shards.info", POSTINSTALL_INFO_FILENAME, ".DS_Store"}` -- What may sit in the install directory besides installed packages: the files
+- `INSTALL_STATE_ENTRIES` = `{".shards.info", POSTINSTALL_INFO_FILENAME, INSTALLED_COPY_STATS_FILENAME, ".DS_Store"}` -- What may sit in the install directory besides installed packages: the files
+- `INSTALLED_COPY_STATS_FILENAME` = `".shards.stats"`
 - `LEGACY_GIT_TREE_PREFIX` = `"git-tree:"` -- Lock checksums written before sha256 for Git dependencies: Git's SHA-1 tree id.
 - `LEGACY_STATE_DIRECTORY` = `".shards"`
 - `LOCK_FILENAME` = `"shard.lock"`
@@ -224,6 +225,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::InstalledCopyChangedByScript` (class)
 - `Shards::InstalledCopyDigests` (module)
 - `Shards::InstalledCopyModified` (class)
+- `Shards::InstalledCopyStats` (class)
 - `Shards::InvalidLock` (class)
 - `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)
 - `Shards::LibEntryAddedByScript` (class)
@@ -7689,6 +7691,11 @@ skipped here too. Always false on a platform that keeps no stats.
 
 The relative paths `compute` hashes under *path*.
 
+### `entry_stats(path : String) : Array(EntryStat) | Nil`
+
+The stats of the entries `compute` hashes under *path*, sorted by path,
+without reading any of them; nil where the platform keeps no stats.
+
 ### `legacy?(checksum : String) : Bool`
 
 True for an entry an earlier Minecart wrote (`git-tree:` or v1 `sha256:`).
@@ -9528,7 +9535,19 @@ The commit's root tree id from the Git mirror, used to verify legacy
 
 ### `git_url`
 
-### `install_sources(version : Version, install_path : String)`
+### `install_sources(version : Version, install_path : String) : Nil`
+
+Writes *version*'s files to *install_path* from the tree store: as one
+APFS clone of the stored tree where the volume allows it (sharing its
+blocks), and as a plain copy elsewhere. The store checks each tree out
+of the mirror once. *install_path* must be missing or an empty
+directory.
+
+### `install_verified_sources(version : Version, install_path : String) : String`
+
+Writes *version*'s files to *install_path* like `install_sources` and
+returns the store's `sha256-v2:` digest of the tree it copied, which the
+copy has too: the destination was missing or empty.
 
 ### `latest_version_for_ref(ref : GitRef | Nil) : Version`
 
@@ -9648,6 +9667,21 @@ written through). On macOS the copy is an APFS clone,
 which shares the source's blocks until either file changes; where the
 volume cannot clone (another volume, HFS+, another OS) it is a plain copy
 with the same bytes. Returns true when the copy is a clone.
+
+### `clone_or_copy_tree(source_directory : String, destination_directory : String) : Bool`
+
+Writes the tree at *source_directory* (a real directory, never a link)
+to *destination_directory*: files with their bytes and mode, symlinks
+with their link text (never followed), directories with their mode. On
+APFS the whole tree is one copy-on-write clone, which shares every block
+with the source until either side changes, so the copy takes almost no
+space; elsewhere (another volume, HFS+, Linux, Windows) each entry is
+copied. Apple's clonefile(2) page discourages cloning directories because
+a large tree is cloned in one uninterruptible call; a shard's source tree
+is small, and one call is what makes a project's copy nearly free. The
+destination must be missing or an empty directory (which is replaced), so
+a copy never mixes with entries already there. Returns true when the
+copy is a clone.
 
 ### `developer_mode?`
 
@@ -9975,6 +10009,104 @@ open scope, before a dependency's script starts.
 ## Constructors
 
 ### `new(package_name : String, install_path : String)`
+
+
+
+## /Shards/InstalledCopyStats.md
+
+# class Shards::InstalledCopyStats
+
+The stats of every entry of each installed copy, kept beside the copies in
+`lib/.shards.stats` together with the `sha256-v2:` digest the copy had
+when the stats were taken. A later install that finds every entry of a
+copy with its recorded stats (and no entry added or removed) reads the
+digest from here instead of hashing the copy again; any other copy is
+hashed in full and its record replaced. `Package` decides when a record
+may vouch for a copy: during an install, before any script started in it,
+and only while no dependency script has ever run in this install
+directory (a script, or a process it leaves running, could rewrite both a
+copy and this file). The file itself keeps that fact: `Script.run` marks
+it before any dependency script starts, and nothing clears the mark.
+
+A record is written either right after a full hash, or right after
+Minecart copies a tree the store has just verified (the copy then holds
+exactly the store's bytes, with the store's digest). Changing an entry
+moves its status-change time or inode, which no unprivileged process can
+set back, so a stale record never matches; a process with local write
+access could rewrite the record itself, which stays outside the threat
+model like the cache.
+
+## Constants
+
+- `FILENAME` = `INSTALLED_COPY_STATS_FILENAME`
+- `FORMAT_VERSION` = `1_u8`
+
+## Constructors
+
+### `in_install_path`
+
+The records of the current install directory.
+
+### `new(path : String)`
+
+## Instance Methods
+
+### `a_dependency_script_has_run?`
+
+True once any dependency script has started in this install directory
+(see `#record_that_a_dependency_script_runs`). An unreadable file reads
+as true, so a damaged record never lets stats vouch.
+
+### `digest_if_unchanged(name : String, install_path : String) : String | Nil`
+
+The recorded digest of the copy of *name* at *install_path* while every
+entry still reports its recorded stats; nil when there is no record or
+the copy changed.
+
+### `forget(name : String) : Nil`
+
+Drops the record of *name*, once its copy is removed or rewritten.
+
+### `path`
+
+### `record(name : String, digest : String, list_of_entry_stats : Array(EntryStat) | Nil) : Nil`
+
+Records *digest* for the copy of *name* with *list_of_entry_stats*, or
+drops its record when the platform keeps no stats.
+Nothing is recorded once a dependency script has run here.
+
+### `record_that_a_dependency_script_runs`
+
+Records, before a dependency script starts, that one has run here, and
+drops every copy record: the script, or a process it leaves running,
+can change any copy and this file. Stats never vouch here again.
+
+## Types
+
+- `Shards::InstalledCopyStats::CopyRecord` (struct)
+
+
+
+## /Shards/InstalledCopyStats/CopyRecord.md
+
+# struct Shards::InstalledCopyStats::CopyRecord
+
+The digest of one installed copy and the stats of its entries, sorted
+by path as `Checksum.compute_with_stats` takes them.
+
+## Constructors
+
+### `new(digest : String, list_of_entry_stats : Array(EntryStat))`
+
+### `new(pull : JSON::PullParser)`
+
+### `new(*, __pull_for_json_serializable pull : JSON::PullParser)`
+
+## Instance Methods
+
+### `digest`
+
+### `list_of_entry_stats`
 
 
 
@@ -10796,6 +10928,10 @@ does not have (its script's output); every other installed copy is
 compared against the whole checkout. VCS metadata directories and the
 `lib` link Minecart writes are skipped on both sides. This is a
 best-effort check: local write access is outside the threat model.
+That covers the cache (the Git mirror and the tree store, whose records
+are trusted while their entries keep their stats) and `lib/.shards.stats`
+(trusted only while no dependency script has ever run here; see
+`#stats_may_vouch?`).
 
 ### `installed_spec`
 
@@ -11636,7 +11772,8 @@ Returns `true` if this enum value equals `WeakCopyleft`
 
 Runs *command* in *path*. The script, and anything it leaves running,
 can reach every installed copy through the shared `lib` link, so the
-install stops remembering digests before it starts.
+install stops remembering digests before it starts, and the install
+directory's stat records stop vouching for any copy, for good.
 
 ## Types
 

@@ -1783,6 +1783,21 @@
       
     </li>
   
+  <li class="parent " data-id="Ashard/Shards/InstalledCopyStats" data-name="shards::installedcopystats">
+      <a href="../Shards/InstalledCopyStats.html">InstalledCopyStats</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/InstalledCopyStats/CopyRecord" data-name="shards::installedcopystats::copyrecord">
+      <a href="../Shards/InstalledCopyStats/CopyRecord.html">CopyRecord</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
       <a href="../Shards/InvalidLock.html">InvalidLock</a>
       
@@ -2395,7 +2410,16 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#install_sources%28version%3AVersion%2Cinstall_path%3AString%29-instance-method" class="signature"><strong>#install_sources</strong>(version : Version, install_path : String)</a>
+        <a href="#install_sources%28version%3AVersion%2Cinstall_path%3AString%29%3ANil-instance-method" class="signature"><strong>#install_sources</strong>(version : Version, install_path : String) : Nil</a>
+        
+          <div class="summary"><p>Writes <em>version</em>'s files to <em>install_path</em> from the tree store: as one APFS clone of the stored tree where the volume allows it (sharing its blocks), and as a plain copy elsewhere.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#install_verified_sources%28version%3AVersion%2Cinstall_path%3AString%29%3AString-instance-method" class="signature"><strong>#install_verified_sources</strong>(version : Version, install_path : String) : String</a>
+        
+          <div class="summary"><p>Writes <em>version</em>'s files to <em>install_path</em> like <code><a href="../Shards/GitResolver.html#install_sources%28version%3AVersion%2Cinstall_path%3AString%29%3ANil-instance-method">#install_sources</a></code> and returns the store's <code>sha256-v2:</code> digest of the tree it copied, which the copy has too: the destination was missing or empty.</p></div>
         
       </li>
     
@@ -2725,7 +2749,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L277" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L290" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2741,7 +2765,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L271" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L284" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2757,23 +2781,55 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L308" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L321" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="install_sources(version:Version,install_path:String)-instance-method">
+    <div class="entry-detail" id="install_sources(version:Version,install_path:String):Nil-instance-method">
       <div class="signature">
         
-        def <strong>install_sources</strong>(version : <a href="../Shards/Version.html">Version</a>, install_path : String)
+        def <strong>install_sources</strong>(version : <a href="../Shards/Version.html">Version</a>, install_path : String) : Nil
 
-        <a class="method-permalink" href="#install_sources%28version%3AVersion%2Cinstall_path%3AString%29-instance-method">#</a>
+        <a class="method-permalink" href="#install_sources%28version%3AVersion%2Cinstall_path%3AString%29%3ANil-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Writes <em>version</em>'s files to <em>install_path</em> from the tree store: as one
+APFS clone of the stored tree where the volume allows it (sharing its
+blocks), and as a plain copy elsewhere. The store checks each tree out
+of the mirror once. <em>install_path</em> must be missing or an empty
+directory.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L225" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L230" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="install_verified_sources(version:Version,install_path:String):String-instance-method">
+      <div class="signature">
+        
+        def <strong>install_verified_sources</strong>(version : <a href="../Shards/Version.html">Version</a>, install_path : String) : String
+
+        <a class="method-permalink" href="#install_verified_sources%28version%3AVersion%2Cinstall_path%3AString%29%3AString-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Writes <em>version</em>'s files to <em>install_path</em> like <code><a href="../Shards/GitResolver.html#install_sources%28version%3AVersion%2Cinstall_path%3AString%29%3ANil-instance-method">#install_sources</a></code> and
+returns the store's <code>sha256-v2:</code> digest of the tree it copied, which the
+copy has too: the destination was missing or empty.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L238" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2805,7 +2861,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L288" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L301" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2837,7 +2893,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L312" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L325" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2869,7 +2925,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L638" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L651" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2885,7 +2941,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L281" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L294" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2901,7 +2957,7 @@
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L385" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L398" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2923,7 +2979,7 @@ Returns a callback to restore this shared resolver when the install ends.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L352" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L365" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2945,7 +3001,7 @@ that a single-commit cache intentionally lacks.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L376" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L389" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2970,7 +3026,7 @@ tree is checked out to a temporary directory and hashed there instead.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L238" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/resolvers/git.cr#L251" target="_blank">View source</a>]
         
       </div>
     </div>

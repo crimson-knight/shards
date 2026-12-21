@@ -318,6 +318,8 @@ Additional markdown pages:
 - /Shards/InstalledCopyChangedByScript.md
 - /Shards/InstalledCopyDigests.md
 - /Shards/InstalledCopyModified.md
+- /Shards/InstalledCopyStats.md
+- /Shards/InstalledCopyStats/CopyRecord.md
 - /Shards/InvalidLock.md
 - /Shards/KeepGeneratedAIDocsOutOfGitStatus.md
 - /Shards/LibEntryAddedByScript.md

@@ -1783,6 +1783,21 @@
       
     </li>
   
+  <li class="parent " data-id="Ashard/Shards/InstalledCopyStats" data-name="shards::installedcopystats">
+      <a href="../Shards/InstalledCopyStats.html">InstalledCopyStats</a>
+      
+        <ul>
+  
+  <li class=" " data-id="Ashard/Shards/InstalledCopyStats/CopyRecord" data-name="shards::installedcopystats::copyrecord">
+      <a href="../Shards/InstalledCopyStats/CopyRecord.html">CopyRecord</a>
+      
+    </li>
+  
+</ul>
+
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/InvalidLock" data-name="shards::invalidlock">
       <a href="../Shards/InvalidLock.html">InvalidLock</a>
       
@@ -2320,7 +2335,7 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L4" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L5" target="_blank">
         script.cr
       </a>
     
@@ -2387,13 +2402,14 @@
           
           <p>Runs <em>command</em> in <em>path</em>. The script, and anything it leaves running,
 can reach every installed copy through the shared <code>lib</code> link, so the
-install stops remembering digests before it starts.</p>
+install stops remembering digests before it starts, and the install
+directory's stat records stop vouching for any copy, for good.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L11" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/script.cr#L13" target="_blank">View source</a>]
         
       </div>
     </div>

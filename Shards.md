@@ -35,7 +35,8 @@
   end
 end`
 - `INSTALL_DIR` = `"lib"`
-- `INSTALL_STATE_ENTRIES` = `{".shards.info", POSTINSTALL_INFO_FILENAME, ".DS_Store"}` -- What may sit in the install directory besides installed packages: the files
+- `INSTALL_STATE_ENTRIES` = `{".shards.info", POSTINSTALL_INFO_FILENAME, INSTALLED_COPY_STATS_FILENAME, ".DS_Store"}` -- What may sit in the install directory besides installed packages: the files
+- `INSTALLED_COPY_STATS_FILENAME` = `".shards.stats"`
 - `LEGACY_GIT_TREE_PREFIX` = `"git-tree:"` -- Lock checksums written before sha256 for Git dependencies: Git's SHA-1 tree id.
 - `LEGACY_STATE_DIRECTORY` = `".shards"`
 - `LOCK_FILENAME` = `"shard.lock"`
@@ -217,6 +218,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::InstalledCopyChangedByScript` (class)
 - `Shards::InstalledCopyDigests` (module)
 - `Shards::InstalledCopyModified` (class)
+- `Shards::InstalledCopyStats` (class)
 - `Shards::InvalidLock` (class)
 - `Shards::KeepGeneratedAIDocsOutOfGitStatus` (class)
 - `Shards::LibEntryAddedByScript` (class)

@@ -68,6 +68,11 @@ skipped here too. Always false on a platform that keeps no stats.
 
 The relative paths `compute` hashes under *path*.
 
+### `entry_stats(path : String) : Array(EntryStat) | Nil`
+
+The stats of the entries `compute` hashes under *path*, sorted by path,
+without reading any of them; nil where the platform keeps no stats.
+
 ### `legacy?(checksum : String) : Bool`
 
 True for an entry an earlier Minecart wrote (`git-tree:` or v1 `sha256:`).

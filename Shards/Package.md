@@ -73,6 +73,10 @@ does not have (its script's output); every other installed copy is
 compared against the whole checkout. VCS metadata directories and the
 `lib` link Minecart writes are skipped on both sides. This is a
 best-effort check: local write access is outside the threat model.
+That covers the cache (the Git mirror and the tree store, whose records
+are trusted while their entries keep their stats) and `lib/.shards.stats`
+(trusted only while no dependency script has ever run here; see
+`#stats_may_vouch?`).
 
 ### `installed_spec`
 
