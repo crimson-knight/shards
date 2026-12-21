@@ -95,6 +95,7 @@ module Shards
     @@git_version : String?
 
     @origin_url : String?
+    @locked_version : Version?
 
     def self.key
       "git"
@@ -156,7 +157,7 @@ module Shards
       ref = git_ref(version)
 
       if file_exists?(ref, SPEC_FILENAME)
-        capture("git show #{Process.quote("#{ref.to_git_ref}:#{SPEC_FILENAME}")}")
+        capture("git show --end-of-options #{Process.quote("#{ref.to_git_ref}:#{SPEC_FILENAME}")} --")
       else
         Log.debug { "Missing \"#{SPEC_FILENAME}\" for #{name.inspect} at #{ref}" }
         nil
@@ -170,7 +171,7 @@ module Shards
         raise Error.new "No #{SPEC_FILENAME} was found for shard #{name.inspect} at commit #{commit}"
       end
 
-      spec_yaml = capture("git show #{Process.quote("#{ref.to_git_ref}:#{SPEC_FILENAME}")}")
+      spec_yaml = capture("git show --end-of-options #{Process.quote("#{ref.to_git_ref}:#{SPEC_FILENAME}")} --")
       begin
         Spec.from_yaml(spec_yaml)
       rescue error : Error
@@ -235,8 +236,8 @@ module Shards
       end
     end
 
-    def commit_sha1_at(ref : GitRef)
-      capture("git log -n 1 --pretty=%H #{Process.quote(ref.to_git_ref)}").strip
+    def commit_sha1_at(ref : GitRef) : String
+      capture("git log -n 1 --pretty=%H --end-of-options #{Process.quote(ref.to_git_ref)} --").strip
     end
 
     # The commit's root tree id from the Git mirror, used to verify legacy
@@ -249,7 +250,7 @@ module Shards
       update_local_cache
       git_version = parse_git_version(version)
       commit = git_version.commit || commit_sha1_at(git_ref(version))
-      capture("git rev-parse --verify #{Process.quote("#{commit}^{tree}")}").strip
+      capture("git rev-parse --verify --end-of-options #{Process.quote("#{commit}^{tree}")} --").strip
     end
 
     def local_path
@@ -260,7 +261,7 @@ module Shards
         path += ".git" unless path.ends_with?(".git")
         path = Path[path]
         # E.g. turns "c:\local\path.git" into "c\local\path.git". Or just drops the leading slash.
-        if (anchor = path.anchor)
+        if anchor = path.anchor
           path = Path[path.drive.to_s.rchop(":"), path.relative_to(anchor)]
         end
 
@@ -314,7 +315,49 @@ module Shards
       end
     end
 
+    # Selects the release tag or full commit in *version* before prefetch.
+    # Returns a callback to restore this shared resolver when the install ends.
+    def use_locked_version(version : Version) : Proc(Nil)
+      previous_version = @locked_version
+      invalidate_cache_state
+      @locked_version = nil
+      if version.value.matches?(VERSION_REFERENCE)
+        @locked_version = version
+      elsif match = version.value.match(VERSION_AT_GIT_COMMIT)
+        @locked_version = version if match[2].bytesize == 40
+      end
+
+      Proc(Nil).new do
+        # The inner fetch may have made the mirror shallow or replaced it.
+        @locked_version = previous_version
+        invalidate_cache_state
+      end
+    end
+
+    private def invalidate_cache_state : Nil
+      @origin_url = nil
+      @updated_cache = false
+    end
+
+    # Returns the locked candidate without looking up a branch tip or tags
+    # that a single-commit cache intentionally lacks.
+    def versions_for(req : Requirement) : Array(Version)
+      return super unless locked = @locked_version
+
+      unless Dependency.new(name, self, req).matches?(locked)
+        raise LockConflict.new("#{name} requirements changed")
+      end
+      [locked]
+    end
+
     def update_local_cache
+      if locked = @locked_version
+        return if @updated_cache
+        cache_locked_commit(locked)
+        @updated_cache = true
+        return
+      end
+
       if cloned_repository? && origin_changed?
         delete_repository
         @updated_cache = false
@@ -324,14 +367,7 @@ module Shards
       Log.info { "Fetching #{git_url}" }
 
       if cloned_repository?
-        # repositories cloned with shards v0.8.0 won't fetch any new remote
-        # refs; we must delete them and clone again!
-        if valid_repository?
-          fetch_repository
-        else
-          delete_repository
-          mirror_repository
-        end
+        refresh_mirror
       else
         mirror_repository
       end
@@ -339,7 +375,89 @@ module Shards
       @updated_cache = true
     end
 
-    private def mirror_repository
+    private def cache_locked_commit(version : Version) : Nil
+      ref = git_ref(version)
+      target = ref.to_git_ref
+      cached = false
+      if cloned_repository?
+        if locked_origin_matches?
+          cached = Process.run("git", ["cat-file", "-e", "--", "#{target}^{commit}"], chdir: local_path).success?
+          return if cached && (Shards.local? || ref.is_a?(GitCommitRef))
+        elsif !Shards.local?
+          delete_repository
+        end
+      end
+
+      if Shards.local?
+        @origin_url = nil
+        raise Error.new("Missing repository cache for #{name.inspect}. Please run without --local to fetch it.")
+      end
+
+      Log.info { "Fetching #{git_url}" }
+      unless cloned_repository?
+        run_in_folder "git init --bare --quiet --template= -- #{Process.quote(local_path)}"
+        run "git config core.askPass true"
+        run "git config -- remote.origin.url #{Process.quote(git_url)}"
+      end
+
+      fetch_locked_ref(target, ref.is_a?(GitTagRef), cached)
+    end
+
+    private def fetch_locked_ref(target : String, tag : Bool, cached : Bool) : Nil
+      if tag
+        # Repeating a depth-one fetch can resend an annotated tag and turn
+        # a complete mirror shallow. Compare the tag objects before fetching.
+        if cached
+          current = capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp
+          remote = capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp
+          return if remote == "#{current}\t#{target}"
+        end
+        run "git fetch --quiet --no-tags --depth 1 --force -- origin #{Process.quote("#{target}:#{target}")}"
+      else
+        # Keep every pin reachable across lock changes and Git garbage collection.
+        run "git fetch --quiet --no-tags --depth 1 -- origin #{Process.quote("#{target}:refs/minecart/#{target}")}"
+      end
+    rescue ex : Error
+      Log.debug { ex }
+      host = parse_uri(git_url).host || "localhost"
+      Log.warn { "Could not fetch the locked commit for #{name} from #{host}. Falling back to a full mirror." }
+      refresh_mirror
+    end
+
+    # Git applies url.*.insteadOf to ls-remote. A seeded cache must match
+    # the declared host and path both before and after that rewrite.
+    private def locked_origin_matches? : Bool
+      configured = capture("git config --get remote.origin.url").chomp
+      return false if configured.empty? || origin_changed?(configured)
+      !origin_changed?
+    rescue Error | URI::Error
+      false
+    end
+
+    private def refresh_mirror : Nil
+      return fetch_repository if valid_repository?
+
+      # A shallow cache can still serve offline installs while the clone runs.
+      staging = File.tempname("minecart-mirror", nil, dir: File.dirname(local_path))
+      previous = "#{staging}.previous"
+      Dir.mkdir(staging)
+      begin
+        mirror_repository(staging)
+        File.rename(local_path, previous)
+        begin
+          File.rename(staging, local_path)
+        rescue ex : File::Error
+          File.rename(previous, local_path)
+          raise ex
+        end
+        @origin_url = nil
+        Shards::Helpers.rm_rf(previous)
+      ensure
+        Shards::Helpers.rm_rf(staging) if Dir.exists?(staging)
+      end
+    end
+
+    private def mirror_repository(destination : String = local_path) : Nil
       # The git-config option core.askPass is set to a command that is to be
       # called when git needs to ask for credentials (for example on a 401
       # response over HTTP). Setting the command to `true` effectively
@@ -348,7 +466,7 @@ module Shards
       # This configuration can be overridden by defining the environment
       # variable `GIT_ASKPASS`.
       git_retry(err: "Failed to clone #{git_url}") do
-        run_in_folder "git clone -c core.askPass=true -c init.templateDir= --mirror --quiet -- #{Process.quote(git_url)} #{Process.quote(local_path)}"
+        run_in_folder "git clone -c core.askPass=true -c init.templateDir= --mirror --quiet -- #{Process.quote(git_url)} #{Process.quote(destination)}"
       end
     end
 
@@ -365,11 +483,11 @@ module Shards
       loop do
         yield
         break
-      rescue inner_err : Error
+      rescue error : Error
         retries += 1
         next if retries < 3
-        Log.debug { inner_err }
-        raise Error.new("#{err}: #{inner_err}")
+        Log.debug { error }
+        raise Error.new("#{err}: #{error}")
       end
     end
 
@@ -384,6 +502,9 @@ module Shards
     end
 
     private def valid_repository?
+      # A depth-one fetch can also add a missing pin to an existing mirror.
+      return false if File.exists?(File.join(local_path, "shallow"))
+
       command = "git config --get remote.origin.mirror"
       Log.debug { command }
 
@@ -391,7 +512,7 @@ module Shards
         process.output.gets_to_end
       end
 
-      return $?.success? && output.chomp == "true"
+      $?.success? && output.chomp == "true"
     end
 
     private def origin_url
@@ -399,11 +520,10 @@ module Shards
     end
 
     # Returns whether origin URLs have differing hosts and/or paths.
-    protected def origin_changed?
-      return false if origin_url == git_url
-      return true if origin_url.nil? || git_url.nil?
+    protected def origin_changed?(url : String = origin_url) : Bool
+      return false if url == git_url
 
-      origin_parsed = parse_uri(origin_url)
+      origin_parsed = parse_uri(url)
       git_parsed = parse_uri(git_url)
 
       (origin_parsed.host != git_parsed.host) || (origin_parsed.path != git_parsed.path)
@@ -412,7 +532,7 @@ module Shards
     # Parses a URI string, with additional support for ssh+git URI schemes.
     private def parse_uri(raw_uri)
       # Need to check for file URIs early, otherwise generic parsing will fail on a colon.
-      if (path = raw_uri.lchop?("file://"))
+      if path = raw_uri.lchop?("file://")
         return URI.new(scheme: "file", path: path)
       end
 
@@ -435,13 +555,13 @@ module Shards
       URI.new(scheme: "ssh", host: host, path: path, user: user)
     end
 
-    private def file_exists?(ref : GitRef, path)
-      files = capture("git ls-tree -r --full-tree --name-only #{Process.quote(ref.to_git_ref)} -- #{Process.quote(path)}")
+    private def file_exists?(ref : GitRef, path : String) : Bool
+      files = capture("git ls-tree -r --full-tree --name-only -- #{Process.quote(ref.to_git_ref)} #{Process.quote(path)}")
       !files.strip.empty?
     end
 
     private def capture(command, path = local_path)
-      run(command, capture: true, path: path).not_nil!
+      run(command, capture: true, path: path) || raise Error.new("Failed to capture Git output")
     end
 
     private def run(command, path = local_path, capture = false, env : Process::Env = nil)
