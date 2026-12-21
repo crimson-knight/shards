@@ -122,13 +122,19 @@ module Shards
           package.install
           digest_after_install = package.computed_checksum
 
-          Script.run(install_path("repo"), "echo passed > by_script.txt", "postinstall", "repo")
+          # The edit stands in for what a script may write; the scripts
+          # themselves only exit, so they behave alike on every platform.
+          File.write(install_path("repo", "by_script.txt"), "passed")
+          package.computed_checksum.should eq(digest_after_install)
+          Script.run(install_path("repo"), "exit 0", "postinstall", "repo")
           InstalledCopyDigests.remembered?(package.install_path).should be_false
           digest_after_passing_script = package.computed_checksum
           digest_after_passing_script.should_not eq(digest_after_install)
 
+          File.write(install_path("repo", "by_script.txt"), "failed")
+          package.computed_checksum.should eq(digest_after_passing_script)
           expect_raises(Script::Error, "Failed postinstall of repo") do
-            Script.run(install_path("repo"), "echo failed > by_script.txt; exit 1", "postinstall", "repo")
+            Script.run(install_path("repo"), "exit 1", "postinstall", "repo")
           end
           InstalledCopyDigests.remembered?(package.install_path).should be_false
           package.computed_checksum.should_not eq(digest_after_passing_script)
