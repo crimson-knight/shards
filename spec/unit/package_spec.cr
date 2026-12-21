@@ -223,6 +223,28 @@ module Shards
         end
       end
 
+      it "keeps hashing in full after a script ran, even once its postinstall record is reset or removed" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        InstalledCopyDigests.remember_during { package.install }
+        Script.run(package.install_path, "true", "postinstall", "other")
+
+        # A changed script command resets the record; a discarded package
+        # deletes it. Neither clears the mark the run left.
+        Shards.postinstall_info.shards["other"] = PostinstallInfo::Entry.new("changed", has_run: false)
+        begin
+          Checksum.count_of_tree_hashes = 0_u32
+          InstalledCopyDigests.remember_during { package.computed_checksum }
+          InstalledCopyDigests.remember_during { package.computed_checksum }
+          Checksum.count_of_tree_hashes.should eq(2)
+        ensure
+          Shards.postinstall_info.shards.delete("other")
+        end
+
+        Checksum.count_of_tree_hashes = 0_u32
+        InstalledCopyDigests.remember_during { package.computed_checksum }
+        Checksum.count_of_tree_hashes.should eq(1)
+      end
+
       {% if flag?(:darwin) %}
         it "refuses to reinstall over an entry it cannot remove, and records nothing" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")

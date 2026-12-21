@@ -117,18 +117,19 @@ module Shards
     end
 
     # A stat record vouches for a fetched copy only during an install, before
-    # any script starts in it, and only while no dependency's postinstall
-    # script has ever run in this install directory. A script, or a process
-    # it leaves running, can reach every copy and the record file through the
-    # shared `lib` link, in this run or a later one, so once any script has
-    # run every check hashes in full, as before stat records existed. A
-    # copy that holds build output is hashed too. Outside an install every
-    # check hashes.
+    # any script starts in it, and only while no dependency script has ever
+    # run in this install directory: neither the mark `Script.run` leaves in
+    # the record file nor a postinstall record says one ran. A script, or a
+    # process it leaves running, can reach every copy and the record file
+    # through the shared `lib` link, in this run or a later one, so once any
+    # script has run every check hashes in full, as before stat records
+    # existed. Outside an install every check hashes.
     private def stats_may_vouch? : Bool
       return false if resolver.is_a?(PathResolver)
       return false unless InstalledCopyDigests.remembering?
+      return false if Shards.postinstall_info.shards.each_value.any?(&.has_run)
 
-      Shards.postinstall_info.shards.each_value.none?(&.has_run)
+      !InstalledCopyStats.in_install_path.a_dependency_script_has_run?
     end
 
     # The current (`sha256-v2:`) checksum of the files a fresh install of this

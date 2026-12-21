@@ -74,16 +74,44 @@ module Shards
       end
     {% end %}
 
-    it "vouches for nothing when the file is not JSON or holds another format" do
+    it "vouches for nothing, and records nothing more, when the file is not JSON or holds another format" do
       tree = Checksum.compute_with_stats(copy_path)
       File.write(stats_path, "{")
-      InstalledCopyStats.new(stats_path).digest_if_unchanged("copy", copy_path).should be_nil
+      stats = InstalledCopyStats.new(stats_path)
+      stats.digest_if_unchanged("copy", copy_path).should be_nil
+      stats.a_dependency_script_has_run?.should be_true
+      stats.record("copy", tree.digest, tree.list_of_entry_stats)
+      File.read(stats_path).should eq("{")
 
-      InstalledCopyStats.new(stats_path).record("copy", tree.digest, tree.list_of_entry_stats)
+      File.delete(stats_path)
+      stats.record("copy", tree.digest, tree.list_of_entry_stats)
       document = File.read(stats_path)
       File.write(stats_path, document.sub(%("format_version":#{InstalledCopyStats::FORMAT_VERSION}), %("format_version":#{InstalledCopyStats::FORMAT_VERSION + 1})))
-      InstalledCopyStats.new(stats_path).digest_if_unchanged("copy", copy_path).should be_nil
+      stats.digest_if_unchanged("copy", copy_path).should be_nil
+      stats.a_dependency_script_has_run?.should be_true
     end
+
+    it "reads no script run for a missing file" do
+      InstalledCopyStats.new(stats_path).a_dependency_script_has_run?.should be_false
+    end
+
+    {% unless flag?(:win32) %}
+      it "drops every record once a dependency script runs, and records none after that" do
+        stats = InstalledCopyStats.new(stats_path)
+        tree = Checksum.compute_with_stats(copy_path)
+        stats.record("first", tree.digest, tree.list_of_entry_stats)
+        stats.a_dependency_script_has_run?.should be_false
+
+        stats.record_that_a_dependency_script_runs
+
+        stats.a_dependency_script_has_run?.should be_true
+        stats.digest_if_unchanged("first", copy_path).should be_nil
+        stats.record("second", tree.digest, tree.list_of_entry_stats)
+        stats.digest_if_unchanged("second", copy_path).should be_nil
+        stats.forget("first")
+        stats.a_dependency_script_has_run?.should be_true
+      end
+    {% end %}
 
     it "writes nothing when the install directory is missing" do
       missing = File.join(tmp_path, "missing_install", INSTALLED_COPY_STATS_FILENAME)
