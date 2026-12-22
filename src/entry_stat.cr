@@ -43,24 +43,29 @@ module Shards
         modified_seconds == other.modified_seconds && modified_nanoseconds == other.modified_nanoseconds
     end
 
+    # The bits of `st_mode` this class reads, the same on every Unix.
     FILE_TYPE_MASK = 0o170000_u16
     DIRECTORY_TYPE = 0o040000_u16
     REGULAR_TYPE   = 0o100000_u16
     SYMLINK_TYPE   = 0o120000_u16
     OWNER_EXECUTE  = 0o000100_u16
 
+    # A directory, never a symlink to one.
     def directory? : Bool
       mode & FILE_TYPE_MASK == DIRECTORY_TYPE
     end
 
+    # A regular file, never a symlink to one.
     def regular_file? : Bool
       mode & FILE_TYPE_MASK == REGULAR_TYPE
     end
 
+    # A symlink, whatever it points at.
     def symlink? : Bool
       mode & FILE_TYPE_MASK == SYMLINK_TYPE
     end
 
+    # The owner may execute the entry; this decides its Git-style mode in a digest.
     def owner_execute? : Bool
       mode & OWNER_EXECUTE != 0
     end
