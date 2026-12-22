@@ -22,6 +22,13 @@ private class TreeIdReadEarlierGitResolver < Shards::GitResolver
   end
 end
 
+# Installs *package*, then reads its digest in a second install, which hashes
+# the copy and records its stats.
+private def install_and_record_stats(package : Shards::Package) : Nil
+  Shards::InstalledCopyDigests.remember_during { package.install }
+  Shards::InstalledCopyDigests.remember_during { package.computed_checksum }
+end
+
 module Shards
   describe Package do
     before_each do
@@ -96,7 +103,7 @@ module Shards
       File.symlink?(install_path("library")).should be_true
     end
     describe "#computed_checksum with stat records" do
-      it "records the store's digest with the stats of a fresh copy, so the first check hashes nothing" do
+      it "keeps the store's digest of a fresh copy, so the first check hashes nothing" do
         InstalledCopyDigests.remember_during do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
           package.install
@@ -110,13 +117,16 @@ module Shards
       end
 
       {% unless flag?(:win32) %}
-        it "walks a fresh copy once in the install that wrote it, and again once a script started" do
+        it "asks for no stats of a fresh copy in the install that wrote it, and hashes it once a script started" do
           InstalledCopyDigests.remember_during do
             package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+            EntryStat.list_of_stated_paths.clear
             package.install
             Checksum.list_of_stat_compared_paths.clear
 
             2.times { package.computed_checksum.should eq(package.pristine_checksum) }
+            EntryStat.list_of_stated_paths.should_not be_empty
+            EntryStat.list_of_stated_paths.none?(&.starts_with?(package.install_path)).should be_true
             Checksum.list_of_stat_compared_paths.should_not contain(package.install_path)
 
             Checksum.count_of_tree_hashes = 0_u32
@@ -139,23 +149,51 @@ module Shards
           end
         end
 
-        it "reads an unchanged copy's digest from its record in the next install" do
+        it "hashes an unchanged copy in full in the next install, and reads its record in the ones after" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
           InstalledCopyDigests.remember_during { package.install }
           digest = Checksum.compute(package.install_path)
-          Checksum.count_of_tree_hashes = 0_u32
 
-          InstalledCopyDigests.remember_during do
-            Package.new("repo", git_resolver("repo"), version "0.1.2").computed_checksum.should eq(digest)
+          {1, 0, 0}.each do |expected_count_of_hashes|
+            Checksum.count_of_tree_hashes = 0_u32
+            InstalledCopyDigests.remember_during do
+              Package.new("repo", git_resolver("repo"), version "0.1.2").computed_checksum.should eq(digest)
+            end
+            Checksum.count_of_tree_hashes.should eq(expected_count_of_hashes)
           end
-          Checksum.count_of_tree_hashes.should eq(0)
+        end
+
+        it "drops the record of a copy it writes again, so the next install hashes the new copy" do
+          package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+          install_and_record_stats(package)
+          InstalledCopyDigests.remember_during { package.install }
+
+          Checksum.count_of_tree_hashes = 0_u32
+          InstalledCopyDigests.remember_during { package.computed_checksum }
+          Checksum.count_of_tree_hashes.should eq(1)
         end
       {% end %}
+
+      it "catches a change made to a fresh copy before its stats were ever recorded" do
+        package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+        InstalledCopyDigests.remember_during { package.install }
+        digest = Checksum.compute(package.install_path)
+        path = install_path("repo", "shard.yml")
+        modified_at = File.info(path).modification_time
+
+        File.write(path, File.read(path).sub("name", "nome"))
+        File.utime(modified_at, modified_at, path)
+
+        InstalledCopyDigests.remember_during do
+          package.computed_checksum.should_not eq(digest)
+          package.installed_copy_matches_source?.should be_false
+        end
+      end
 
       describe "when the copy changed after its stats were recorded" do
         it "hashes in full after bytes were appended, then records the new stats" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-          InstalledCopyDigests.remember_during { package.install }
+          install_and_record_stats(package)
           digest = Checksum.compute(package.install_path)
 
           File.open(install_path("repo", "shard.yml"), "a", &.print("license: MIT\n"))
@@ -173,7 +211,7 @@ module Shards
 
         it "hashes in full after same-size bytes were written and the old modification time set back" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-          InstalledCopyDigests.remember_during { package.install }
+          install_and_record_stats(package)
           digest = Checksum.compute(package.install_path)
           path = install_path("repo", "shard.yml")
           original = File.read(path)
@@ -187,7 +225,7 @@ module Shards
 
         it "hashes in full after a file was added, and after one was removed" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-          InstalledCopyDigests.remember_during { package.install }
+          install_and_record_stats(package)
           digest = Checksum.compute(package.install_path)
 
           File.write(install_path("repo", "added.cr"), "")
@@ -205,7 +243,7 @@ module Shards
 
       it "hashes in full outside an install, once a script started, and for a package whose script ran" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-        InstalledCopyDigests.remember_during { package.install }
+        install_and_record_stats(package)
 
         Checksum.count_of_tree_hashes = 0_u32
         package.computed_checksum
@@ -229,7 +267,7 @@ module Shards
 
       it "hashes in full once any dependency's postinstall script has run in this install directory" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-        InstalledCopyDigests.remember_during { package.install }
+        install_and_record_stats(package)
 
         Shards.postinstall_info.shards["other"] = PostinstallInfo::Entry.new("script", has_run: true)
         begin
@@ -254,7 +292,7 @@ module Shards
 
       it "keeps hashing in full after a script ran, even once its postinstall record is reset or removed" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-        InstalledCopyDigests.remember_during { package.install }
+        install_and_record_stats(package)
         Script.run(package.install_path, "true", "postinstall", "other")
 
         # A changed script command resets the record; a discarded package
@@ -277,7 +315,9 @@ module Shards
       {% if flag?(:darwin) %}
         it "refuses to reinstall over an entry it cannot remove, and records nothing" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-          InstalledCopyDigests.remember_during { package.install }
+          install_and_record_stats(package)
+          stats_path = File.join(Shards.install_path, INSTALLED_COPY_STATS_FILENAME)
+          File.read(stats_path).should contain(%("repo"))
           planted = install_path("repo", "planted", "kept.cr")
           Dir.mkdir_p(File.dirname(planted))
           File.write(planted, "# planted\n")
@@ -286,8 +326,7 @@ module Shards
             expect_raises(PathNotRemoved) do
               InstalledCopyDigests.remember_during { package.install }
             end
-            stats_path = File.join(Shards.install_path, INSTALLED_COPY_STATS_FILENAME)
-            File.read(stats_path).should_not contain(%("repo")) if File.exists?(stats_path)
+            File.read(stats_path).should_not contain(%("repo"))
           ensure
             Process.run("chflags", ["nouchg", planted])
           end
@@ -296,7 +335,7 @@ module Shards
 
       it "drops the record when Minecart removes or rewrites the copy" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
-        InstalledCopyDigests.remember_during { package.install }
+        install_and_record_stats(package)
         stats_path = File.join(Shards.install_path, INSTALLED_COPY_STATS_FILENAME)
         {% unless flag?(:win32) %}
           File.read(stats_path).should contain(%("repo"))

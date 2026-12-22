@@ -120,6 +120,27 @@ module Shards
         InstalledCopyStats.after_rename = nil
       end
 
+      it "reads the file again when another process rewrote it in place right after this install's own write" do
+        tree = Checksum.compute_with_stats(copy_path)
+        other_path = File.join(tmp_path, "marked_by_another_process")
+        InstalledCopyStats.new(other_path).record_that_a_dependency_script_runs
+        marked = File.read(other_path)
+
+        InstalledCopyDigests.remember_during do
+          stats = InstalledCopyStats.new(stats_path)
+          InstalledCopyStats.after_rename = -> { File.write(stats_path, marked) }
+          stats.record("first", tree.digest, tree.list_of_entry_stats)
+          InstalledCopyStats.after_rename = nil
+
+          stats.record("second", tree.digest, tree.list_of_entry_stats)
+
+          stats.a_dependency_script_has_run?.should be_true
+          File.read(stats_path).should eq(marked)
+        end
+      ensure
+        InstalledCopyStats.after_rename = nil
+      end
+
       it "reads no records once the file is deleted during an install" do
         tree = Checksum.compute_with_stats(copy_path)
         InstalledCopyDigests.remember_during do
@@ -148,7 +169,7 @@ module Shards
         end
       end
 
-      it "raises on a write that fails and reads the file from disk after it" do
+      it "skips a record it cannot save and reads the file from disk after it, and raises for a mark it cannot save" do
         directory = File.join(tmp_path, "read_only_lib")
         path = File.join(directory, INSTALLED_COPY_STATS_FILENAME)
         tree = Checksum.compute_with_stats(copy_path)
@@ -160,14 +181,17 @@ module Shards
             InstalledCopyStats.count_of_disk_reads = 0_u32
             File.chmod(directory, 0o555)
 
-            expect_raises(File::Error) { stats.record("second", tree.digest, tree.list_of_entry_stats) }
+            stats.record("second", tree.digest, tree.list_of_entry_stats)
 
             InstalledCopyStats.count_of_disk_reads.should eq(0)
             stats.digest_if_unchanged("second", copy_path).should be_nil
             InstalledCopyStats.count_of_disk_reads.should eq(1)
             stats.digest_if_unchanged("copy", copy_path).should eq(tree.digest)
             InstalledCopyStats.count_of_disk_reads.should eq(1)
+
+            expect_raises(File::Error) { stats.record_that_a_dependency_script_runs }
           end
+          Dir.children(directory).should eq([INSTALLED_COPY_STATS_FILENAME])
         ensure
           File.chmod(directory, 0o755)
           Shards::Helpers.rm_rf(directory)

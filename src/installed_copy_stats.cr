@@ -17,11 +17,10 @@ module Shards
   # copy and this file). The file itself keeps that fact: `Script.run` marks
   # it before any dependency script starts, and nothing clears the mark.
   #
-  # A record is written either right after a full hash, or right after
-  # Minecart copies a tree the store has just verified (the copy then holds
-  # exactly the store's bytes, with the store's digest). Changing an entry
-  # moves its status-change time or inode, which no unprivileged process can
-  # set back, so a stale record never matches; a process with local write
+  # A record is written only right after a full hash of the copy, so the
+  # first install after the one that wrote a copy hashes it once. Changing an
+  # entry moves its status-change time or inode, which no unprivileged process
+  # can set back, so a stale record never matches; a process with local write
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.
   #
@@ -90,7 +89,8 @@ module Shards
 
     # Records, before a dependency script starts, that one has run here, and
     # drops every copy record: the script, or a process it leaves running,
-    # can change any copy and this file. Stats never vouch here again.
+    # can change any copy and this file. Stats never vouch here again. Raises
+    # when the mark cannot be saved, so no script starts without it.
     def record_that_a_dependency_script_runs : Nil
       write(Document.new({} of String => CopyRecord, a_dependency_script_has_run: true))
     end
@@ -108,7 +108,11 @@ module Shards
 
     # Records *digest* for the copy of *name* with *list_of_entry_stats*, or
     # drops its record when the platform keeps no stats.
-    # Nothing is recorded once a dependency script has run here.
+    # Nothing is recorded once a dependency script has run here. A record only
+    # spares a later install a full hash, so one that cannot be saved (a
+    # read-only `lib/`, a full disk) is skipped, and the copy is hashed again
+    # next time. An older record left in its place vouches only for the entries
+    # it lists, as ever.
     def record(name : String, digest : String, list_of_entry_stats : Array(EntryStat)?) : Nil
       return if a_dependency_script_has_run?
 
@@ -119,6 +123,8 @@ module Shards
         return unless copies_by_name.delete(name)
       end
       write(Document.new(copies_by_name))
+    rescue ex : IO::Error
+      Log.debug(exception: ex) { "No stats recorded for #{name}" }
     end
 
     # Drops the record of *name*, once its copy is removed or rewritten.
