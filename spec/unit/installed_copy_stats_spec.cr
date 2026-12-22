@@ -120,6 +120,27 @@ module Shards
         InstalledCopyStats.after_rename = nil
       end
 
+      it "reads the file again when another process rewrote it in place right after this install's own write" do
+        tree = Checksum.compute_with_stats(copy_path)
+        other_path = File.join(tmp_path, "marked_by_another_process")
+        InstalledCopyStats.new(other_path).record_that_a_dependency_script_runs
+        marked = File.read(other_path)
+
+        InstalledCopyDigests.remember_during do
+          stats = InstalledCopyStats.new(stats_path)
+          InstalledCopyStats.after_rename = -> { File.write(stats_path, marked) }
+          stats.record("first", tree.digest, tree.list_of_entry_stats)
+          InstalledCopyStats.after_rename = nil
+
+          stats.record("second", tree.digest, tree.list_of_entry_stats)
+
+          stats.a_dependency_script_has_run?.should be_true
+          File.read(stats_path).should eq(marked)
+        end
+      ensure
+        InstalledCopyStats.after_rename = nil
+      end
+
       it "reads no records once the file is deleted during an install" do
         tree = Checksum.compute_with_stats(copy_path)
         InstalledCopyDigests.remember_during do

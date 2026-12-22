@@ -19,8 +19,8 @@ module Shards
   #
   # A record is written only right after a full hash of the copy, so the
   # first install after the one that wrote a copy hashes it once. Changing an
-  # entry moves its status-change time or inode, which no unprivileged process can
-  # set back, so a stale record never matches; a process with local write
+  # entry moves its status-change time or inode, which no unprivileged process
+  # can set back, so a stale record never matches; a process with local write
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.
   #
