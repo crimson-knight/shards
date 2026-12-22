@@ -311,6 +311,47 @@ module Shards
         end
       {% end %}
 
+      {% unless flag?(:win32) %}
+        it "lets only the owner's execute bit decide an entry's mode, the way Git does" do
+          path = File.tempname("checksum", "test")
+          Dir.mkdir_p(path)
+          begin
+            file = File.join(path, "run")
+            File.write(file, "content")
+            File.chmod(file, 0o755)
+            executable = Checksum.compute(path)
+            File.chmod(file, 0o644)
+            regular = Checksum.compute(path)
+            executable.should_not eq(regular)
+
+            {0o700 => executable, 0o744 => executable, 0o655 => regular, 0o611 => regular, 0o600 => regular}.each do |mode, expected|
+              File.chmod(file, mode)
+              Checksum.compute(path).should eq(expected)
+              Checksum.compute_with_stats(path).digest.should eq(expected)
+            end
+          ensure
+            Shards::Helpers.rm_rf(path)
+          end
+        end
+      {% end %}
+
+      it "hashes listed paths to the whole tree's digest in any order, and nil when one is missing" do
+        path = File.tempname("checksum", "test")
+        Dir.mkdir_p(File.join(path, "src"))
+        begin
+          File.write(File.join(path, "a.cr"), "a")
+          File.write(File.join(path, "b.cr"), "b")
+          File.write(File.join(path, "src", "c.cr"), "c")
+          list_of_paths = Checksum.entry_paths(path).sort
+
+          Checksum.compute_entries(path, list_of_paths).should eq(Checksum.compute(path))
+          Checksum.compute_entries(path, list_of_paths.reverse).should eq(Checksum.compute(path))
+          Checksum.compute_entries(path, list_of_paths + ["gone.cr"]).should be_nil
+        ensure
+          Shards::Helpers.rm_rf(path)
+        end
+      end
+
       it "distinguishes a file from a symlink to identical bytes" do
         path = File.tempname("checksum", "test")
         linked = File.tempname("checksum", "test")
