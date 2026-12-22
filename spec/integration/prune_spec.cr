@@ -28,6 +28,11 @@ describe "prune" do
 
   {% unless flag?(:win32) %}
     it "drops the stat records of the dependencies it removes" do
+      # The install that writes a copy records no stats; the next one does.
+      metadata = {dependencies: {web: "*", orm: {git: git_url(:orm), branch: "master"}}}
+      with_shard(metadata) { 2.times { run "shards install" } }
+      with_shard({dependencies: {web: "*"}}) { run "shards update" }
+
       stats_path = install_path(Shards::INSTALLED_COPY_STATS_FILENAME)
       File.read(stats_path).should contain(%("orm"))
 
