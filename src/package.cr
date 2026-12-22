@@ -222,6 +222,7 @@ module Shards
     def install
       Log.with_context do
         Log.context.set package: name
+        digest_of_copied_tree : String? = nil
 
         begin
           # A copy is written only where nothing is left: an entry that
@@ -233,11 +234,10 @@ module Shards
           # install the shard:
           source = resolver
           if source.is_a?(GitResolver)
-            digest = source.install_verified_sources(version, install_path)
+            digest_of_copied_tree = source.install_verified_sources(version, install_path)
             # link the project's lib path as the shard's lib path, so the
             # dependency can access transitive dependencies:
             install_lib_path
-            record_stats_of_fresh_copy(digest)
           else
             source.install_sources(version, install_path)
             install_lib_path unless source.is_a?(PathResolver)
@@ -245,6 +245,7 @@ module Shards
         ensure
           InstalledCopyDigests.forget(install_path)
         end
+        record_stats_of_fresh_copy(digest_of_copied_tree) if digest_of_copied_tree
       end
 
       Shards.info.installed[name] = self
@@ -253,11 +254,15 @@ module Shards
 
     # The copy was just written from a tree the store verified, so it holds
     # the store's bytes and digest (the `lib` link is not hashed). Recording
-    # its stats now spares the first check a full hash.
+    # its stats now spares the next install a full hash. This install keeps
+    # the digest itself until a script starts, so its first check does not
+    # walk again the entries just listed.
     private def record_stats_of_fresh_copy(digest : String) : Nil
       return unless stats_may_vouch?
 
-      InstalledCopyStats.in_install_path.record(name, digest, Checksum.entry_stats(install_path))
+      list_of_entry_stats = Checksum.entry_stats(install_path)
+      InstalledCopyStats.in_install_path.record(name, digest, list_of_entry_stats)
+      InstalledCopyDigests.digest_of(install_path) { digest } if list_of_entry_stats
     end
 
     private def install_lib_path

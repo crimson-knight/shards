@@ -13,8 +13,8 @@ module Shards
   # local write access, which stays outside the threat model: a process that
   # can write the record can also write the tree.
   #
-  # Stats are taken on Unix only. On Windows `EntryStat.list_for` returns nil
-  # and every caller hashes the tree instead.
+  # Stats are taken on Unix only; on Windows every caller hashes the tree
+  # instead.
   struct EntryStat
     include JSON::Serializable
 
@@ -43,20 +43,31 @@ module Shards
         modified_seconds == other.modified_seconds && modified_nanoseconds == other.modified_nanoseconds
     end
 
-    # The stats of each `{relative path, full path}` entry, in the order
-    # given, or nil when this platform keeps no stats or an entry is gone.
-    def self.list_for(list_of_entries : Array({String, String})) : Array(EntryStat)?
-      {% if flag?(:win32) %}
-        nil
-      {% else %}
-        list_of_stats = Array(EntryStat).new(list_of_entries.size)
-        list_of_entries.each do |relative_path, full_path|
-          stat = of(relative_path, full_path)
-          return nil unless stat
-          list_of_stats << stat
-        end
-        list_of_stats
-      {% end %}
+    # The bits of `st_mode` this class reads, the same on every Unix.
+    FILE_TYPE_MASK = 0o170000_u16
+    DIRECTORY_TYPE = 0o040000_u16
+    REGULAR_TYPE   = 0o100000_u16
+    SYMLINK_TYPE   = 0o120000_u16
+    OWNER_EXECUTE  = 0o000100_u16
+
+    # A directory, never a symlink to one.
+    def directory? : Bool
+      mode & FILE_TYPE_MASK == DIRECTORY_TYPE
+    end
+
+    # A regular file, never a symlink to one.
+    def regular_file? : Bool
+      mode & FILE_TYPE_MASK == REGULAR_TYPE
+    end
+
+    # A symlink, whatever it points at.
+    def symlink? : Bool
+      mode & FILE_TYPE_MASK == SYMLINK_TYPE
+    end
+
+    # The owner may execute the entry; this decides its Git-style mode in a digest.
+    def owner_execute? : Bool
+      mode & OWNER_EXECUTE != 0
     end
 
     {% unless flag?(:win32) %}
