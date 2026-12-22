@@ -12,8 +12,16 @@ within the same tick as the recorded stats keeps all of them; that needs
 local write access, which stays outside the threat model: a process that
 can write the record can also write the tree.
 
-Stats are taken on Unix only. On Windows `EntryStat.list_for` returns nil
-and every caller hashes the tree instead.
+Stats are taken on Unix only; on Windows every caller hashes the tree
+instead.
+
+## Constants
+
+- `DIRECTORY_TYPE` = `16384_u16`
+- `FILE_TYPE_MASK` = `61440_u16` -- The bits of `st_mode` this class reads, the same on every Unix.
+- `OWNER_EXECUTE` = `64_u16`
+- `REGULAR_TYPE` = `32768_u16`
+- `SYMLINK_TYPE` = `40960_u16`
 
 ## Constructors
 
@@ -24,11 +32,6 @@ and every caller hashes the tree instead.
 ### `new(*, __pull_for_json_serializable pull : JSON::PullParser)`
 
 ## Class Methods
-
-### `list_for(list_of_entries : Array(Tuple(String, String))) : Array(EntryStat) | Nil`
-
-The stats of each `{relative path, full path}` entry, in the order
-given, or nil when this platform keeps no stats or an entry is gone.
 
 ### `of(relative_path : String, full_path : String) : EntryStat | Nil`
 
@@ -42,6 +45,10 @@ or nil when it is missing.
 ### `changed_nanoseconds`
 
 ### `changed_seconds`
+
+### `directory?`
+
+A directory, never a symlink to one.
 
 ### `hash(hasher)`
 
@@ -57,9 +64,17 @@ The file type and permission bits (`st_mode`); 16 bits on every Unix.
 
 ### `modified_seconds`
 
+### `owner_execute?`
+
+The owner may execute the entry; this decides its Git-style mode in a digest.
+
 ### `path`
 
 The entry's path relative to the tree root, with `/` separators.
+
+### `regular_file?`
+
+A regular file, never a symlink to one.
 
 ### `same_file_as?(other : EntryStat) : Bool`
 
@@ -67,4 +82,8 @@ True when *other* has the same inode, size and modification time: the
 same file, even once a rename moved its status-change time.
 
 ### `size`
+
+### `symlink?`
+
+A symlink, whatever it points at.
 

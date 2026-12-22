@@ -2331,7 +2331,10 @@ long-running process (the compliance MCP server) never reports a digest
 older than the copy.</p>
 <p>Before any script runs, a copy changes only when Minecart writes or
 removes it: <code><a href="../Shards/Package.html#install-instance-method">Package#install</a></code> forgets the digest of the copy it writes,
-and a removed copy reads as missing before its digest is looked up. Once a
+and a removed copy reads as missing before its digest is looked up. For a
+Git source whose copy's stats it just recorded (never on Windows, nor once
+a dependency script has run in this <code>lib/</code>), it then remembers the digest
+the tree store verified for the tree it copied. Once a
 dependency's script starts, nothing is remembered for the rest of the
 install (<code><a href="../Shards/InstalledCopyDigests.html#stop_remembering%3ANil-class-method">.stop_remembering</a></code>): the script can reach every installed copy
 through the shared <code>lib</code> link, and a process it leaves behind can keep
@@ -2362,7 +2365,7 @@ writing after it exits, so every later check hashes afresh.</p>
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L15" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L18" target="_blank">
         installed_copy_digests.cr
       </a>
     
@@ -2479,7 +2482,7 @@ read under another.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L64" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L67" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2502,7 +2505,7 @@ remembers it.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L76" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2524,7 +2527,7 @@ written that copy.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L98" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L101" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2546,7 +2549,7 @@ outermost block ends. Raises <code><a href="../Shards/Error.html">Error</a></cod
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L33" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L36" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2567,7 +2570,7 @@ outermost block ends. Raises <code><a href="../Shards/Error.html">Error</a></cod
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L91" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L94" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2589,7 +2592,7 @@ started in it.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L55" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L58" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2611,7 +2614,7 @@ open scope, before a dependency's script starts.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L108" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_digests.cr#L111" target="_blank">View source</a>]
         
       </div>
     </div>

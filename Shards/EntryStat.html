@@ -2337,8 +2337,8 @@ held when the stats were taken. On a file system with coarse timestamps
 within the same tick as the recorded stats keeps all of them; that needs
 local write access, which stays outside the threat model: a process that
 can write the record can also write the tree.</p>
-<p>Stats are taken on Unix only. On Windows <code><a href="../Shards/EntryStat.html#list_for%28list_of_entries%3AArray%28Tuple%28String%2CString%29%29%29%3AArray%28EntryStat%29%7CNil-class-method">EntryStat.list_for</a></code> returns nil
-and every caller hashes the tree instead.</p>
+<p>Stats are taken on Unix only; on Windows every caller hashes the tree
+instead.</p>
 
 
 
@@ -2388,6 +2388,49 @@ and every caller hashes the tree instead.</p>
 
 
 
+  
+    <h2>
+      <a id="constant-summary" class="anchor" href="#constant-summary">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+      Constant Summary
+    </h2>
+  
+  <dl>
+    
+      <dt class="entry-const" id="DIRECTORY_TYPE">
+        <strong>DIRECTORY_TYPE</strong> = <code><span class="n">16384_u16</span></code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="FILE_TYPE_MASK">
+        <strong>FILE_TYPE_MASK</strong> = <code><span class="n">61440_u16</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The bits of <code>st_mode</code> this class reads, the same on every Unix.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="OWNER_EXECUTE">
+        <strong>OWNER_EXECUTE</strong> = <code><span class="n">64_u16</span></code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="REGULAR_TYPE">
+        <strong>REGULAR_TYPE</strong> = <code><span class="n">32768_u16</span></code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="SYMLINK_TYPE">
+        <strong>SYMLINK_TYPE</strong> = <code><span class="n">40960_u16</span></code>
+      </dt>
+      
+    
+  </dl>
+
 
 
   
@@ -2431,13 +2474,6 @@ and every caller hashes the tree instead.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#list_for%28list_of_entries%3AArray%28Tuple%28String%2CString%29%29%29%3AArray%28EntryStat%29%7CNil-class-method" class="signature"><strong>.list_for</strong>(list_of_entries : Array(Tuple(String, String))) : Array(EntryStat) | Nil</a>
-        
-          <div class="summary"><p>The stats of each <code>{relative path, full path}</code> entry, in the order given, or nil when this platform keeps no stats or an entry is gone.</p></div>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#of%28relative_path%3AString%2Cfull_path%3AString%29%3AEntryStat%7CNil-class-method" class="signature"><strong>.of</strong>(relative_path : String, full_path : String) : EntryStat | Nil</a>
         
           <div class="summary"><p>The stats of the entry at <em>full_path</em>, without following a symlink, or nil when it is missing.</p></div>
@@ -2476,6 +2512,13 @@ and every caller hashes the tree instead.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#directory%3F%3ABool-instance-method" class="signature"><strong>#directory?</strong> : Bool</a>
+        
+          <div class="summary"><p>A directory, never a symlink to one.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#hash%28hasher%29-instance-method" class="signature"><strong>#hash</strong>(hasher)</a>
         
           <div class="summary"><p>See <code>Object#hash(hasher)</code></p></div>
@@ -2505,9 +2548,23 @@ and every caller hashes the tree instead.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#owner_execute%3F%3ABool-instance-method" class="signature"><strong>#owner_execute?</strong> : Bool</a>
+        
+          <div class="summary"><p>The owner may execute the entry; this decides its Git-style mode in a digest.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#path%3AString-instance-method" class="signature"><strong>#path</strong> : String</a>
         
           <div class="summary"><p>The entry's path relative to the tree root, with <code>/</code> separators.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#regular_file%3F%3ABool-instance-method" class="signature"><strong>#regular_file?</strong> : Bool</a>
+        
+          <div class="summary"><p>A regular file, never a symlink to one.</p></div>
         
       </li>
     
@@ -2520,6 +2577,13 @@ and every caller hashes the tree instead.</p>
     
       <li class="entry-summary">
         <a href="#size%3AUInt64-instance-method" class="signature"><strong>#size</strong> : UInt64</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#symlink%3F%3ABool-instance-method" class="signature"><strong>#symlink?</strong> : Bool</a>
+        
+          <div class="summary"><p>A symlink, whatever it points at.</p></div>
         
       </li>
     
@@ -2653,28 +2717,6 @@ and every caller hashes the tree instead.</p>
     Class Method Detail
   </h2>
   
-    <div class="entry-detail" id="list_for(list_of_entries:Array(Tuple(String,String))):Array(EntryStat)|Nil-class-method">
-      <div class="signature">
-        
-        def self.<strong>list_for</strong>(list_of_entries : Array(Tuple(String, String))) : Array(<a href="../Shards/EntryStat.html">EntryStat</a>) | Nil
-
-        <a class="method-permalink" href="#list_for%28list_of_entries%3AArray%28Tuple%28String%2CString%29%29%29%3AArray%28EntryStat%29%7CNil-class-method">#</a>
-      </div>
-      
-        <div class="doc">
-          
-          <p>The stats of each <code>{relative path, full path}</code> entry, in the order
-given, or nil when this platform keeps no stats or an entry is gone.</p>
-        </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L48" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
     <div class="entry-detail" id="of(relative_path:String,full_path:String):EntryStat|Nil-class-method">
       <div class="signature">
         
@@ -2692,7 +2734,7 @@ or nil when it is missing.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L62" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L73" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2753,6 +2795,27 @@ or nil when it is missing.</p>
       <div>
         
           [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L29" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="directory?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>directory?</strong> : Bool
+
+        <a class="method-permalink" href="#directory%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>A directory, never a symlink to one.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L54" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2849,6 +2912,27 @@ or nil when it is missing.</p>
       </div>
     </div>
   
+    <div class="entry-detail" id="owner_execute?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>owner_execute?</strong> : Bool
+
+        <a class="method-permalink" href="#owner_execute%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The owner may execute the entry; this decides its Git-style mode in a digest.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L69" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
     <div class="entry-detail" id="path:String-instance-method">
       <div class="signature">
         
@@ -2866,6 +2950,27 @@ or nil when it is missing.</p>
       <div>
         
           [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L22" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="regular_file?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>regular_file?</strong> : Bool
+
+        <a class="method-permalink" href="#regular_file%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>A regular file, never a symlink to one.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L59" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2904,6 +3009,27 @@ same file, even once a rename moved its status-change time.</p>
       <div>
         
           [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L24" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="symlink?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>symlink?</strong> : Bool
+
+        <a class="method-permalink" href="#symlink%3F%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>A symlink, whatever it points at.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/entry_stat.cr#L64" target="_blank">View source</a>]
         
       </div>
     </div>
