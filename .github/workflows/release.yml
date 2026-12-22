@@ -1,10 +1,14 @@
 name: Release
 
-# Builds and publishes a release when a tag is pushed.
+# Builds and publishes a release when a tag is pushed. A push to a
+# `release/**` branch builds the same binaries and publishes nothing, so a
+# build problem shows before the tag exists.
 # Usage: git tag v0.21.0-alpha.1 && git push origin v0.21.0-alpha.1
 
 on:
   push:
+    branches:
+      - "release/**"
     tags:
       - "v*"
 
@@ -41,8 +45,19 @@ jobs:
       - name: Verify vendored dependency pins
         run: crystal run scripts/verify_vendored_dependencies.cr
 
+      # The install-crystal action points pkg-config at the runner's
+      # openssl@1.1, which most Macs lack. OpenSSL 3 goes into the binary, so
+      # it runs on a Mac without Homebrew.
+      - name: Link OpenSSL 3 into the macOS binary
+        if: runner.os == 'macOS'
+        run: ./scripts/stage_static_openssl.sh "$(brew --prefix openssl@3)" "$RUNNER_TEMP/static-openssl" >> "$GITHUB_ENV"
+
       - name: Build release binary
         run: make bin/minecart bin/shards-alpha release=1
+
+      - name: Check that the macOS binaries link only system libraries
+        if: runner.os == 'macOS'
+        run: ./scripts/check_macos_binary_links.sh bin/minecart bin/shards-alpha
 
       - name: Package binary
         run: |
@@ -62,6 +77,7 @@ jobs:
 
   release:
     needs: build
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 
     steps:
