@@ -2337,11 +2337,10 @@ and only while no dependency script has ever run in this install
 directory (a script, or a process it leaves running, could rewrite both a
 copy and this file). The file itself keeps that fact: <code><a href="../Shards/Script.html#run%28path%2Ccommand%2Cscript_name%2Cdependency_name%2Cenv%3AHash%28String%2CString%7CNil%29%7CNil%3Dnil%29-class-method">Script.run</a></code> marks
 it before any dependency script starts, and nothing clears the mark.</p>
-<p>A record is written either right after a full hash, or right after
-Minecart copies a tree the store has just verified (the copy then holds
-exactly the store's bytes, with the store's digest). Changing an entry
-moves its status-change time or inode, which no unprivileged process can
-set back, so a stale record never matches; a process with local write
+<p>A record is written only right after a full hash of the copy, so the
+first install after the one that wrote a copy hashes it once. Changing an
+entry moves its status-change time or inode, which no unprivileged process
+can set back, so a stale record never matches; a process with local write
 access could rewrite the record itself, which stays outside the threat
 model like the cache.</p>
 <p>During an install (see <code><a href="../Shards/InstallScopedMemo.html">InstallScopedMemo</a></code>) the parsed file is kept with
@@ -2378,7 +2377,7 @@ the keeping; on Windows, which keeps no stats, every read parses the file.</p>
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L36" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L35" target="_blank">
         installed_copy_stats.cr
       </a>
     
@@ -2554,7 +2553,7 @@ the keeping; on Windows, which keeps no stats, every read parses the file.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L76" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L75" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2570,7 +2569,7 @@ the keeping; on Windows, which keeps no stats, every read parses the file.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L80" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L79" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2609,7 +2608,7 @@ as true, so a damaged record never lets stats vouch.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L86" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2653,7 +2652,7 @@ the copy changed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L125" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L131" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2669,7 +2668,7 @@ the copy changed.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L73" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L72" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2686,13 +2685,17 @@ the copy changed.</p>
           
           <p>Records <em>digest</em> for the copy of <em>name</em> with <em>list_of_entry_stats</em>, or
 drops its record when the platform keeps no stats.
-Nothing is recorded once a dependency script has run here.</p>
+Nothing is recorded once a dependency script has run here. A record only
+spares a later install a full hash, so one that cannot be saved (a
+read-only <code>lib/</code>, a full disk) is skipped, and the copy is hashed again
+next time. An older record left in its place vouches only for the entries
+it lists, as ever.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L112" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/installed_copy_stats.cr#L116" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2709,7 +2712,8 @@ Nothing is recorded once a dependency script has run here.</p>
           
           <p>Records, before a dependency script starts, that one has run here, and
 drops every copy record: the script, or a process it leaves running,
-can change any copy and this file. Stats never vouch here again.</p>
+can change any copy and this file. Stats never vouch here again. Raises
+when the mark cannot be saved, so no script starts without it.</p>
         </div>
       
       <br/>

@@ -2485,13 +2485,6 @@ project install path (one <code>..</code> per part of INSTALL_DIR).</p>
       </li>
     
       <li class="entry-summary">
-        <a href="#entry_stats%28path%3AString%29%3AArray%28EntryStat%29%7CNil-class-method" class="signature"><strong>.entry_stats</strong>(path : String) : Array(EntryStat) | Nil</a>
-        
-          <div class="summary"><p>The stats of the entries <code><a href="../Shards/Checksum.html#compute%28path%3AString%29%3AString-class-method">.compute</a></code> hashes under <em>path</em>, sorted by path, without reading any of them; nil where the platform keeps no stats.</p></div>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#legacy%3F%28checksum%3AString%29%3ABool-class-method" class="signature"><strong>.legacy?</strong>(checksum : String) : Bool</a>
         
           <div class="summary"><p>True for an entry an earlier Minecart wrote (<code>git-tree:</code> or v1 <code>sha256:</code>).</p></div>
@@ -2572,7 +2565,7 @@ installed copy that also holds postinstall output.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L91" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L85" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2594,7 +2587,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L102" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L96" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2615,7 +2608,7 @@ lock entry written by an earlier Minecart can still be verified.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L204" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L198" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2654,7 +2647,7 @@ written while it is hashed no longer matches its recorded stat.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L212" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L206" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2678,7 +2671,7 @@ skipped here too. Always false on a platform that keeps no stats.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L68" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L62" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2699,29 +2692,7 @@ skipped here too. Always false on a platform that keeps no stats.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L83" target="_blank">View source</a>]
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="entry_stats(path:String):Array(EntryStat)|Nil-class-method">
-      <div class="signature">
-        
-        def self.<strong>entry_stats</strong>(path : String) : Array(<a href="../Shards/EntryStat.html">EntryStat</a>) | Nil
-
-        <a class="method-permalink" href="#entry_stats%28path%3AString%29%3AArray%28EntryStat%29%7CNil-class-method">#</a>
-      </div>
-      
-        <div class="doc">
-          
-          <p>The stats of the entries <code><a href="../Shards/Checksum.html#compute%28path%3AString%29%3AString-class-method">.compute</a></code> hashes under <em>path</em>, sorted by path,
-without reading any of them; nil where the platform keeps no stats.</p>
-        </div>
-      
-      <br/>
-      <div>
-        
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L60" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L77" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2742,7 +2713,7 @@ without reading any of them; nil where the platform keeps no stats.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L221" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L215" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2758,7 +2729,7 @@ without reading any of them; nil where the platform keeps no stats.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L216" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L210" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2774,7 +2745,7 @@ without reading any of them; nil where the platform keeps no stats.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L208" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/checksum.cr#L202" target="_blank">View source</a>]
         
       </div>
     </div>
