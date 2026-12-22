@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The macOS release binary carries OpenSSL 3 instead of loading Homebrew's openssl@1.1, so it starts on a Mac without Homebrew. Upgrade: nothing to do.
+- The macOS release binary carries OpenSSL 3 instead of loading Homebrew's openssl@1.1, so it starts on a Mac without Homebrew. On such a Mac `minecart audit` needs `SSL_CERT_FILE=/etc/ssl/cert.pem` (#66). Upgrade: nothing to do.
 
 ## Minecart 2025.11.25.12 (2026-12-21)
 
