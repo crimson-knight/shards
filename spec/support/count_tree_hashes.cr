@@ -31,3 +31,16 @@ module Shards::Checksum
     previous_def
   end
 end
+
+{% unless flag?(:win32) %}
+  # Counts the `lstat` calls behind entry stats, so a spec can tell a walk that
+  # reads each entry once from one that asks again.
+  struct Shards::EntryStat
+    class_property count_of_lstats = 0_u32
+
+    def self.of(relative_path : String, full_path : String) : EntryStat?
+      @@count_of_lstats += 1
+      previous_def
+    end
+  end
+{% end %}

@@ -110,6 +110,35 @@ module Shards
       end
 
       {% unless flag?(:win32) %}
+        it "walks a fresh copy once in the install that wrote it, and again once a script started" do
+          InstalledCopyDigests.remember_during do
+            package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+            package.install
+            Checksum.list_of_stat_compared_paths.clear
+
+            2.times { package.computed_checksum.should eq(package.pristine_checksum) }
+            Checksum.list_of_stat_compared_paths.should_not contain(package.install_path)
+
+            Checksum.count_of_tree_hashes = 0_u32
+            InstalledCopyDigests.stop_remembering
+            package.computed_checksum
+            Checksum.count_of_tree_hashes.should eq(1)
+          end
+        end
+
+        it "hashes a fresh copy in full when a script has run in this lib before" do
+          InstalledCopyDigests.remember_during do
+            Dir.mkdir_p(install_path)
+            InstalledCopyStats.in_install_path.record_that_a_dependency_script_runs
+            package = Package.new("repo", git_resolver("repo"), version "0.1.2")
+            package.install
+            Checksum.count_of_tree_hashes = 0_u32
+
+            package.computed_checksum.should eq(package.pristine_checksum)
+            Checksum.count_of_tree_hashes.should eq(1)
+          end
+        end
+
         it "reads an unchanged copy's digest from its record in the next install" do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
           InstalledCopyDigests.remember_during { package.install }
@@ -394,9 +423,13 @@ module Shards
         InstalledCopyDigests.remember_during do
           package = Package.new("repo", git_resolver("repo"), version "0.1.2")
           package.install
-          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          # The copy came from a tree the store verified and its stats were
+          # just recorded, so its digest is remembered from the start. Windows
+          # keeps no stats and hashes the copy at the first check.
+          InstalledCopyDigests.remembered?(package.install_path).should eq({{ !flag?(:win32) }})
 
           digest_after_install = package.computed_checksum.should_not be_nil
+          digest_after_install.should eq(Checksum.compute(package.install_path))
           InstalledCopyDigests.remembered?(package.install_path).should be_true
           # No script ran and Minecart did not write the copy, so the
           # remembered digest is what the checks read.
@@ -405,8 +438,9 @@ module Shards
           package.compute_checksum.should eq(digest_after_install)
 
           package.install
-          InstalledCopyDigests.remembered?(package.install_path).should be_false
+          File.exists?(install_path("repo", "edited.txt")).should be_false
           package.computed_checksum.should eq(digest_after_install)
+          Checksum.compute(package.install_path).should eq(digest_after_install)
         end
       end
 

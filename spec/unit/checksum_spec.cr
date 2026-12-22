@@ -1,5 +1,6 @@
 require "./spec_helper"
 require "../../src/checksum"
+require "../support/count_tree_hashes"
 
 module Shards
   describe Checksum do
@@ -265,6 +266,46 @@ module Shards
             Checksum.compute(path).should eq(digest)
             Checksum.entry_paths(path).should eq(["file.txt"])
           ensure
+            Shards::Helpers.rm_rf(path)
+          end
+        end
+      {% end %}
+
+      {% unless flag?(:win32) %}
+        it "reads each entry's kind, mode and stats with one lstat" do
+          path = File.tempname("checksum", "test")
+          Dir.mkdir_p(File.join(path, "src"))
+          begin
+            File.write(File.join(path, "src", "one.cr"), "one")
+            File.write(File.join(path, "run"), "two")
+            File.chmod(File.join(path, "run"), 0o755)
+            File.symlink("run", File.join(path, "link"))
+            EntryStat.count_of_lstats = 0_u32
+
+            tree = Checksum.compute_with_stats(path)
+
+            # link, run, src, src/one.cr
+            EntryStat.count_of_lstats.should eq(4)
+            tree.list_of_entry_paths.should eq(["link", "run", "src/one.cr"])
+            EntryStat.count_of_lstats = 0_u32
+            Checksum.entries_unchanged?(path, tree.list_of_entry_stats.not_nil!).should be_true
+            EntryStat.count_of_lstats.should eq(4)
+          ensure
+            Shards::Helpers.rm_rf(path)
+          end
+        end
+
+        it "raises for a directory it may list but not search, instead of leaving its entries out" do
+          path = File.tempname("checksum", "test")
+          closed = File.join(path, "closed")
+          Dir.mkdir_p(closed)
+          begin
+            File.write(File.join(closed, "file.cr"), "content")
+            File.chmod(closed, 0o444)
+
+            expect_raises(File::AccessDeniedError) { Checksum.compute(path) }
+          ensure
+            File.chmod(closed, 0o755)
             Shards::Helpers.rm_rf(path)
           end
         end

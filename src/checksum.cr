@@ -36,7 +36,7 @@ module Shards
 
     # The current (`sha256-v2:`) digest of the source tree at *path*.
     def self.compute(path : String) : String
-      digest_entries(collect_entries(path))
+      digest_entries(sorted_entries(path))
     end
 
     # A tree's `sha256-v2:` digest, the relative paths it hashed (sorted),
@@ -51,15 +51,14 @@ module Shards
     # their stats. Each stat is taken before the entry is read, so an entry
     # written while it is hashed no longer matches its recorded stat.
     def self.compute_with_stats(path : String) : TreeDigest
-      list_of_entries = collect_entries(path).sort_by!(&.[0])
-      list_of_stats = EntryStat.list_for(list_of_entries)
-      TreeDigest.new(digest_entries(list_of_entries), list_of_entries.map(&.[0]), list_of_stats)
+      list_of_entries = sorted_entries(path)
+      TreeDigest.new(digest_entries(list_of_entries), list_of_entries.map(&.relative_path), stats_of(list_of_entries))
     end
 
     # The stats of the entries `compute` hashes under *path*, sorted by path,
     # without reading any of them; nil where the platform keeps no stats.
     def self.entry_stats(path : String) : Array(EntryStat)?
-      EntryStat.list_for(collect_entries(path).sort_by!(&.[0]))
+      stats_of(sorted_entries(path))
     end
 
     # True when the tree at *path* holds exactly the entries of
@@ -70,13 +69,11 @@ module Shards
       {% if flag?(:win32) %}
         false
       {% else %}
-        list_of_entries = collect_entries(path).sort_by!(&.[0])
+        list_of_entries = sorted_entries(path)
         return false unless list_of_entries.size == list_of_stats.size
 
-        list_of_entries.each_with_index do |(relative_path, full_path), index|
-          recorded = list_of_stats[index]
-          return false unless recorded.path == relative_path
-          return false unless EntryStat.of(relative_path, full_path) == recorded
+        list_of_entries.each_with_index do |entry, index|
+          return false unless entry.stat == list_of_stats[index]
         end
         true
       {% end %}
@@ -84,7 +81,7 @@ module Shards
 
     # The relative paths `compute` hashes under *path*.
     def self.entry_paths(path : String) : Array(String)
-      collect_entries(path).map(&.[0])
+      collect_entries(path).map(&.relative_path)
     end
 
     # The `sha256-v2:` digest of just *list_of_relative_paths* under *path*,
@@ -92,9 +89,11 @@ module Shards
     # fresh checkout tells whether every source file is unchanged in an
     # installed copy that also holds postinstall output.
     def self.compute_entries(path : String, list_of_relative_paths : Array(String)) : String?
-      list_of_entries = list_of_relative_paths.map { |relative_path| {relative_path, File.join(path, relative_path)} }
-      return nil unless list_of_entries.all? { |_, full_path| hashable_entry?(full_path) }
-
+      list_of_entries = list_of_relative_paths.sort.map do |relative_path|
+        entry = TreeEntry.at(relative_path, File.join(path, relative_path))
+        return nil unless entry && (entry.symlink? || entry.regular_file?)
+        entry
+      end
       digest_entries(list_of_entries)
     end
 
@@ -104,26 +103,80 @@ module Shards
       legacy_digest(path, collect_legacy_files(path))
     end
 
-    private def self.hashable_entry?(full_path : String) : Bool
-      info = File.info?(full_path, follow_symlinks: false)
-      !info.nil? && (info.symlink? || info.file?)
+    # One entry of a tree with what a single `lstat` said about it when the
+    # tree was walked. Everything Minecart asks about the entry later (its
+    # kind, its mode, its recorded stats) is read from there.
+    private struct TreeEntry
+      getter relative_path : String
+      getter full_path : String
+
+      {% if flag?(:win32) %}
+        def initialize(@relative_path : String, @full_path : String, @info : File::Info)
+        end
+
+        # The entry at *full_path*, or nil when it is missing.
+        def self.at(relative_path : String, full_path : String) : TreeEntry?
+          info = File.info?(full_path, follow_symlinks: false)
+          info ? new(relative_path, full_path, info) : nil
+        end
+
+        delegate symlink?, directory?, to: @info
+
+        def regular_file? : Bool
+          @info.file?
+        end
+
+        def owner_execute? : Bool
+          @info.permissions.owner_execute?
+        end
+      {% else %}
+        getter stat : EntryStat
+
+        def initialize(@relative_path : String, @full_path : String, @stat : EntryStat)
+        end
+
+        # The entry at *full_path*, or nil when it is missing. Any other
+        # failure (a directory that cannot be searched) raises, so an entry
+        # that cannot be read is never left out of a digest.
+        def self.at(relative_path : String, full_path : String) : TreeEntry?
+          stat = EntryStat.of(relative_path, full_path)
+          if stat.nil? && File.info?(full_path, follow_symlinks: false)
+            stat = EntryStat.of(relative_path, full_path)
+          end
+          stat ? new(relative_path, full_path, stat) : nil
+        end
+
+        delegate symlink?, directory?, regular_file?, owner_execute?, to: @stat
+      {% end %}
     end
 
-    private def self.digest_entries(list_of_entries : Array({String, String})) : String
+    private def self.stats_of(list_of_entries : Array(TreeEntry)) : Array(EntryStat)?
+      {% if flag?(:win32) %}
+        nil
+      {% else %}
+        list_of_entries.map(&.stat)
+      {% end %}
+    end
+
+    private def self.sorted_entries(path : String) : Array(TreeEntry)
+      collect_entries(path).sort_by!(&.relative_path)
+    end
+
+    # The digest of *list_of_entries*, sorted by relative path.
+    private def self.digest_entries(list_of_entries : Array(TreeEntry)) : String
       digest = SHA256Digest.new
-      list_of_entries.sort_by(&.[0]).each do |relative_path, full_path|
-        info = File.info(full_path, follow_symlinks: false)
-        if info.symlink?
+      list_of_entries.each do |entry|
+        if entry.symlink?
           entry_mode = SYMLINK_MODE
-          content = File.readlink(full_path)
+          content = File.readlink(entry.full_path)
         else
-          entry_mode = info.permissions.owner_execute? ? EXECUTABLE_FILE_MODE : REGULAR_FILE_MODE
-          content = File.read(full_path)
+          entry_mode = entry.owner_execute? ? EXECUTABLE_FILE_MODE : REGULAR_FILE_MODE
+          content = File.read(entry.full_path)
         end
         # Hash: mode + NUL + relative_path + NUL + byte size + NUL + content
         digest.update(entry_mode)
         digest.update("\0")
-        digest.update(relative_path)
+        digest.update(entry.relative_path)
         digest.update("\0")
         digest.update(content.bytesize.to_s)
         digest.update("\0")
@@ -169,27 +222,24 @@ module Shards
       legacy_sha256?(checksum) || checksum.starts_with?(LEGACY_GIT_TREE_PREFIX)
     end
 
-    # Returns {relative path, full path} for every file and symlink under
-    # *base_path*. Symlinked directories are entries, never descended into.
-    private def self.collect_entries(base_path : String, prefix : String = "") : Array({String, String})
-      list_of_entries = [] of {String, String}
+    # Every file and symlink under *base_path*, each read with one `lstat`.
+    # Symlinked directories are entries, never descended into.
+    private def self.collect_entries(base_path : String, prefix : String = "") : Array(TreeEntry)
+      list_of_entries = [] of TreeEntry
 
-      Dir.each_child(base_path) do |entry|
-        relative = prefix.empty? ? entry : File.join(prefix, entry)
-        full = File.join(base_path, entry)
+      Dir.each_child(base_path) do |name|
+        relative = prefix.empty? ? name : File.join(prefix, name)
+        entry = TreeEntry.at(relative, File.join(base_path, name))
+        next unless entry
 
-        # One lstat per entry: a symlink is an entry, never followed.
-        info = File.info?(full, follow_symlinks: false)
-        next unless info
-
-        if info.symlink?
-          next if prefix.empty? && entry == INSTALL_DIR && File.readlink(full) == INSTALLED_LIB_LINK_TARGET
-          list_of_entries << {relative, full}
-        elsif info.directory?
-          next if prefix.empty? && EXCLUDED_DIRS.includes?(entry)
-          list_of_entries.concat(collect_entries(full, relative))
-        elsif info.file?
-          list_of_entries << {relative, full}
+        if entry.symlink?
+          next if prefix.empty? && name == INSTALL_DIR && File.readlink(entry.full_path) == INSTALLED_LIB_LINK_TARGET
+          list_of_entries << entry
+        elsif entry.directory?
+          next if prefix.empty? && EXCLUDED_DIRS.includes?(name)
+          list_of_entries.concat(collect_entries(entry.full_path, relative))
+        elsif entry.regular_file?
+          list_of_entries << entry
         end
       end
 
