@@ -1,8 +1,8 @@
 name: Release
 
 # Builds and publishes a release when a tag is pushed. A push to a
-# `release/**` branch builds the same binaries and publishes nothing, so a
-# build problem shows before the tag exists.
+# `release/**` branch and a manual run build the same binaries and publish
+# nothing, so a build problem shows before the tag exists.
 # Usage: git tag v0.21.0-alpha.1 && git push origin v0.21.0-alpha.1
 
 on:
@@ -11,6 +11,7 @@ on:
       - "release/**"
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -65,6 +66,7 @@ jobs:
           cp bin/minecart dist/
           cp bin/shards-alpha dist/
           cp LICENSE dist/
+          if [ "$RUNNER_OS" = macOS ]; then cp "$RUNNER_TEMP/static-openssl/LICENSE.txt" dist/LICENSE-OpenSSL.txt; fi
           cp man/shards.1 dist/ 2>/dev/null || true
           cp man/shard.yml.5 dist/ 2>/dev/null || true
           cd dist && tar czf ../${{ matrix.artifact }}.tar.gz *
@@ -77,7 +79,7 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 
     steps:
