@@ -13,7 +13,7 @@ passed=0 failed=0
 cd "$scratch"
 
 mkdir tools
-printf '#!/bin/sh\nshift\ncat "$1"\n' > tools/otool
+printf '#!/bin/sh\nshift\n[ -f "$1" ] || { echo "no file $1" >&2; exit 1; }\ncat "$1"\n' > tools/otool
 chmod +x tools/otool
 
 # expect NAME STATUS EXPECTED_OUTPUT COMMAND...: compares the command's exit
@@ -55,6 +55,7 @@ expect "a library found at run time" 1 $'relative links libraries macOS does not
 expect "a binary without links" 1 "nothing is not a macOS binary" "$check" nothing
 expect "a shell script" 1 "script is not a macOS binary" "$check" script
 expect "an empty file" 1 "empty is not a macOS binary" "$check" empty
+expect "a missing file" 1 $'no file missing\nmissing is not a macOS binary' "$check" missing
 expect "a bad file before a good one" 1 "script is not a macOS binary" "$check" script system
 expect "no argument" 64 "usage: $check BINARY..." "$check"
 
@@ -67,13 +68,16 @@ for library in libssl libcrypto; do
   printf 'prefix=/x\nlibdir=${prefix}/lib\nVersion: 3.5.10\nLibs: -L${libdir}\n' > "openssl/lib/pkgconfig/$library.pc"
 done
 
-for folder in staged 'a & b | c \ d'; do
+for folder in staged 'a&b|c\d'; do
   target="$scratch/$folder"
   expect "staging into '$folder'" 0 $'Staged OpenSSL 3.5.10\nPKG_CONFIG_PATH='"$target/lib/pkgconfig" "$stage" openssl "$target"
   expect "the libdir in '$folder'" 0 "libdir=$target/lib" grep '^libdir=' "$target/lib/pkgconfig/libcrypto.pc"
   expect "archives only in '$folder'" 0 $'libcrypto.a\nlibssl.a\npkgconfig' env LC_ALL=C ls "$target/lib"
   expect "the license in '$folder'" 0 "license" cat "$target/LICENSE.txt"
 done
+expect "a relative staging folder" 64 "$stage: STAGING_DIR is not an absolute path: staged" "$stage" openssl staged
+expect "a staging folder with a space" 64 "$stage: STAGING_DIR holds a space or a colon: $scratch/a b" "$stage" openssl "$scratch/a b"
+expect "a staging folder with a colon" 64 "$stage: STAGING_DIR holds a space or a colon: $scratch/a:b" "$stage" openssl "$scratch/a:b"
 expect "one argument" 64 "usage: $stage OPENSSL_PREFIX STAGING_DIR" "$stage" openssl
 
 # A missing archive stops the staging before it prints an environment line.

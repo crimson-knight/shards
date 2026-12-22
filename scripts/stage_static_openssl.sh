@@ -12,6 +12,13 @@ set -eu
 openssl_prefix=$1
 staging_dir=$2
 
+# The build splits pkg-config's output at spaces, and PKG_CONFIG_PATH at colons.
+case $staging_dir in
+  *[[:space:]:]*) echo "$0: STAGING_DIR holds a space or a colon: $staging_dir" >&2; exit 64 ;;
+  /*) ;;
+  *) echo "$0: STAGING_DIR is not an absolute path: $staging_dir" >&2; exit 64 ;;
+esac
+
 mkdir -p "$staging_dir/lib/pkgconfig"
 cp "$openssl_prefix/LICENSE.txt" "$staging_dir/LICENSE.txt"
 # In a sed replacement, `\`, `&` and the delimiter stand for themselves only
