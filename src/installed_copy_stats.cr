@@ -17,10 +17,9 @@ module Shards
   # copy and this file). The file itself keeps that fact: `Script.run` marks
   # it before any dependency script starts, and nothing clears the mark.
   #
-  # A record is written either right after a full hash, or right after
-  # Minecart copies a tree the store has just verified (the copy then holds
-  # exactly the store's bytes, with the store's digest). Changing an entry
-  # moves its status-change time or inode, which no unprivileged process can
+  # A record is written only right after a full hash of the copy, so the
+  # first install after the one that wrote a copy hashes it once. Changing an
+  # entry moves its status-change time or inode, which no unprivileged process can
   # set back, so a stale record never matches; a process with local write
   # access could rewrite the record itself, which stays outside the threat
   # model like the cache.

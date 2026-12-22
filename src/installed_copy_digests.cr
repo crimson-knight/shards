@@ -8,8 +8,8 @@ module Shards
   # Before any script runs, a copy changes only when Minecart writes or
   # removes it: `Package#install` forgets the digest of the copy it writes,
   # and a removed copy reads as missing before its digest is looked up. For a
-  # Git source whose copy's stats it just recorded (never on Windows, nor once
-  # a dependency script has run in this `lib/`), it then remembers the digest
+  # Git source (never on Windows, nor once a dependency script has run in
+  # this `lib/`), it then remembers the digest
   # the tree store verified for the tree it copied. Once a
   # dependency's script starts, nothing is remembered for the rest of the
   # install (`stop_remembering`): the script can reach every installed copy

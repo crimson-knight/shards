@@ -37,9 +37,11 @@ end
   # reads each entry once from one that asks again.
   struct Shards::EntryStat
     class_property count_of_lstats = 0_u32
+    class_getter list_of_stated_paths = [] of String
 
     def self.of(relative_path : String, full_path : String) : EntryStat?
       @@count_of_lstats += 1
+      @@list_of_stated_paths << full_path
       previous_def
     end
   end

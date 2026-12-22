@@ -245,7 +245,7 @@ module Shards
         ensure
           InstalledCopyDigests.forget(install_path)
         end
-        record_stats_of_fresh_copy(digest_of_copied_tree) if digest_of_copied_tree
+        remember_digest_of_fresh_copy(digest_of_copied_tree) if digest_of_copied_tree
       end
 
       Shards.info.installed[name] = self
@@ -253,16 +253,15 @@ module Shards
     end
 
     # The copy was just written from a tree the store verified, so it holds
-    # the store's bytes and digest (the `lib` link is not hashed). Recording
-    # its stats now spares the next install a full hash. This install keeps
-    # the digest itself until a script starts, so its first check does not
-    # walk again the entries just listed.
-    private def record_stats_of_fresh_copy(digest : String) : Nil
-      return unless stats_may_vouch?
-
-      list_of_entry_stats = Checksum.entry_stats(install_path)
-      InstalledCopyStats.in_install_path.record(name, digest, list_of_entry_stats)
-      InstalledCopyDigests.digest_of(install_path) { digest } if list_of_entry_stats
+    # the store's bytes and digest (the `lib` link is not hashed). This
+    # install keeps that digest until a script starts. No stats are recorded:
+    # listing every entry of a fresh clone costs about as much as the clone,
+    # and a copy without a record is hashed in full by the next install, which
+    # then records its stats.
+    private def remember_digest_of_fresh_copy(digest : String) : Nil
+      {% unless flag?(:win32) %}
+        InstalledCopyDigests.digest_of(install_path) { digest } if stats_may_vouch?
+      {% end %}
     end
 
     private def install_lib_path
