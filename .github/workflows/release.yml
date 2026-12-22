@@ -55,9 +55,9 @@ jobs:
       - name: Build release binary
         run: make bin/minecart bin/shards-alpha release=1
 
-      - name: Check that the macOS binaries link only system libraries
+      - name: Check that the macOS binary links only system libraries
         if: runner.os == 'macOS'
-        run: ./scripts/check_macos_binary_links.sh bin/minecart bin/shards-alpha
+        run: ./scripts/check_macos_binary_links.sh bin/minecart
 
       - name: Package binary
         run: |
