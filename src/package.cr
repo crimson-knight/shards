@@ -254,10 +254,10 @@ module Shards
 
     # The copy was just written from a tree the store verified, so it holds
     # the store's bytes and digest (the `lib` link is not hashed). This
-    # install keeps that digest until a script starts. No stats are recorded:
-    # listing every entry of a fresh clone costs about as much as the clone,
-    # and a copy without a record is hashed in full by the next install, which
-    # then records its stats.
+    # install keeps that digest until a script starts. No stats are recorded,
+    # because reading them takes a walk over every entry of the fresh clone. A
+    # copy without a record is hashed in full by the next install that checks
+    # it, which records its stats when they may vouch (see `#stats_may_vouch?`).
     private def remember_digest_of_fresh_copy(digest : String) : Nil
       {% unless flag?(:win32) %}
         InstalledCopyDigests.digest_of(install_path) { digest } if stats_may_vouch?
