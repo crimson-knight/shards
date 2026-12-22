@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The macOS release binary carries OpenSSL 3 instead of loading Homebrew's openssl@1.1, so it starts on a Mac without Homebrew; OpenSSL's license is in the archive (#67). Upgrade: on a Mac without Homebrew's openssl@3, set `SSL_CERT_FILE=/etc/ssl/cert.pem` for `minecart audit`, also when openssl@1.1 is installed (#66). Elsewhere nothing to do.
+
 ## Minecart 2025.11.25.12 (2026-12-21)
 
 - `minecart install` hashes each installed copy once per install and reuses that digest until a dependency's script starts; from then on every check hashes afresh, as before (#47, #50). On the standard Amber V2 app lock (amber 2.0.0-beta.23, grant 0.32.1, asset_pipeline 0.44.2) a cold install retires 67% fewer instructions (179 G to 59 G) and uses 17% less CPU time. Upgrade: nothing to do.
