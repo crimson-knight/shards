@@ -11,6 +11,10 @@ module Shards
   module Commands
     class Install < Command
       def run
+        with_cache_tree_limits { install_dependencies }
+      end
+
+      private def install_dependencies : Nil
         # Each installed copy is hashed once for the whole install, and again
         # only after Minecart rewrites it or a script runs.
         InstalledCopyDigests.remember_during do

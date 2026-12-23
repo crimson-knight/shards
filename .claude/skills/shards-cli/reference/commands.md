@@ -87,6 +87,16 @@ Remove unused dependencies from `lib/`. Also cleans up AI docs for removed shard
 shards prune
 ```
 
+## shards cache
+
+Show the size of the source trees kept in the cache, or remove them.
+
+```
+shards cache [status|clear]
+```
+
+Any other argument or option is an error, and nothing is removed.
+
 ## shards init
 
 Generate a new `shard.yml`.

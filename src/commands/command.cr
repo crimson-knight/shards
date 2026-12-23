@@ -5,6 +5,7 @@ require "../policy"
 require "../policy_checker"
 require "../policy_report"
 require "../pinning"
+require "../remove_unused_trees"
 
 module Shards
   abstract class Command
@@ -132,6 +133,22 @@ module Shards
 
       if report.has_errors?
         raise Error.new("Policy violations found. Use 'minecart policy check' for details.")
+      end
+    end
+
+    # Yields to the command, then removes the source trees in the cache that are
+    # past their limits, also when the command itself used none of them (only
+    # path dependencies). Wrong limits fail before the command starts. A nested
+    # install leaves the pass to the project's own run, which may still use the
+    # trees; a tree it adds makes that pass due.
+    protected def with_cache_tree_limits(& : ->) : Nil
+      max_days = Shards.cache_trees_max_days
+      max_bytes = Shards.cache_trees_max_bytes
+      yield
+      return if Shards.nested_install?
+
+      if store = TreeStore.in_existing_cache
+        RemoveUnusedTrees.new(store, max_days, max_bytes).perform
       end
     end
 

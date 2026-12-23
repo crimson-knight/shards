@@ -46,6 +46,15 @@ to run *shards install* before.
 +
 All _<build_options>_ following the command are delegated to *crystal build*.
 
+*cache* [status|clear]::
+Shows how many source trees Minecart keeps in the cache, their size and their
+limits (see *SHARDS_CACHE_TREES_MAX_DAYS* and *SHARDS_CACHE_TREES_MAX_MB*).
++
+*cache clear* removes every source tree that no Minecart process is using. The
+next install extracts what it needs again from the Git mirrors in the cache.
++
+Any other argument or option is an error, and nothing is removed.
+
 *check*::
 Verifies that all dependencies are installed and requirements are satisfied.
 +
@@ -155,6 +164,21 @@ Defines the cache location. In this folder, shards stores local copies of remote
 repositories.
 Defaults to _.cache/shards_ in the home directory (_$XDG_CACHE_HOME_ or _$HOME_)
 or the current directory.
+
+SHARDS_CACHE_TREES_MAX_DAYS::
+After an *install* or *update*, Minecart removes each source tree in the cache
+that no install used for this many days. Defaults to _30_. With _0_, only the
+trees of the current install stay.
+
+SHARDS_CACHE_TREES_MAX_MB::
+After an *install* or *update*, Minecart removes the least recently used source
+trees while all of them together take more than this many megabytes (millions of
+bytes). Defaults to _5000_. With _0_, only the trees of the current install stay.
++
+Both limits are applied once a day, and after an install that added a tree; with
+_0_, after every install. An install that uses none of these trees, such as one
+with path dependencies only, applies them too. The trees of the current install,
+and those another process is using, always stay.
 
 SHARDS_INSTALL_PATH::
 Defines the location where dependencies are installed.

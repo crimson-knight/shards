@@ -70,6 +70,17 @@ to run \fBshards install\fP before.
 All \fI<build_options>\fP following the command are delegated to \fBcrystal build\fP.
 .RE
 .sp
+\fBcache\fP [status|clear]
+.RS 4
+Shows how many source trees Minecart keeps in the cache, their size and their
+limits (see \fBSHARDS_CACHE_TREES_MAX_DAYS\fP and \fBSHARDS_CACHE_TREES_MAX_MB\fP).
+.sp
+\fBcache clear\fP removes every source tree that no Minecart process is using. The
+next install extracts what it needs again from the Git mirrors in the cache.
+.sp
+Any other argument or option is an error, and nothing is removed.
+.RE
+.sp
 \fBcheck\fP
 .RS 4
 Verifies that all dependencies are installed and requirements are satisfied.
@@ -238,6 +249,25 @@ Defines the cache location. In this folder, shards stores local copies of remote
 repositories.
 Defaults to \fI.cache/shards\fP in the home directory (\fI$XDG_CACHE_HOME\fP or \fI$HOME\fP)
 or the current directory.
+.RE
+.sp
+SHARDS_CACHE_TREES_MAX_DAYS
+.RS 4
+After an \fBinstall\fP or \fBupdate\fP, Minecart removes each source tree in the cache
+that no install used for this many days. Defaults to \fI30\fP. With \fI0\fP, only the
+trees of the current install stay.
+.RE
+.sp
+SHARDS_CACHE_TREES_MAX_MB
+.RS 4
+After an \fBinstall\fP or \fBupdate\fP, Minecart removes the least recently used source
+trees while all of them together take more than this many megabytes (millions of
+bytes). Defaults to \fI5000\fP. With \fI0\fP, only the trees of the current install stay.
+.sp
+Both limits are applied once a day, and after an install that added a tree; with
+\fI0\fP, after every install. An install that uses none of these trees, such as one
+with path dependencies only, applies them too. The trees of the current install,
+and those another process is using, always stay.
 .RE
 .sp
 SHARDS_INSTALL_PATH
