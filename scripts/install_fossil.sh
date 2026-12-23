@@ -35,7 +35,7 @@ else
   echo "$digest  micromamba.exe" | shasum -a 256 -c -
 fi
 chmod +x micromamba.exe
-MAMBA_ROOT_PREFIX="$PWD/packages" ./micromamba.exe create --yes --quiet --prefix "$PWD/env" --file "$lock"
+MAMBA_ROOT_PREFIX="$PWD/packages" ./micromamba.exe create --yes --prefix "$PWD/env" --file "$lock"
 if [ "$platform" = win-64 ]; then
   # Windows looks for a program's libraries in its own folder first.
   cp env/Library/bin/*.dll env/Scripts/
