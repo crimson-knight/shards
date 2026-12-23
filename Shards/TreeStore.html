@@ -1338,6 +1338,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/Commands/Cache" data-name="shards::commands::cache">
+      <a href="../Shards/Commands/Cache.html">Cache</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/Commands/Check" data-name="shards::commands::check">
       <a href="../Shards/Commands/Check.html">Check</a>
       
@@ -2073,6 +2078,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/RemoveUnusedTrees" data-name="shards::removeunusedtrees">
+      <a href="../Shards/RemoveUnusedTrees.html">RemoveUnusedTrees</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/Requirement" data-name="shards::requirement">
       <a href="../Shards/Requirement.html">Requirement</a>
       
@@ -2205,6 +2215,11 @@
   
   <li class=" " data-id="Ashard/Shards/TreeStore/InvalidTreeId" data-name="shards::treestore::invalidtreeid">
       <a href="../Shards/TreeStore/InvalidTreeId.html">InvalidTreeId</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/StoredTree" data-name="shards::treestore::storedtree">
+      <a href="../Shards/TreeStore/StoredTree.html">StoredTree</a>
       
     </li>
   
@@ -2341,14 +2356,28 @@ the threat model (see <code><a href="../Shards/Package.html#installed_copy_match
 <ul>
 <li><code>trees/&lt;tree id&gt;/files/</code> holds the extracted tree,</li>
 <li><code>trees/&lt;tree id&gt;/record.json</code> holds its <code><a href="../Shards/TreeStore/TreeRecord.html">TreeRecord</a></code>,</li>
+<li><code>trees/&lt;tree id&gt;/disk_bytes</code> holds its size, once a removal pass or
+<code>minecart cache</code> measured it,</li>
 <li><code>locks/&lt;tree id&gt;.lock</code> serializes writers and keeps readers out while
-a tree is replaced,</li>
-<li><code>staging/</code> holds extractions in progress, renamed into <code>trees/</code> whole.</li>
+a tree is replaced; its modification time is the tree's last use,</li>
+<li><code>staging/</code> holds extractions in progress, renamed into <code>trees/</code> whole,
+and removed trees, renamed out of <code>trees/</code> whole before their files go,</li>
+<li><code>removal.lock</code> lets one removal pass run at a time; its modification
+time is when the last complete one started (see <code><a href="../Shards/RemoveUnusedTrees.html">RemoveUnusedTrees</a></code>).</li>
 </ul>
 <p>Two Minecart processes may share the store. Readers hold a shared lock on
 the tree id while they read the tree; extraction and removal hold the
 exclusive lock (and the process that extracted a tree uses it under that
 lock), so a reader never sees a tree half written or half gone.</p>
+<p>A lock file is deleted only under its own exclusive lock, and only
+<code><a href="../Shards/TreeStore.html#LOCK_FILE_GRACE">LOCK_FILE_GRACE</a></code> after its tree went. A process that waited for a deleted
+lock file holds a lock nobody else can see, so everyone who takes a lock
+checks that the path still names the locked file, and otherwise starts
+over. Minecart 2025.11.25.13 shares this layout without that check and
+without marking uses. The grace covers it: a removal, which can take many
+seconds, leaves the lock file in place, so only a .13 process that takes
+the lock of a tree gone for a day in the instant its lock file is deleted
+could miss a third process that wants the same tree.</p>
 
 
 
@@ -2375,7 +2404,7 @@ lock), so a reader never sees a tree half written or half gone.</p>
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L33" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L48" target="_blank">
         tree_store.cr
       </a>
     
@@ -2396,9 +2425,67 @@ lock), so a reader never sees a tree half written or half gone.</p>
   
   <dl>
     
+      <dt class="entry-const" id="DISK_BLOCK_BYTES">
+        <strong>DISK_BLOCK_BYTES</strong> = <code><span class="n">4096_u64</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The disk space one entry takes is rounded up to this many bytes, the
+block size of APFS and of ext4 as usually made.</p>
+      </dd>
+      
+    
       <dt class="entry-const" id="FORMAT_VERSION">
         <strong>FORMAT_VERSION</strong> = <code><span class="n">1_u8</span></code>
       </dt>
+      
+    
+      <dt class="entry-const" id="LOCK_FILE_GRACE">
+        <strong>LOCK_FILE_GRACE</strong> = <code><span class="n">1</span>.day</code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>How long a lock file outlives its tree.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="MAX_KEPT_DISK_BYTES">
+        <strong>MAX_KEPT_DISK_BYTES</strong> = <code><span class="n">1_u64</span> <span class="o">&lt;&lt;</span> <span class="n">50</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The largest size read back from a <code><a href="../Shards/TreeStore.html#disk_bytes%28tree_id%3AString%29%3AUInt64-instance-method">#disk_bytes</a></code> file, 1 PiB. No real tree
+comes near it, so a larger number is damage and the tree is measured
+again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="PASS_RUNNING_MARK">
+        <strong>PASS_RUNNING_MARK</strong> = <code><span class="t">Time</span>.unix(<span class="n">1</span>)</code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="STAGING_ID_PATTERN">
+        <strong>STAGING_ID_PATTERN</strong> = <code><span class="s">/\A(?:[0-9a-f]{64}|[0-9a-f]{40})/</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>A staging entry starts with its tree id; the date that follows is hex too.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="TIME_BETWEEN_REMOVAL_PASSES">
+        <strong>TIME_BETWEEN_REMOVAL_PASSES</strong> = <code><span class="n">1</span>.day</code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="TREE_ADDED_MARK">
+        <strong>TREE_ADDED_MARK</strong> = <code><span class="t">Time</span>.unix(<span class="n">0</span>)</code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>Modification times of <code>removal.lock</code> that make the next pass due at once.</p>
+      </dd>
       
     
       <dt class="entry-const" id="TREE_ID_PATTERN">
@@ -2452,6 +2539,13 @@ lock), so a reader never sees a tree half written or half gone.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
+        <a href="#in_existing_cache%3ATreeStore%7CNil-class-method" class="signature"><strong>.in_existing_cache</strong> : TreeStore | Nil</a>
+        
+          <div class="summary"><p>The same store, or nil while there is no cache directory; none is created.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#valid_tree_id%3F%28tree_id%3AString%29%3ABool-class-method" class="signature"><strong>.valid_tree_id?</strong>(tree_id : String) : Bool</a>
         
       </li>
@@ -2480,9 +2574,58 @@ lock), so a reader never sees a tree half written or half gone.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
+        <a href="#disk_bytes%28tree_id%3AString%29%3AUInt64-instance-method" class="signature"><strong>#disk_bytes</strong>(tree_id : String) : UInt64</a>
+        
+          <div class="summary"><p>The disk space <em>tree_id</em> takes: every file, link and directory rounded up to whole blocks.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#files_path%28tree_id%3AString%29%3AString-instance-method" class="signature"><strong>#files_path</strong>(tree_id : String) : String</a>
         
           <div class="summary"><p>The directory holding <em>tree_id</em>'s extracted files.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#list_stored_trees%3AArray%28StoredTree%29-instance-method" class="signature"><strong>#list_stored_trees</strong> : Array(StoredTree)</a>
+        
+          <div class="summary"><p>Every stored tree, the least recently used first.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#list_tree_ids%3AArray%28String%29-instance-method" class="signature"><strong>#list_tree_ids</strong> : Array(String)</a>
+        
+          <div class="summary"><p>The ids of every stored tree, with or without a readable record.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#removal_pass_due%3F%28now%3ATime%3DTime.utc%29%3ABool-instance-method" class="signature"><strong>#removal_pass_due?</strong>(now : Time = <span class="t">Time</span>.utc) : Bool</a>
+        
+          <div class="summary"><p>True when the last complete removal pass started a day ago or more (or in the future, by a clock that was wrong), or when a tree was added or a pass was cut short since.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#remove_all_abandoned_staging%3ANil-instance-method" class="signature"><strong>#remove_all_abandoned_staging</strong> : Nil</a>
+        
+          <div class="summary"><p>Removes what dead processes left in <code>staging/</code>.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#remove_idle_lock_files%28now%3ATime%3DTime.utc%29%3ANil-instance-method" class="signature"><strong>#remove_idle_lock_files</strong>(now : Time = <span class="t">Time</span>.utc) : Nil</a>
+        
+          <div class="summary"><p>Deletes the lock files nobody used for <code><a href="../Shards/TreeStore.html#LOCK_FILE_GRACE">LOCK_FILE_GRACE</a></code> and whose tree is gone.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#remove_unless_used%28tree%3AStoredTree%29%3ABool-instance-method" class="signature"><strong>#remove_unless_used</strong>(tree : StoredTree) : Bool</a>
+        
+          <div class="summary"><p>Removes <em>tree</em> unless a process holds its lock or used it after it was listed.</p></div>
         
       </li>
     
@@ -2499,9 +2642,23 @@ lock), so a reader never sees a tree half written or half gone.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#used_in_this_run%3F%28tree_id%3AString%29%3ABool-instance-method" class="signature"><strong>#used_in_this_run?</strong>(tree_id : String) : Bool</a>
+        
+          <div class="summary"><p>Whether this process used the tree <em>tree_id</em>.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#verified_digest%28tree_id%3AString%2Cextract%3AProc%28String%2CNil%29%29%3AString-instance-method" class="signature"><strong>#verified_digest</strong>(tree_id : String, extract : Proc(String, Nil)) : String</a>
         
           <div class="summary"><p>The digest the store recorded for <em>tree_id</em> when it extracted it, after checking that the tree still matches its record.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#with_removal_pass%28%26%29%3ANil-instance-method" class="signature"><strong>#with_removal_pass</strong>(&) : Nil</a>
+        
+          <div class="summary"><p>Yields as the only removal pass on this store, or returns at once when another process runs one: two at a time would each make room for the same bytes and remove too much.</p></div>
         
       </li>
     
@@ -2572,7 +2729,7 @@ lock), so a reader never sees a tree half written or half gone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L87" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L124" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2588,7 +2745,7 @@ lock), so a reader never sees a tree half written or half gone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L91" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L135" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2605,6 +2762,27 @@ lock), so a reader never sees a tree half written or half gone.</p>
     Class Method Detail
   </h2>
   
+    <div class="entry-detail" id="in_existing_cache:TreeStore|Nil-class-method">
+      <div class="signature">
+        
+        def self.<strong>in_existing_cache</strong> : <a href="../Shards/TreeStore.html">TreeStore</a> | Nil
+
+        <a class="method-permalink" href="#in_existing_cache%3ATreeStore%7CNil-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The same store, or nil while there is no cache directory; none is created.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L129" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
     <div class="entry-detail" id="valid_tree_id?(tree_id:String):Bool-class-method">
       <div class="signature">
         
@@ -2616,7 +2794,7 @@ lock), so a reader never sees a tree half written or half gone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L94" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L138" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2638,7 +2816,7 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L130" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L176" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2657,6 +2835,29 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
     Instance Method Detail
   </h2>
   
+    <div class="entry-detail" id="disk_bytes(tree_id:String):UInt64-instance-method">
+      <div class="signature">
+        
+        def <strong>disk_bytes</strong>(tree_id : String) : UInt64
+
+        <a class="method-permalink" href="#disk_bytes%28tree_id%3AString%29%3AUInt64-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The disk space <em>tree_id</em> takes: every file, link and directory rounded
+up to whole blocks. It is measured once and kept beside the record. APFS
+clones in <code>lib/</code> share this space until either side changes.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L273" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
     <div class="entry-detail" id="files_path(tree_id:String):String-instance-method">
       <div class="signature">
         
@@ -2673,7 +2874,141 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L173" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L415" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="list_stored_trees:Array(StoredTree)-instance-method">
+      <div class="signature">
+        
+        def <strong>list_stored_trees</strong> : Array(<a href="../Shards/TreeStore/StoredTree.html">StoredTree</a>)
+
+        <a class="method-permalink" href="#list_stored_trees%3AArray%28StoredTree%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Every stored tree, the least recently used first.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L253" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="list_tree_ids:Array(String)-instance-method">
+      <div class="signature">
+        
+        def <strong>list_tree_ids</strong> : Array(String)
+
+        <a class="method-permalink" href="#list_tree_ids%3AArray%28String%29-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The ids of every stored tree, with or without a readable record.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L248" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="removal_pass_due?(now:Time=Time.utc):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>removal_pass_due?</strong>(now : Time = <span class="t">Time</span>.utc) : Bool
+
+        <a class="method-permalink" href="#removal_pass_due%3F%28now%3ATime%3DTime.utc%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>True when the last complete removal pass started a day ago or more (or in
+the future, by a clock that was wrong), or when a tree was added or a
+pass was cut short since.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L363" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="remove_all_abandoned_staging:Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>remove_all_abandoned_staging</strong> : Nil
+
+        <a class="method-permalink" href="#remove_all_abandoned_staging%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Removes what dead processes left in <code>staging/</code>. A live extraction or
+removal holds its tree's exclusive lock, so its directory stays.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L332" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="remove_idle_lock_files(now:Time=Time.utc):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>remove_idle_lock_files</strong>(now : Time = <span class="t">Time</span>.utc) : Nil
+
+        <a class="method-permalink" href="#remove_idle_lock_files%28now%3ATime%3DTime.utc%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Deletes the lock files nobody used for <code><a href="../Shards/TreeStore.html#LOCK_FILE_GRACE">LOCK_FILE_GRACE</a></code> and whose tree
+is gone.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L340" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="remove_unless_used(tree:StoredTree):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>remove_unless_used</strong>(tree : <a href="../Shards/TreeStore/StoredTree.html">StoredTree</a>) : Bool
+
+        <a class="method-permalink" href="#remove_unless_used%28tree%3AStoredTree%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Removes <em>tree</em> unless a process holds its lock or used it after it was
+listed. Returns true when the tree is gone. The tree leaves <code>trees/</code> in
+one rename, so a crash leaves it whole or leaves a staging directory for
+the next pass. The lock file stays, touched, for <code><a href="../Shards/TreeStore.html#LOCK_FILE_GRACE">LOCK_FILE_GRACE</a></code>: a
+process waiting for this lock finds no tree and extracts it again.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L311" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2689,7 +3024,7 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L84" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L121" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2710,7 +3045,28 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L168" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L410" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="used_in_this_run?(tree_id:String):Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>used_in_this_run?</strong>(tree_id : String) : Bool
+
+        <a class="method-permalink" href="#used_in_this_run%3F%28tree_id%3AString%29%3ABool-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Whether this process used the tree <em>tree_id</em>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L243" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2732,7 +3088,31 @@ checking that the tree still matches its record.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L163" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L405" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="with_removal_pass(&amp;):Nil-instance-method">
+      <div class="signature">
+        
+        def <strong>with_removal_pass</strong>(&) : Nil
+
+        <a class="method-permalink" href="#with_removal_pass%28%26%29%3ANil-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Yields as the only removal pass on this store, or returns at once when
+another process runs one: two at a time would each make room for the
+same bytes and remove too much. The pass is recorded once it is
+complete, unless a tree was added meanwhile.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L375" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2760,7 +3140,7 @@ malformed id; an error from <em>extract</em> leaves no tree behind.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L106" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L150" target="_blank">View source</a>]
         
       </div>
     </div>

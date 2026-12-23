@@ -238,6 +238,7 @@ Additional markdown pages:
 - /Shards/Commands/Assistant.md
 - /Shards/Commands/Audit.md
 - /Shards/Commands/Build.md
+- /Shards/Commands/Cache.md
 - /Shards/Commands/Check.md
 - /Shards/Commands/ComplianceReport.md
 - /Shards/Commands/Diff.md
@@ -368,6 +369,7 @@ Additional markdown pages:
 - /Shards/PostinstallInfo/Entry.md
 - /Shards/PurlGenerator.md
 - /Shards/Ref.md
+- /Shards/RemoveUnusedTrees.md
 - /Shards/Requirement.md
 - /Shards/Resolver.md
 - /Shards/SHA256Digest.md
@@ -392,6 +394,7 @@ Additional markdown pages:
 - /Shards/Target.md
 - /Shards/TreeStore.md
 - /Shards/TreeStore/InvalidTreeId.md
+- /Shards/TreeStore/StoredTree.md
 - /Shards/TreeStore/TreeRecord.md
 - /Shards/TreeStore/Unavailable.md
 - /Shards/TreeStore/VerifiedTree.md

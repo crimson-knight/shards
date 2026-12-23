@@ -6,8 +6,10 @@
 - `ASSISTANT_CONFIG_FILENAME` = `".assistant-config.yml"`
 - `BUILD_DATE` = `""`
 - `BUILD_SHA1` = `{{ (env("SHARDS_CONFIG_BUILD_COMMIT")) || "" }}`
-- `BUILTIN_COMMANDS` = `["build", "run", "check", "diff", "init", "install", "list", "lock", "outdated", "prune", "update", "version", "run-script", "ai-docs", "docs", "sbom", "mcp", "audit", "licenses", "policy", "compliance-report", "mcp-server", "assistant"] of ::String`
+- `BUILTIN_COMMANDS` = `["build", "run", "cache", "check", "diff", "init", "install", "list", "lock", "outdated", "prune", "update", "version", "run-script", "ai-docs", "docs", "sbom", "mcp", "audit", "licenses", "policy", "compliance-report", "mcp-server", "assistant"] of ::String`
 - `CLI_LOG_BACKEND` = `::Log::IOBackend.new(formatter: FORMATTER)`
+- `DEFAULT_CACHE_TREES_MAX_DAYS` = `30_u16` -- Limits of the source trees kept in the cache (see `RemoveUnusedTrees`).
+- `DEFAULT_CACHE_TREES_MAX_MB` = `5000_u32`
 - `DEFAULT_COMMAND` = `"install"`
 - `DEFAULT_VERSION` = `"0"`
 - `FORMATTER` = `::Log::Formatter.new do |entry, io|
@@ -76,6 +78,17 @@ Opt-out for lock entries that have no checksum. Mismatched checksums still fail.
 
 ### `cache_path=(cache_path : String)`
 
+### `cache_trees_max_bytes`
+
+Bytes the source trees in the cache may take together before an install
+removes the least recently used ones; set in millions of bytes. Zero keeps
+only the trees of the current install.
+
+### `cache_trees_max_days`
+
+Days a source tree in the cache may go unused before an install removes it.
+Zero keeps only the trees of the current install.
+
 ### `check_and_install_dependencies(path)`
 
 ### `cli_options`
@@ -98,6 +111,12 @@ from the legacy shards-alpha filename.
 ### `crystal_version=(crystal_version : String)`
 
 ### `display_help_and_exit(opts)`
+
+### `existing_cache_path`
+
+The cache this run used, or the one it would use when that exists already.
+Unlike `cache_path` it creates no directory and never raises, for work that
+has nothing to do without a cache.
 
 ### `frozen=(frozen)`
 
@@ -245,6 +264,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::PostinstallInfo` (class)
 - `Shards::PurlGenerator` (module)
 - `Shards::Ref` (struct)
+- `Shards::RemoveUnusedTrees` (class)
 - `Shards::Requirement` (alias)
 - `Shards::Resolver` (class)
 - `Shards::Script` (module)

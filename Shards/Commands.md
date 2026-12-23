@@ -6,6 +6,7 @@
 - `Shards::Commands::Assistant` (class)
 - `Shards::Commands::Audit` (class)
 - `Shards::Commands::Build` (class)
+- `Shards::Commands::Cache` (class)
 - `Shards::Commands::Check` (class)
 - `Shards::Commands::ComplianceReport` (class)
 - `Shards::Commands::Diff` (class)

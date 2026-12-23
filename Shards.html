@@ -1338,6 +1338,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/Commands/Cache" data-name="shards::commands::cache">
+      <a href="Shards/Commands/Cache.html">Cache</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/Commands/Check" data-name="shards::commands::check">
       <a href="Shards/Commands/Check.html">Check</a>
       
@@ -2073,6 +2078,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/RemoveUnusedTrees" data-name="shards::removeunusedtrees">
+      <a href="Shards/RemoveUnusedTrees.html">RemoveUnusedTrees</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/Requirement" data-name="shards::requirement">
       <a href="Shards/Requirement.html">Requirement</a>
       
@@ -2205,6 +2215,11 @@
   
   <li class=" " data-id="Ashard/Shards/TreeStore/InvalidTreeId" data-name="shards::treestore::invalidtreeid">
       <a href="Shards/TreeStore/InvalidTreeId.html">InvalidTreeId</a>
+      
+    </li>
+  
+  <li class=" " data-id="Ashard/Shards/TreeStore/StoredTree" data-name="shards::treestore::storedtree">
+      <a href="Shards/TreeStore/StoredTree.html">StoredTree</a>
       
     </li>
   
@@ -2430,6 +2445,13 @@
     <br/>
   
     
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/cache.cr#L4" target="_blank">
+        commands/cache.cr
+      </a>
+    
+    <br/>
+  
+    
       <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/check.cr#L4" target="_blank">
         commands/check.cr
       </a>
@@ -2437,7 +2459,7 @@
     <br/>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/command.cr#L9" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/command.cr#L10" target="_blank">
         commands/command.cr
       </a>
     
@@ -2787,6 +2809,13 @@
     <br/>
   
     
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/remove_unused_trees.cr#L4" target="_blank">
+        remove_unused_trees.cr
+      </a>
+    
+    <br/>
+  
+    
       <a href="https://github.com/crimson-knight/shards/blob/alpha/src/requirement.cr#L1" target="_blank">
         requirement.cr
       </a>
@@ -2955,12 +2984,28 @@
       
     
       <dt class="entry-const" id="BUILTIN_COMMANDS">
-        <strong>BUILTIN_COMMANDS</strong> = <code>[<span class="s">&quot;build&quot;</span>, <span class="s">&quot;run&quot;</span>, <span class="s">&quot;check&quot;</span>, <span class="s">&quot;diff&quot;</span>, <span class="s">&quot;init&quot;</span>, <span class="s">&quot;install&quot;</span>, <span class="s">&quot;list&quot;</span>, <span class="s">&quot;lock&quot;</span>, <span class="s">&quot;outdated&quot;</span>, <span class="s">&quot;prune&quot;</span>, <span class="s">&quot;update&quot;</span>, <span class="s">&quot;version&quot;</span>, <span class="s">&quot;run-script&quot;</span>, <span class="s">&quot;ai-docs&quot;</span>, <span class="s">&quot;docs&quot;</span>, <span class="s">&quot;sbom&quot;</span>, <span class="s">&quot;mcp&quot;</span>, <span class="s">&quot;audit&quot;</span>, <span class="s">&quot;licenses&quot;</span>, <span class="s">&quot;policy&quot;</span>, <span class="s">&quot;compliance-report&quot;</span>, <span class="s">&quot;mcp-server&quot;</span>, <span class="s">&quot;assistant&quot;</span>] <span class="k">of</span> <span class="t">::</span><span class="t">String</span></code>
+        <strong>BUILTIN_COMMANDS</strong> = <code>[<span class="s">&quot;build&quot;</span>, <span class="s">&quot;run&quot;</span>, <span class="s">&quot;cache&quot;</span>, <span class="s">&quot;check&quot;</span>, <span class="s">&quot;diff&quot;</span>, <span class="s">&quot;init&quot;</span>, <span class="s">&quot;install&quot;</span>, <span class="s">&quot;list&quot;</span>, <span class="s">&quot;lock&quot;</span>, <span class="s">&quot;outdated&quot;</span>, <span class="s">&quot;prune&quot;</span>, <span class="s">&quot;update&quot;</span>, <span class="s">&quot;version&quot;</span>, <span class="s">&quot;run-script&quot;</span>, <span class="s">&quot;ai-docs&quot;</span>, <span class="s">&quot;docs&quot;</span>, <span class="s">&quot;sbom&quot;</span>, <span class="s">&quot;mcp&quot;</span>, <span class="s">&quot;audit&quot;</span>, <span class="s">&quot;licenses&quot;</span>, <span class="s">&quot;policy&quot;</span>, <span class="s">&quot;compliance-report&quot;</span>, <span class="s">&quot;mcp-server&quot;</span>, <span class="s">&quot;assistant&quot;</span>] <span class="k">of</span> <span class="t">::</span><span class="t">String</span></code>
       </dt>
       
     
       <dt class="entry-const" id="CLI_LOG_BACKEND">
         <strong>CLI_LOG_BACKEND</strong> = <code><span class="t">::</span><span class="t">Log</span><span class="t">::</span><span class="t">IOBackend</span>.new(formatter: <span class="t">FORMATTER</span>)</code>
+      </dt>
+      
+    
+      <dt class="entry-const" id="DEFAULT_CACHE_TREES_MAX_DAYS">
+        <strong>DEFAULT_CACHE_TREES_MAX_DAYS</strong> = <code><span class="n">30_u16</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>Limits of the source trees kept in the cache (see <code><a href="Shards/RemoveUnusedTrees.html">RemoveUnusedTrees</a></code>).
+Cargo keeps extracted sources for a month too. One Amber app installs about
+1.8 GB of trees, so 5 GB holds the trees of two or three revisions of it.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="DEFAULT_CACHE_TREES_MAX_MB">
+        <strong>DEFAULT_CACHE_TREES_MAX_MB</strong> = <code><span class="n">5000_u32</span></code>
       </dt>
       
     
@@ -3173,6 +3218,20 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#cache_trees_max_bytes%3AUInt64-class-method" class="signature"><strong>.cache_trees_max_bytes</strong> : UInt64</a>
+        
+          <div class="summary"><p>Bytes the source trees in the cache may take together before an install removes the least recently used ones; set in millions of bytes.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#cache_trees_max_days%3AUInt16-class-method" class="signature"><strong>.cache_trees_max_days</strong> : UInt16</a>
+        
+          <div class="summary"><p>Days a source tree in the cache may go unused before an install removes it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#check_and_install_dependencies%28path%29-class-method" class="signature"><strong>.check_and_install_dependencies</strong>(path)</a>
         
       </li>
@@ -3221,6 +3280,13 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
     
       <li class="entry-summary">
         <a href="#display_help_and_exit%28opts%29-class-method" class="signature"><strong>.display_help_and_exit</strong>(opts)</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#existing_cache_path%3AString%7CNil-class-method" class="signature"><strong>.existing_cache_path</strong> : String | Nil</a>
+        
+          <div class="summary"><p>The cache this run used, or the one it would use when that exists already.</p></div>
         
       </li>
     
@@ -3418,7 +3484,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L187" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L239" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3439,7 +3505,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L183" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L235" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3460,7 +3526,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L183" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L235" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3476,7 +3542,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L131" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L183" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3492,7 +3558,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L135" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L187" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3508,7 +3574,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L37" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L43" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3524,7 +3590,52 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L108" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L138" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="cache_trees_max_bytes:UInt64-class-method">
+      <div class="signature">
+        
+        def self.<strong>cache_trees_max_bytes</strong> : UInt64
+
+        <a class="method-permalink" href="#cache_trees_max_bytes%3AUInt64-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Bytes the source trees in the cache may take together before an install
+removes the least recently used ones; set in millions of bytes. Zero keeps
+only the trees of the current install.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L154" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="cache_trees_max_days:UInt16-class-method">
+      <div class="signature">
+        
+        def self.<strong>cache_trees_max_days</strong> : UInt16
+
+        <a class="method-permalink" href="#cache_trees_max_days%3AUInt16-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Days a source tree in the cache may go unused before an install removes it.
+Zero keeps only the trees of the current install.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L143" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3540,7 +3651,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L337" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L343" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3556,7 +3667,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L305" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L311" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3606,7 +3717,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L49" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3622,7 +3733,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L138" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L190" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3638,7 +3749,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L142" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L194" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3654,7 +3765,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L149" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L201" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3670,7 +3781,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L163" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L215" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3686,7 +3797,30 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L32" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L33" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="existing_cache_path:String|Nil-class-method">
+      <div class="signature">
+        
+        def self.<strong>existing_cache_path</strong> : String | Nil
+
+        <a class="method-permalink" href="#existing_cache_path%3AString%7CNil-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The cache this run used, or the one it would use when that exists already.
+Unlike <code><a href="Shards.html#cache_path-class-method">.cache_path</a></code> it creates no directory and never raises, for work that
+has nothing to do without a cache.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L74" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3702,7 +3836,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L174" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L226" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3718,7 +3852,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L174" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L226" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3734,7 +3868,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L145" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L197" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3750,7 +3884,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L127" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L179" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3766,7 +3900,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L118" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L170" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3782,7 +3916,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L124" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L176" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3798,7 +3932,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L185" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L237" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3814,7 +3948,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L185" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L237" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3830,7 +3964,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L176" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L228" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3846,7 +3980,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L176" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L228" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3869,7 +4003,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L114" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L166" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3885,7 +4019,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L322" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L328" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3901,7 +4035,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L193" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L245" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3917,7 +4051,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L69" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L71" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3933,7 +4067,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L315" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/cli.cr#L321" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3981,7 +4115,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L180" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L232" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3997,7 +4131,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L180" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L232" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4013,7 +4147,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L179" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L231" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4029,7 +4163,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L179" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L231" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4045,7 +4179,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L178" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L230" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4061,7 +4195,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L178" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L230" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4077,7 +4211,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L177" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L229" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4093,7 +4227,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L177" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L229" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4115,7 +4249,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L55" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L61" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4131,7 +4265,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L181" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L233" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4147,7 +4281,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L181" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L233" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4179,7 +4313,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L175" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L227" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4195,7 +4329,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L175" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L227" target="_blank">View source</a>]
         
       </div>
     </div>
