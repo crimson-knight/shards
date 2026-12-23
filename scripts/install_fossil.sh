@@ -17,7 +17,7 @@ case "${RUNNER_OS:-}-${RUNNER_ARCH:-}" in
     platform=osx-64 fossil=bin/fossil
     digest=0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324 ;;
   Windows-X64)
-    platform=win-64 fossil=Library/bin/fossil.exe
+    platform=win-64 fossil=Scripts/fossil.exe
     digest=6435d25936a58e4c23c83429f5e9d925405929725a10107aa2c6b38527eadb79 ;;
   *)
     echo "No pinned Fossil for this runner: ${RUNNER_OS:-?} ${RUNNER_ARCH:-?}" >&2
@@ -36,4 +36,8 @@ else
 fi
 chmod +x micromamba.exe
 MAMBA_ROOT_PREFIX="$PWD/packages" ./micromamba.exe create --yes --quiet --prefix "$PWD/env" --file "$lock"
+if [ "$platform" = win-64 ]; then
+  # Windows looks for a program's libraries in its own folder first.
+  cp env/*.dll env/Library/bin/*.dll env/Scripts/
+fi
 "env/$fossil" version

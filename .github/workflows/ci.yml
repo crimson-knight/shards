@@ -100,11 +100,11 @@ jobs:
 
       - name: Install Mercurial, and put Fossil last on the PATH
         if: runner.os == 'Windows'
-        # Last, because its folder also holds OpenSSL and zlib.
+        # Last, because its folder also holds OpenSSL and zlib libraries.
         run: |
           choco install hg
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "PATH=$env:PATH;$env:RUNNER_TEMP\fossil\env\Library\bin" >> $env:GITHUB_ENV
+          "PATH=$env:PATH;$env:RUNNER_TEMP\fossil\env\Scripts" >> $env:GITHUB_ENV
 
       - name: Check compiler policy and vendored dependency pins
         if: matrix.crystal == 'crystal-alpha'
