@@ -8,6 +8,10 @@ module Shards
   module Commands
     class Update < Command
       def run(shards : Array(String))
+        with_cache_tree_limits { update(shards) }
+      end
+
+      private def update(shards : Array(String)) : Nil
         check_pinning
         check_symlink_privilege
 

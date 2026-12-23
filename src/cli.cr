@@ -6,6 +6,7 @@ module Shards
   BUILTIN_COMMANDS = %w[
     build
     run
+    cache
     check
     diff
     init
@@ -37,6 +38,7 @@ module Shards
 
       Commands:
           build [<targets>] [<build_options>]  - Build the specified <targets> in `bin` path, all build_options are delegated to `crystal build`.
+          cache [status|clear]                 - Show the size of the source trees kept in the cache, or remove them.
           check                                - Verify all dependencies are installed.
           diff [--from=REF] [--to=REF] [--format=FORMAT]    - Show dependency changes between lockfile states.
           init                                 - Initialize a `shard.yml` file.
@@ -261,6 +263,8 @@ module Shards
         path,
         args[1..-1]
       )
+    when "cache"
+      Commands::Cache.run(path, args[1..-1])
     when "sbom"     then run_sbom(path, args)
     when "audit"    then run_audit(path, args)
     when "licenses" then run_licenses(path, args)

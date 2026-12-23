@@ -1,0 +1,48 @@
+require "./command"
+require "../tree_store"
+
+module Shards
+  module Commands
+    # Shows the source trees Minecart keeps in the cache, or removes them.
+    class Cache < Command
+      def run(args : Array(String)) : Nil
+        case subcommand = args.find { |arg| !arg.starts_with?("--") } || "status"
+        when "status" then show_status(TreeStore.in_cache)
+        when "clear"  then clear(TreeStore.in_cache)
+        else
+          raise Error.new("Unknown cache subcommand: #{subcommand}. Use: status, clear")
+        end
+      end
+
+      private def show_status(store : TreeStore) : Nil
+        max_days = Shards.cache_trees_max_days
+        max_bytes = Shards.cache_trees_max_bytes
+        list_of_tree_ids = store.list_tree_ids
+        total_bytes = list_of_tree_ids.sum(0_u64) { |tree_id| store.disk_bytes(tree_id) }
+        puts "Source trees: #{list_of_tree_ids.size}, #{in_words(total_bytes)}, in #{store.root}"
+        puts "Limits: #{max_days} days without use, #{in_words(max_bytes)} (SHARDS_CACHE_TREES_MAX_DAYS, SHARDS_CACHE_TREES_MAX_MB)"
+      end
+
+      # Removes every tree no process is using. The next install extracts what
+      # it needs again.
+      private def clear(store : TreeStore) : Nil
+        removed_bytes = 0_u64
+        list_removed, list_kept = store.list_stored_trees.partition do |tree|
+          tree_bytes = store.disk_bytes(tree.tree_id)
+          removed = store.remove_unless_used(tree)
+          removed_bytes += tree_bytes if removed
+          removed
+        end
+        store.remove_all_abandoned_staging
+        store.remove_idle_lock_files
+
+        puts "Source trees removed: #{list_removed.size}, #{in_words(removed_bytes)}"
+        puts "Source trees kept: #{list_kept.size}, in use or not removable" unless list_kept.empty?
+      end
+
+      private def in_words(bytes : UInt64) : String
+        "#{bytes.humanize(precision: 1, significant: false)}B"
+      end
+    end
+  end
+end

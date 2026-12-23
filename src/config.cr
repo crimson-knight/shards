@@ -28,6 +28,12 @@ module Shards
   DEFAULT_COMMAND = "install"
   DEFAULT_VERSION = "0"
 
+  # Limits of the source trees kept in the cache (see `RemoveUnusedTrees`).
+  # Cargo keeps extracted sources for a month too. One Amber app installs about
+  # 1.8 GB of trees, so 5 GB holds the trees of two or three revisions of it.
+  DEFAULT_CACHE_TREES_MAX_DAYS =   30_u16
+  DEFAULT_CACHE_TREES_MAX_MB   = 5000_u32
+
   VERSION_REFERENCE        = /^v?\d+[-.][-.a-zA-Z\d]+$/
   VERSION_TAG              = /^v(\d+[-.][-.a-zA-Z\d]+)$/
   VERSION_AT_GIT_COMMIT    = /^(\d+[-.][-.a-zA-Z\d]+)\+git\.commit\.([0-9a-f]+)$/
@@ -106,6 +112,28 @@ module Shards
   end
 
   def self.cache_path=(@@cache_path : String)
+  end
+
+  # Days a source tree in the cache may go unused before an install removes it.
+  # Zero keeps only the trees of the current install.
+  def self.cache_trees_max_days : UInt16
+    name = "SHARDS_CACHE_TREES_MAX_DAYS"
+    text = ENV[name]?.presence
+    return DEFAULT_CACHE_TREES_MAX_DAYS unless text
+
+    text.to_u16? || raise Error.new("#{name} must be a whole number of days from 0 to #{UInt16::MAX}, not #{text.inspect}")
+  end
+
+  # Bytes the source trees in the cache may take together before an install
+  # removes the least recently used ones; set in millions of bytes. Zero keeps
+  # only the trees of the current install.
+  def self.cache_trees_max_bytes : UInt64
+    name = "SHARDS_CACHE_TREES_MAX_MB"
+    text = ENV[name]?.presence
+    megabytes = text ? text.to_u32? : DEFAULT_CACHE_TREES_MAX_MB
+    raise Error.new("#{name} must be a whole number of megabytes from 0 to #{UInt32::MAX}, not #{text.inspect}") unless megabytes
+
+    megabytes.to_u64 * 1_000_000
   end
 
   # Set by Minecart for an install a postinstall script runs. Only that script

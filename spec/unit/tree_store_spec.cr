@@ -307,6 +307,26 @@ module Shards
           extraction.count_of_calls.should eq(1)
         end
 
+        it "locks the current lock file after the one it waited for was deleted" do
+          store = TreeStore.new(store_root)
+          lock_path = File.join(store_root, "locks", "#{SHA1_TREE_ID}.lock")
+          Dir.mkdir_p(File.dirname(lock_path))
+          moved_away = File.join(tmp_path, "deleted-lock")
+          File.delete?(moved_away)
+          released = File.join(tmp_path, "remover-released")
+          File.delete?(released)
+          remover = hold_lock_in_child(lock_path, 0.5, released, exclusive: true, move_from: lock_path, move_to: moved_away)
+
+          store.with_verified_tree(SHA1_TREE_ID, CountedExtraction.new.to_proc) do
+            # The path names the file this process locked, so others wait for it.
+            child_can_share_lock?(lock_path).should be_false
+            child_can_share_lock?(moved_away).should be_true
+          end
+
+          File.exists?(released).should be_true
+          remover.wait.success?.should be_true
+        end
+
         it "removes staging directories a dead process left for the tree it replaces" do
           store = TreeStore.new(store_root)
           Dir.mkdir_p(File.join(store_root, "staging", "#{SHA1_TREE_ID}abandoned", "files"))
