@@ -75,7 +75,7 @@ jobs:
           sudo apt-get install fossil mercurial
 
       - name: Select Python for the Mercurial wheel
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' || runner.os == 'Windows'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12.10'
@@ -100,11 +100,17 @@ jobs:
 
       - name: Install Mercurial, and put Fossil last on the PATH
         if: runner.os == 'Windows'
-        # Last, because its folder also holds OpenSSL and zlib libraries.
+        # Mercurial goes first, ahead of the runner image's own. Fossil goes
+        # last, because its folder also holds OpenSSL and zlib libraries.
+        working-directory: ${{ runner.temp }}
         run: |
-          choco install hg
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          "PATH=$env:PATH;$env:RUNNER_TEMP\fossil\env\Scripts" >> $env:GITHUB_ENV
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m venv vcs
+          'mercurial==7.2.6 --hash=sha256:a0b91d661fb6e273cdde34fbf7f48f3608051a0daad3e9db51791d22127b1104' > hg.txt
+          vcs\Scripts\python -m pip install --only-binary=:all: --require-hashes -r hg.txt
+          vcs\Scripts\hg --version
+          "PATH=$env:RUNNER_TEMP\vcs\Scripts;$env:PATH;$env:RUNNER_TEMP\fossil\env\Scripts" >> $env:GITHUB_ENV
 
       - name: Check compiler policy and vendored dependency pins
         if: matrix.crystal == 'crystal-alpha'
