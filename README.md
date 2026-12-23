@@ -97,6 +97,7 @@ stays complete for the next `minecart update`.
 | Reports | `sbom`, `compliance-report` | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
 | Scripts | `run-script` | Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass. |
+| Cache | `cache` | Shows the size of the source trees kept in the cache; `cache clear` removes those not in use. Installs remove trees unused for 30 days, and the least recently used ones above 5 GB ([settings](docs/shards.adoc#environment-variables)). |
 | Docs | `docs` | Generates themed Crystal API documentation. |
 
 ```mermaid

@@ -165,6 +165,24 @@ describe "Shards::Commands::Cache", tags: %w[git] do
         stored_tree_ids.should be_empty
       end
 
+      it "keeps every tree of a store it cannot write, and leaves an idle lock file" do
+        minecart("install", create_project("web"))
+        idle_lock_path = store_path("locks", "#{"a" * 40}.lock")
+        File.touch(idle_lock_path, Time.utc - 2.days)
+        list_of_directories = {store_path("trees"), store_path("locks"), store_path("staging")}
+        list_of_directories.each { |directory| File.chmod(directory, 0o555) }
+        begin
+          minecart("cache clear").should contain("Source trees kept: 1, in use or not removable")
+          File.exists?(idle_lock_path).should be_true
+        ensure
+          list_of_directories.each { |directory| File.chmod(directory, 0o755) }
+        end
+
+        minecart("cache clear")
+        stored_tree_ids.should be_empty
+        File.exists?(idle_lock_path).should be_false
+      end
+
       it "lets an install that waits for a tree being removed store it again, also when the lock file goes" do
         web = create_project("web")
         minecart("install", web)

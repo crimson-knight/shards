@@ -337,6 +337,8 @@ module Shards
 
         with_free_lock(tree_id, exclusive: true) do
           File.delete?(lock_path(tree_id)) if lock_file_idle?(tree_id, now)
+        rescue ex : File::Error
+          Log.debug(exception: ex) { "Lock file of tree #{tree_id} not removed" }
         end
       end
     end
