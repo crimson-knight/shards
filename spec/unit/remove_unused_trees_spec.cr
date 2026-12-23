@@ -143,6 +143,41 @@ module Shards
       store.list_tree_ids.should eq([MIDDLE_ID, NEWEST_ID])
     end
 
+    it "finishes a pass when a kept size is damaged, and measures that tree again" do
+      store = store_three_trees
+      limit = total_bytes(store)
+      File.write(File.join(store.tree_path(OLDEST_ID), "disk_bytes"), UInt64::MAX.to_s)
+
+      # The tree now holds its size file too, one more block.
+      remove_unused(store, max_bytes: limit + Shards::TreeStore::DISK_BLOCK_BYTES)
+
+      store.list_tree_ids.should eq([OLDEST_ID, MIDDLE_ID, NEWEST_ID])
+      total_bytes(store).should be_close(limit, Shards::TreeStore::DISK_BLOCK_BYTES)
+      store.removal_pass_due?.should be_false
+    end
+
+    it "removes the links in a tree and leaves what they point to" do
+      outside = File.join(tmp_path, "outside-the-store")
+      Helpers.rm_rf(outside)
+      Dir.mkdir_p(outside)
+      outside_file = File.join(outside, "kept.txt")
+      File.write(outside_file, "kept")
+      store = TreeStore.new(store_root)
+      extract = ->(directory : String) do
+        File.symlink(outside, File.join(directory, "linked_directory"))
+        File.symlink(outside_file, File.join(directory, "linked_file"))
+      end
+      store.verified_digest(OLDEST_ID, extract)
+      TreeStore.forget_trees_used_in_this_run
+
+      remove_unused(store, max_days: 0_u16)
+
+      store.list_tree_ids.should be_empty
+      Dir.children(staging_path).should be_empty
+      Dir.children(outside).should eq(["kept.txt"])
+      File.read(outside_file).should eq("kept")
+    end
+
     {% unless flag?(:win32) %}
       it "skips a tree another process reads, then removes it once that process is done" do
         store = store_three_trees
@@ -364,15 +399,34 @@ module Shards
         measured = store.disk_bytes(OLDEST_ID)
         File.read(kept_path).should eq(measured.to_s)
 
-        File.write(kept_path, UInt64::MAX.to_s)
-        store.disk_bytes(OLDEST_ID).should eq(UInt64::MAX)
-        File.write(kept_path, "")
         File.delete(kept_path) # measured without the file itself
         store.disk_bytes(OLDEST_ID).should eq(measured)
         {"", "-1", "18446744073709551616"}.each do |unusable|
           File.write(kept_path, unusable)
           store.disk_bytes(OLDEST_ID).should be_close(measured, 4096)
         end
+      end
+
+      it "reads a kept size of 1 PiB, and measures again one byte past it" do
+        store = store_three_trees
+        kept_path = File.join(store.tree_path(OLDEST_ID), "disk_bytes")
+        measured = store.disk_bytes(OLDEST_ID)
+
+        File.write(kept_path, "1125899906842624")
+        store.disk_bytes(OLDEST_ID).should eq(1_125_899_906_842_624_u64)
+
+        {"1125899906842625", UInt64::MAX.to_s}.each do |oversized|
+          File.write(kept_path, oversized)
+          store.disk_bytes(OLDEST_ID).should be_close(measured, 4096)
+          File.read(kept_path).should eq(store.disk_bytes(OLDEST_ID).to_s)
+        end
+      end
+
+      it "measures a tree whose size file is a directory" do
+        store = store_three_trees
+        Dir.mkdir(File.join(store.tree_path(OLDEST_ID), "disk_bytes"))
+        measured = store.disk_bytes(NEWEST_ID)
+        store.disk_bytes(OLDEST_ID).should be_close(measured, 4096)
       end
 
       it "is zero for a tree that is not there" do

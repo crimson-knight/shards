@@ -31,6 +31,19 @@ private def create_project(shard : String) : String
   directory
 end
 
+# A project whose one dependency is a path, so its installs use no stored tree.
+private def create_path_only_project : String
+  directory = File.join(tmp_path, "limited-path-only")
+  Shards::Helpers.rm_rf(directory)
+  Dir.mkdir_p(directory)
+  File.write(File.join(directory, "shard.yml"), to_shard_yaml({dependencies: {web: {path: git_path("web")}}}))
+  directory
+end
+
+private def should_hold_path_dependency(project : String) : Nil
+  File.exists?(File.join(project, "lib", "web", "shard.yml")).should be_true
+end
+
 private def minecart(arguments : String, directory : String = tmp_path, settings = {} of String => String) : String
   Dir.cd(directory) { run "minecart #{arguments} --no-color", env: {"SHARDS_CACHE_PATH" => cache}.merge(settings) }
 end
@@ -85,6 +98,99 @@ describe "Shards::Commands::Cache", tags: %w[git] do
   it "refuses an unknown subcommand" do
     error = expect_raises(FailedCommand) { minecart("cache prune") }
     error.stdout.should contain("Unknown cache subcommand: prune. Use: status, clear")
+  end
+
+  {"status", "clear"}.each do |subcommand|
+    it "refuses an extra argument to #{subcommand} and touches no tree" do
+      minecart("install", create_project("web"))
+      {"web", "clear"}.each do |extra|
+        error = expect_raises(FailedCommand) { minecart("cache #{subcommand} #{extra}") }
+        error.stdout.should contain("Unexpected argument for cache #{subcommand}: #{extra}. Use: minecart cache [status|clear]")
+        error.stdout.should_not contain("Source trees")
+      end
+      stored_tree_ids.should eq([tree_id_of("web", "2.1.0")])
+    end
+
+    it "refuses an unknown flag to #{subcommand} and touches no tree" do
+      minecart("install", create_project("web"))
+      {"#{subcommand} --dry-run", "--dry-run #{subcommand}", "#{subcommand} -n", "#{subcommand} -- --dry-run"}.each do |arguments|
+        error = expect_raises(FailedCommand) { minecart("cache #{arguments}") }
+        flag = arguments.includes?("--dry-run") ? "--dry-run" : "-n"
+        error.stdout.should contain("Unknown option for cache: #{flag}. Use: minecart cache [status|clear]")
+        error.stdout.should_not contain("Source trees")
+      end
+      stored_tree_ids.should eq([tree_id_of("web", "2.1.0")])
+    end
+  end
+
+  it "refuses an unknown flag without a subcommand, and accepts the general options" do
+    minecart("install", create_project("web"))
+    error = expect_raises(FailedCommand) { minecart("cache --dry-run") }
+    error.stdout.should contain("Unknown option for cache: --dry-run.")
+
+    minecart("cache clear --verbose").should contain("Source trees removed: 1")
+  end
+
+  describe "limits after an install that uses no stored tree" do
+    {"SHARDS_CACHE_TREES_MAX_DAYS", "SHARDS_CACHE_TREES_MAX_MB"}.each do |setting|
+      it "removes every tree when #{setting} is zero" do
+        {"install", "update"}.each do |command|
+          minecart("install", create_project("web"))
+          stored_tree_ids.size.should eq(1)
+          project = create_path_only_project
+
+          minecart(command, project, {setting => "0"}).should contain("Removing source trees from the cache that are past its limits")
+
+          stored_tree_ids.should be_empty
+          should_hold_path_dependency(project)
+        end
+      end
+    end
+
+    it "applies the default limits when a pass is due" do
+      minecart("install", create_project("web"))
+      File.touch(store_path("locks", "#{tree_id_of("web", "2.1.0")}.lock"), Time.utc - 30.days)
+      project = create_path_only_project
+      minecart("install", project)
+      stored_tree_ids.size.should eq(1)
+
+      File.touch(store_path("removal.lock"), Time.utc - 1.day)
+      minecart("install", project)
+      stored_tree_ids.should be_empty
+    end
+
+    it "succeeds without a store and creates none" do
+      project = create_path_only_project
+      minecart("install", project, KEEP_ONLY_THIS_RUN)
+      should_hold_path_dependency(project)
+      Dir.exists?(cache).should be_false
+
+      Dir.mkdir_p(cache)
+      minecart("install", project, KEEP_ONLY_THIS_RUN)
+      Dir.children(cache).should be_empty
+    end
+
+    it "cleans only the cache it would use itself" do
+      home = File.join(tmp_path, "limited-xdg")
+      Shards::Helpers.rm_rf(home)
+      Dir.mkdir_p(home)
+      minecart("install", create_project("web"))
+      File.rename(cache, File.join(home, "shards"))
+      trees_path = File.join(home, "shards", "minecart-trees", "trees")
+      project = create_path_only_project
+      settings = KEEP_ONLY_THIS_RUN.merge({"XDG_CACHE_HOME" => home, "LOCALAPPDATA" => home})
+
+      # The first choice does not exist yet, so its store is the empty one.
+      minecart("install", project, settings)
+      Dir.children(trees_path).size.should eq(1)
+
+      # A first choice below a file can never exist: the next one is used.
+      {% unless flag?(:win32) %}
+        blocked = File.join(project, "shard.yml", "cache")
+        minecart("install", project, settings.merge({"SHARDS_CACHE_PATH" => blocked}))
+        Dir.children(trees_path).should be_empty
+      {% end %}
+    end
   end
 
   describe "limits after an install" do

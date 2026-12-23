@@ -5,13 +5,23 @@ module Shards
   module Commands
     # Shows the source trees Minecart keeps in the cache, or removes them.
     class Cache < Command
+      # *args* holds what follows `cache`, without the general options. Anything
+      # but one subcommand is refused before the store is touched.
       def run(args : Array(String)) : Nil
-        case subcommand = args.find { |arg| !arg.starts_with?("--") } || "status"
-        when "status" then show_status(TreeStore.in_cache)
-        when "clear"  then clear(TreeStore.in_cache)
-        else
+        if unknown_option = args.find(&.starts_with?('-'))
+          raise Error.new("Unknown option for cache: #{unknown_option}. Use: minecart cache [status|clear]")
+        end
+
+        subcommand = args[0]? || "status"
+        unless subcommand.in?("status", "clear")
           raise Error.new("Unknown cache subcommand: #{subcommand}. Use: status, clear")
         end
+        if unexpected_argument = args[1]?
+          raise Error.new("Unexpected argument for cache #{subcommand}: #{unexpected_argument}. Use: minecart cache [status|clear]")
+        end
+
+        store = TreeStore.in_cache
+        subcommand == "clear" ? clear(store) : show_status(store)
       end
 
       private def show_status(store : TreeStore) : Nil

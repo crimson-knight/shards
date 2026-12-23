@@ -137,16 +137,19 @@ module Shards
     end
 
     # Yields to the command, then removes the source trees in the cache that are
-    # past their limits. Wrong limits fail before the command starts. A nested
+    # past their limits, also when the command itself used none of them (only
+    # path dependencies). Wrong limits fail before the command starts. A nested
     # install leaves the pass to the project's own run, which may still use the
     # trees; a tree it adds makes that pass due.
     protected def with_cache_tree_limits(& : ->) : Nil
       max_days = Shards.cache_trees_max_days
       max_bytes = Shards.cache_trees_max_bytes
       yield
-      return if Shards.nested_install? || !TreeStore.any_tree_used_in_this_run?
+      return if Shards.nested_install?
 
-      RemoveUnusedTrees.new(TreeStore.in_cache, max_days, max_bytes).perform
+      if store = TreeStore.in_existing_cache
+        RemoveUnusedTrees.new(store, max_days, max_bytes).perform
+      end
     end
 
     protected def policy_path : String

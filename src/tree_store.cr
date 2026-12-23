@@ -61,6 +61,10 @@ module Shards
     # The disk space one entry takes is rounded up to this many bytes, the
     # block size of APFS and of ext4 as usually made.
     DISK_BLOCK_BYTES = 4096_u64
+    # The largest size read back from a `disk_bytes` file, 1 PiB. No real tree
+    # comes near it, so a larger number is damage and the tree is measured
+    # again. Up to 16,383 such sizes add up within a `UInt64`.
+    MAX_KEPT_DISK_BYTES = 1_u64 << 50
 
     # Raised for a tree id that is not a lowercase SHA-1 or SHA-256 object id.
     class InvalidTreeId < Error
@@ -119,6 +123,13 @@ module Shards
     # The store under the current cache path.
     def self.in_cache : TreeStore
       new(File.join(Shards.cache_path, "minecart-trees"))
+    end
+
+    # The same store, or nil while there is no cache directory; none is created.
+    def self.in_existing_cache : TreeStore?
+      if cache_path = Shards.existing_cache_path
+        new(File.join(cache_path, "minecart-trees"))
+      end
     end
 
     def initialize(@root : String)
@@ -228,11 +239,6 @@ module Shards
       Log.debug(exception: ex) { "No last use recorded for tree #{tree_id}" }
     end
 
-    # Whether this process used any tree, in any store.
-    def self.any_tree_used_in_this_run? : Bool
-      @@paths_used_mutex.synchronize { !@@paths_used_in_this_run.empty? }
-    end
-
     # Whether this process used the tree *tree_id*.
     def used_in_this_run?(tree_id : String) : Bool
       @@paths_used_mutex.synchronize { @@paths_used_in_this_run.includes?(tree_path(tree_id)) }
@@ -274,7 +280,7 @@ module Shards
         bytes = measure_disk_bytes(tree_path(tree_id))
         begin
           File.write(disk_bytes_path(tree_id), bytes.to_s)
-        rescue ex : File::Error
+        rescue ex : IO::Error
           Log.debug(exception: ex) { "No size recorded for tree #{tree_id}" }
         end
         bytes
@@ -283,8 +289,9 @@ module Shards
     end
 
     private def read_disk_bytes(tree_id : String) : UInt64?
-      File.read(disk_bytes_path(tree_id)).to_u64?
-    rescue File::Error
+      bytes = File.read(disk_bytes_path(tree_id)).to_u64?
+      bytes if bytes && bytes <= MAX_KEPT_DISK_BYTES
+    rescue IO::Error
       nil
     end
 

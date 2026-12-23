@@ -123,6 +123,8 @@ module Shards
             display_help_and_exit(opts)
           end
 
+          # `cache` takes no arguments of its own after `--`, so it refuses them.
+          args += options if command == "cache"
           run_builtin(command, path, args, options, display_help)
         else
           program_name = "shards-#{command}"

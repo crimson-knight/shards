@@ -77,6 +77,8 @@ limits (see \fBSHARDS_CACHE_TREES_MAX_DAYS\fP and \fBSHARDS_CACHE_TREES_MAX_MB\f
 .sp
 \fBcache clear\fP removes every source tree that no Minecart process is using. The
 next install extracts what it needs again from the Git mirrors in the cache.
+.sp
+Any other argument or option is an error, and nothing is removed.
 .RE
 .sp
 \fBcheck\fP
@@ -262,8 +264,10 @@ After an \fBinstall\fP or \fBupdate\fP, Minecart removes the least recently used
 trees while all of them together take more than this many megabytes (millions of
 bytes). Defaults to \fI5000\fP. With \fI0\fP, only the trees of the current install stay.
 .sp
-Both limits are applied once a day, and after an install that added a tree. The
-trees of the current install, and those another process is using, always stay.
+Both limits are applied once a day, and after an install that added a tree; with
+\fI0\fP, after every install. An install that uses none of these trees, such as one
+with path dependencies only, applies them too. The trees of the current install,
+and those another process is using, always stay.
 .RE
 .sp
 SHARDS_INSTALL_PATH

@@ -68,7 +68,30 @@ module Shards
     minecart_path
   end
 
-  private def self.find_or_create_cache_path
+  # The cache this run used, or the one it would use when that exists already.
+  # Unlike `cache_path` it creates no directory and never raises, for work that
+  # has nothing to do without a cache.
+  def self.existing_cache_path : String?
+    if path = @@cache_path
+      return path
+    end
+
+    list_cache_path_candidates.each do |candidate|
+      return candidate if File.exists?(candidate)
+      # `cache_path` would create this one and look no further.
+      return nil if can_create_directory?(candidate)
+    end
+    nil
+  end
+
+  private def self.can_create_directory?(path : String) : Bool
+    closest_existing = Path[path].parents.reverse_each.find { |parent| File.exists?(parent) }
+    return false unless closest_existing
+
+    File.directory?(closest_existing) && File::Info.writable?(closest_existing)
+  end
+
+  private def self.list_cache_path_candidates : Array(String)
     minecart_local_cache = File.join(Dir.current, MINECART_STATE_DIRECTORY)
     legacy_local_cache = File.join(Dir.current, LEGACY_STATE_DIRECTORY)
     local_cache = if File.exists?(minecart_local_cache)
@@ -95,10 +118,11 @@ module Shards
       ]
     {% end %}
 
-    candidates.each do |candidate|
-      next unless candidate
+    candidates.compact.map { |candidate| File.expand_path(candidate) }
+  end
 
-      path = File.expand_path(candidate)
+  private def self.find_or_create_cache_path : String
+    list_cache_path_candidates.each do |path|
       return path if File.exists?(path)
 
       begin
