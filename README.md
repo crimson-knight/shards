@@ -504,8 +504,10 @@ These requirements are only necessary for compiling Minecart.
 
   The pinned `mcprotocol` dependency requires at least 1.15.1. CI tests that minimum, the latest stable release, nightly and `crystal-alpha`.
 
-  crystal-alpha (`brew install crimson-knight/agent-crystal/agent-crystal`) is the recommended compiler for development. The [release workflow](.github/workflows/release.yml) uses stock Crystal 1.21.0. See
-  <https://crystal-lang.org/install/>.
+  We recommend [crystal-alpha](https://github.com/crimson-knight/crystal) for development.
+  The [release workflow](.github/workflows/release.yml) verifies the SHA-256 and source commit of
+  crystal-alpha `v1.22.3-incremental-12` before building for macOS arm64, Linux x86_64 and Linux arm64.
+  The Linux binaries require glibc. For stock Crystal, see <https://crystal-lang.org/install/>.
 
 * libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)
 

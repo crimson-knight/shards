@@ -1,11 +1,16 @@
 name: Release
 
 # Builds and publishes a release when a tag is pushed. A push to a
-# `release/**` branch and a manual run build the same binaries and publish
-# nothing, so a build problem shows before the tag exists.
-# Usage: git tag v0.21.0-alpha.1 && git push origin v0.21.0-alpha.1
+# release branch, a release workflow PR and a manual run rehearse the builds.
+# Only a tag push publishes.
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'Makefile'
+      - 'scripts/*release*'
+      - 'scripts/test/*release*'
   push:
     branches:
       - "release/**"
@@ -27,50 +32,49 @@ jobs:
           - os: ubuntu-24.04
             arch: x86_64
             artifact: minecart-linux-x86_64
-
           - os: ubuntu-24.04-arm
             arch: arm64
             artifact: minecart-linux-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
       - name: Verify the pinned native compiler
         env:
-          GH_TOKEN: ${{ github.token }}
           FILE: ${{ matrix.artifact }}
-        run: bash scripts/release_compiler.sh "${FILE#minecart-}"
+        run: scripts/release_compiler.sh "${FILE#minecart-}"
       - name: Verify dependencies and build for the baseline CPU
         shell: bash
         run: |
           set -euo pipefail
           crystal-alpha run scripts/verify_vendored_dependencies.cr
-          case "$RUNNER_OS-$(uname -m)" in
+          case "${RUNNER_OS:-}-$(uname -m)" in
             macOS-arm64) cpu=apple-m1; measure=(/usr/bin/time -l) ;;
             Linux-aarch64) cpu=generic; measure=(/usr/bin/time -v) ;;
             Linux-x86_64) cpu=x86-64; measure=(/usr/bin/time -v) ;;
-            *) exit 1 ;;
+            *) echo "unsupported runner ${RUNNER_OS:-}-$(uname -m)" >&2; exit 1 ;;
           esac
-          "${measure[@]}" make bin/minecart bin/shards-alpha release=1 CRYSTAL=crystal-alpha FLAGS="--mcpu $cpu"
+          "${measure[@]}" make bin/minecart bin/shards-alpha release=1 CRYSTAL=crystal-alpha FLAGS="--mcpu $cpu --release-units 8"
       - name: Check that the macOS binary links only system libraries
         if: runner.os == 'macOS'
         run: ./scripts/check_macos_binary_links.sh bin/minecart
 
       - name: Package binary
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.artifact }}.tar.gz
         run: |
-          mkdir -p dist
-          cp bin/minecart dist/
-          cp bin/shards-alpha dist/
-          cp LICENSE dist/
-          cp man/shards.1 dist/ 2>/dev/null || true
-          cp man/shard.yml.5 dist/ 2>/dev/null || true
-          tar czf ${{ matrix.artifact }}.tar.gz -C dist .
-          mkdir unpacked
-          tar xzf ${{ matrix.artifact }}.tar.gz -C unpacked
-          unpacked/minecart --version | grep -F "Minecart $(cat VERSION) "
-          unpacked/shards-alpha --version
+          set -euo pipefail
+          mkdir dist unpacked
+          cp bin/minecart bin/shards-alpha LICENSE man/shards.1 man/shard.yml.5 dist/
+          tar czf "$ARCHIVE" -C dist minecart shards-alpha LICENSE shards.1 shard.yml.5
+          tar xzf "$ARCHIVE" -C unpacked minecart shards-alpha
+          for program in minecart shards-alpha; do
+            unpacked/"$program" --version | grep -F "Minecart $(cat VERSION) " >/dev/null ||
+              { echo "startup failed $program" >&2; exit 1; }
+          done
 
       - name: Upload artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
@@ -80,6 +84,7 @@ jobs:
 
   release:
     needs: build
+    if: github.event_name != 'pull_request'
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -99,16 +104,21 @@ jobs:
 
       - name: Pin release assets and source commit
         run: |
-          mkdir -p release_assets
-          cp artifacts/*/*.tar.gz release_assets/
+          set -euo pipefail
           version=$(cat VERSION)
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          if [[ $GITHUB_REF == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          [[ $(git rev-parse HEAD) == "${GITHUB_SHA:-}" ]] || { echo 'checkout does not match GITHUB_SHA' >&2; exit 1; }
+          [[ -n ${GITHUB_REF:-} ]] || { echo 'missing GITHUB_REF' >&2; exit 1; }
+          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF != "refs/tags/v$version" ]]; then
+            echo "expected tag v$version" >&2
+            exit 1
+          fi
+          mkdir release_assets
+          cp artifacts/*/*.tar.gz release_assets/
           source_archive="minecart-source-${version}.tar.gz"
           git archive --format=tar.gz --prefix="minecart-${version}/" -o "release_assets/${source_archive}" HEAD
           (cd release_assets && sha256sum "${source_archive}" > "${source_archive}.sha256")
           git rev-parse HEAD > release_assets/SOURCE_COMMIT.txt
-          (cd release_assets && sha256sum *.tar.gz > SHA256SUMS)
+          (cd release_assets && sha256sum minecart-darwin-arm64.tar.gz minecart-linux-x86_64.tar.gz minecart-linux-arm64.tar.gz "$source_archive" > SHA256SUMS)
 
       - name: Require all three verified archives
         run: |
@@ -120,12 +130,12 @@ jobs:
         id: notes
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
           # Get changes since last tag
           PREV_TAG=$(git tag --sort=-version:refname | grep -v "^${GITHUB_REF_NAME}$" | head -1)
           if [ -n "$PREV_TAG" ]; then
-            CHANGES=$(git log --oneline $PREV_TAG..HEAD)
+            CHANGES=$(git log --oneline "$PREV_TAG..HEAD")
           else
             CHANGES=$(git log --oneline -20)
           fi
@@ -176,4 +186,9 @@ jobs:
             --title "Minecart ${{ steps.notes.outputs.version }}" \
             --notes-file release_notes.md \
             --prerelease \
-            release_assets/*
+            release_assets/minecart-darwin-arm64.tar.gz \
+            release_assets/minecart-linux-x86_64.tar.gz \
+            release_assets/minecart-linux-arm64.tar.gz \
+            "release_assets/minecart-source-${GITHUB_REF_NAME#v}.tar.gz" \
+            "release_assets/minecart-source-${GITHUB_REF_NAME#v}.tar.gz.sha256" \
+            release_assets/SOURCE_COMMIT.txt release_assets/SHA256SUMS
