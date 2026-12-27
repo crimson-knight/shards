@@ -239,10 +239,11 @@ module Shards
     def install_verified_sources(version : Version, install_path : String) : String
       Dir.mkdir_p(File.dirname(install_path))
       tree_id = tree_hash_for(version)
-      with_verified_tree_of(tree_id) do |tree|
+      store = TreeStore.in_cache
+      with_verified_tree_of(tree_id, store) do |tree|
         Helpers.clone_or_copy_tree(tree.files_path, install_path)
         # The tree was just verified: later checks in this install reuse it.
-        @@verified_records_by_key.remember(verified_record_key(tree_id), tree.record)
+        @@verified_records_by_key.remember(verified_record_key(tree_id, store), tree.record)
         tree.digest
       end
     end
@@ -253,7 +254,7 @@ module Shards
     # entry keeps its recorded stats. When the cache cannot be written, the
     # tree is checked out to a temporary directory and hashed there instead.
     def with_verified_tree(version : Version, & : TreeStore::VerifiedTree -> T) : T forall T
-      with_verified_tree_of(tree_hash_for(version)) { |tree| yield tree }
+      with_verified_tree_of(tree_hash_for(version), TreeStore.in_cache) { |tree| yield tree }
     end
 
     @@verified_records_by_key = InstallScopedMemo(TreeStore::TreeRecord).new
@@ -265,19 +266,19 @@ module Shards
     # stores the same digest and paths; a script start ends the reuse.
     def verified_tree_record(version : Version) : TreeStore::TreeRecord
       tree_id = tree_hash_for(version)
-      @@verified_records_by_key.fetch(verified_record_key(tree_id)) { with_verified_tree_of(tree_id, &.record) }
+      store = TreeStore.in_cache
+      @@verified_records_by_key.fetch(verified_record_key(tree_id, store)) { with_verified_tree_of(tree_id, store, &.record) }
     end
 
-    private def verified_record_key(tree_id : String) : String
-      File.join(File.expand_path(Shards.cache_path), tree_id)
+    private def verified_record_key(tree_id : String, store : TreeStore) : String
+      File.join(File.expand_path(store.root), tree_id)
     end
 
-    private def with_verified_tree_of(tree_id : String, & : TreeStore::VerifiedTree -> T) : T forall T
+    private def with_verified_tree_of(tree_id : String, store : TreeStore, & : TreeStore::VerifiedTree -> T) : T forall T
       # Check out the tree id itself, not the tag or commit: another install
       # sharing the cache may move a tag in the mirror between the two reads,
       # and the store must hold the content that id names.
       extract = ->(directory : String) { check_out(tree_id, directory) }
-      store = TreeStore.in_cache
       begin
         store.with_verified_tree(tree_id, extract) { |tree| yield tree }
       rescue ex : TreeStore::Unavailable

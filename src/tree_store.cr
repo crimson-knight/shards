@@ -120,15 +120,107 @@ module Shards
 
     getter root : String
 
-    # The store under the current cache path.
-    def self.in_cache : TreeStore
-      new(File.join(Shards.cache_path, "minecart-trees"))
+    # Selects one tree cache for all installs on a mounted macOS volume.
+    # The physical *install* path must be below *prefix*. An *explicit* cache wins.
+    def self.volume_cache(install : String, explicit : Bool, prefix : String = "/Volumes/") : String?
+      return if explicit || prefix.empty?
+      prefix = "#{prefix.rstrip('/')}/"
+      return unless install.starts_with?(prefix)
+
+      volume = install.lchop(prefix).split('/', 2)[0]?
+      return unless volume
+      return if volume.empty? || volume == "." || volume == ".."
+
+      "#{prefix}#{volume}/shards-cache"
     end
 
-    # The same store, or nil while there is no cache directory; none is created.
-    def self.in_existing_cache : TreeStore?
-      if cache_path = Shards.existing_cache_path
-        new(File.join(cache_path, "minecart-trees"))
+    # Requires a real *directory*, *owned* by this account, with *writable_by_others* false.
+    def self.trusted_cache?(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool
+      directory && owned && !writable_by_others
+    end
+
+    # Chooses a store from the facts of one lookup. A missing writable store
+    # belongs to this volume even during inspection, before its first writer.
+    enum Selection
+      Home
+      Absent
+      Create
+      Volume
+    end
+
+    # Keeps *explicit* caches and installs outside a *mounted* volume in the
+    # user cache. Only a *trusted*, *accessible* directory can be used.
+    # An absent entry on a *writable* mount is created only for a *writer*.
+    def self.selection(explicit : Bool, mounted : Bool, present : Bool, writable : Bool,
+                       trusted : Bool, accessible : Bool, writer : Bool, home : Bool) : Selection
+      fallback = writer || home ? Selection::Home : Selection::Absent
+      return fallback if explicit || !mounted
+      return trusted && accessible ? Selection::Volume : fallback if present
+      return fallback unless writable
+
+      writer ? Selection::Create : Selection::Absent
+    end
+
+    private def self.selected_cache(install : String, prefix : String, writer : Bool) : String?
+      explicit = Shards.explicit_cache_path?
+      home = writer ? nil : Shards.existing_cache_path
+      candidate = nil
+      {% unless flag?(:windows) %}
+        unless prefix.empty? || explicit
+          path = File.expand_path(install)
+          until File.exists?(path)
+            parent = File.dirname(path)
+            break if parent == path
+            path = parent
+          end
+          candidate = volume_cache(File.realpath(path), explicit, prefix)
+        end
+      {% end %}
+
+      attempted = false
+      loop do
+        present = writable = trusted = accessible = false
+        {% unless flag?(:windows) %}
+          if directory = candidate
+            if metadata = File.info?(directory, follow_symlinks: false)
+              present = true
+              mode = metadata.permissions.value
+              trusted = trusted_cache?(metadata.directory?, metadata.owner_id == LibC.getuid.to_s, (mode & 0o022) != 0)
+              accessible = trusted && (mode & 0o700) == 0o700 && File::Info.readable?(directory) &&
+                           File::Info.writable?(directory) && File::Info.executable?(directory)
+            elsif !attempted
+              mount = File.dirname(directory)
+              writable = (File.info(mount).permissions.value & 0o222) != 0 && File::Info.writable?(mount) && File::Info.executable?(mount)
+            end
+          end
+        {% end %}
+        case selection(explicit, !candidate.nil?, present, writable, trusted, accessible, writer, !home.nil?)
+        in .home?   then return writer ? Shards.cache_path : home
+        in .absent? then return
+        in .volume? then return candidate
+        in .create?
+          return unless candidate
+          attempted = true
+          begin
+            Dir.mkdir(candidate, 0o700)
+          rescue File::AlreadyExistsError
+            # Validate a concurrent writer's directory just like our own.
+          end
+        end
+      end
+    rescue File::Error
+      writer ? Shards.cache_path : Shards.existing_cache_path
+    end
+
+    # Selects the writable store for *install* under the mount *prefix*.
+    def self.in_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore
+      new(File.join(selected_cache(install, prefix, true) || Shards.cache_path, "minecart-trees"))
+    end
+
+    # Looks up the store for *install* under *prefix* without creating it.
+    def self.in_existing_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore?
+      if cache = selected_cache(install, prefix, false)
+        new(File.join(cache, "minecart-trees"))
       end
     end
 
@@ -221,7 +313,7 @@ module Shards
       lock = begin
         open_lock(tree_id, exclusive: exclusive, waits: false)
       rescue Unavailable
-        return nil
+        return
       end
       begin
         yield lock
@@ -449,23 +541,23 @@ module Shards
     # files are hashed and must give the recorded digest.
     private def verified_tree(tree_id : String) : VerifiedTree?
       record = read_record(tree_id)
-      return nil unless record
-      return nil unless record.format_version == FORMAT_VERSION && record.tree_id == tree_id
+      return unless record
+      return unless record.format_version == FORMAT_VERSION && record.tree_id == tree_id
 
       files = files_path(tree_id)
-      return nil unless Dir.exists?(files)
+      return unless Dir.exists?(files)
 
       if list_of_stats = record.list_of_entry_stats
-        return nil unless Checksum.entries_unchanged?(files, list_of_stats)
+        return unless Checksum.entries_unchanged?(files, list_of_stats)
       else
-        return nil unless Checksum.compute(files) == record.digest
+        return unless Checksum.compute(files) == record.digest
       end
       VerifiedTree.new(files, record)
     end
 
     private def read_record(tree_id : String) : TreeRecord?
       path = record_path(tree_id)
-      return nil unless File.file?(path)
+      return unless File.file?(path)
 
       TreeRecord.from_json(File.read(path))
     rescue JSON::ParseException | JSON::SerializableError | File::Error

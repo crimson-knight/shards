@@ -40,7 +40,25 @@ module Shards
   VERSION_AT_HG_COMMIT     = /^(\d+[-.][-.a-zA-Z\d]+)\+hg\.commit\.([0-9a-f]+)$/
   VERSION_AT_FOSSIL_COMMIT = /^(\d+[-.][-.a-zA-Z\d]+)\+fossil\.commit\.([0-9a-f]+)$/
 
-  def self.cache_path
+  # The mount parent on macOS. Other systems retain the user cache by default.
+  TREE_VOLUME_PREFIX = {% if flag?(:darwin) %} "/Volumes" {% else %} "" {% end %}
+  @@configured_cache : String?
+  @@cache_path : String?
+
+  # Reports whether a program or the supplied *environment* selected a cache.
+  def self.explicit_cache_path?(environment : ENV.class = ENV) : Bool
+    # Windows can report a zero-length value as absent in the key probe.
+    # Read the same value the cache candidate list uses on every platform.
+    !@@configured_cache.nil? || environment["SHARDS_CACHE_PATH"]?.is_a?(String)
+  end
+
+  # Resolves the active cache, honoring changes to the explicit setting.
+  def self.cache_path : String
+    if configured = @@configured_cache
+      return configured
+    end
+    return find_or_create_cache_path if explicit_cache_path?
+
     @@cache_path ||= find_or_create_cache_path
   end
 
@@ -72,14 +90,17 @@ module Shards
   # Unlike `cache_path` it creates no directory and never raises, for work that
   # has nothing to do without a cache.
   def self.existing_cache_path : String?
+    if configured = @@configured_cache
+      return configured
+    end
     if path = @@cache_path
-      return path
+      return path unless explicit_cache_path?
     end
 
     list_cache_path_candidates.each do |candidate|
       return candidate if File.exists?(candidate)
       # `cache_path` would create this one and look no further.
-      return nil if can_create_directory?(candidate)
+      return if can_create_directory?(candidate)
     end
     nil
   end
@@ -135,7 +156,9 @@ module Shards
     raise Error.new("Failed to find or create cache directory")
   end
 
-  def self.cache_path=(@@cache_path : String)
+  # Uses *path* for both the mirror and the source tree cache.
+  def self.cache_path=(path : String) : String
+    @@configured_cache = path
   end
 
   # Days a source tree in the cache may go unused before an install removes it.
@@ -194,22 +217,29 @@ module Shards
   def self.crystal_bin=(@@crystal_bin : String)
   end
 
-  def self.global_override_filename
-    ENV["SHARDS_OVERRIDE"]?.try { |p| File.expand_path(p) }
+  # Expands the global override path named by *environment*.
+  def self.global_override_filename(environment : ENV.class = ENV) : String?
+    if filename = environment["SHARDS_OVERRIDE"]?
+      File.expand_path(filename)
+    end
   end
 
-  def self.crystal_version
-    @@crystal_version ||= without_prerelease(ENV["CRYSTAL_VERSION"]? || begin
-      output = IO::Memory.new
-      error = IO::Memory.new
-      status = begin
-        Process.run(crystal_bin, {"env", "CRYSTAL_VERSION"}, output: output, error: error)
-      rescue e
-        raise Error.new("Could not execute '#{crystal_bin}': #{e.message}")
+  # Uses the version in *environment* or queries the configured compiler once.
+  def self.crystal_version(environment : ENV.class = ENV) : String
+    @@crystal_version ||= begin
+      version = environment["CRYSTAL_VERSION"]? || begin
+        output = IO::Memory.new
+        error = IO::Memory.new
+        status = begin
+          Process.run(crystal_bin, {"env", "CRYSTAL_VERSION"}, output: output, error: error)
+        rescue ex
+          raise Error.new("Could not execute '#{crystal_bin}': #{ex.message}", cause: ex)
+        end
+        raise Error.new("Error executing crystal:\n#{error}") unless status.success?
+        output.to_s.strip
       end
-      raise Error.new("Error executing crystal:\n#{error}") unless status.success?
-      output.to_s.strip
-    end)
+      without_prerelease(version)
+    end
   end
 
   def self.crystal_version=(@@crystal_version : String)

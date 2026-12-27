@@ -2,12 +2,12 @@
 .\"     Title: shards
 .\"    Author: [see the "AUTHOR(S)" section]
 .\" Generator: Asciidoctor 2.0.26
-.\"      Date: 2024-10-25
+.\"      Date: 2025-01-13
 .\"    Manual: Shards Manual
-.\"    Source: shards 0.20.0
+.\"    Source: shards 2025.11.25.14
 .\"  Language: English
 .\"
-.TH "SHARDS" "1" "2024-10-25" "shards 0.20.0" "Shards Manual"
+.TH "SHARDS" "1" "2025-01-13" "shards 2025.11.25.14" "Shards Manual"
 .ie \n(.g .ds Aq \(aq
 .el       .ds Aq '
 .ss \n[.ss] 0
@@ -249,6 +249,11 @@ Defines the cache location. In this folder, shards stores local copies of remote
 repositories.
 Defaults to \fI.cache/shards\fP in the home directory (\fI$XDG_CACHE_HOME\fP or \fI$HOME\fP)
 or the current directory.
+On macOS, installations under \fI/Volumes/NAME\fP keep extracted source trees
+in \fI/Volumes/NAME/shards\-cache/minecart\-trees\fP so APFS can share file data.
+Git mirrors stay in the user cache. An explicit \fBSHARDS_CACHE_PATH\fP sets
+both locations. An unavailable or untrusted volume cache falls back to
+the user cache. Inspection leaves an absent, creatable store empty.
 .RE
 .sp
 SHARDS_CACHE_TREES_MAX_DAYS
