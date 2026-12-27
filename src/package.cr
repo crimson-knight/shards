@@ -130,7 +130,8 @@ module Shards
       source.with_verified_tree(version) do |tree|
         list_of_roots = development_roots(tree.files_path)
         list_of_paths = tree.list_of_entry_paths.reject do |relative|
-          list_of_roots.includes?(relative.partition('/').first)
+          # Checksum builds relative paths with File.join on the host platform.
+          list_of_roots.includes?(Path.new(relative).parts.first)
         end
         expected = Checksum.compute_entries(tree.files_path, list_of_paths)
         expected == actual ? tree.digest : actual

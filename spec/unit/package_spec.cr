@@ -41,7 +41,8 @@ module Shards
         create_file "repo", ".minecart-exclude", "spec\ndocs\n"
         create_file "repo", "spec/data", "fixture"
         create_file "repo", "docs/guide", "manual"
-        create_file "repo", "src/spec/data", "runtime"
+        create_file "repo", File.join("src", "spec", "data"), "runtime"
+        create_file "repo", File.join("spec", "nested", "data"), "nested fixture"
         create_file "repo", "special", "neighbor"
         create_git_release "repo", "0.1.4"
         package = Package.new("repo", git_resolver("repo"), version "0.1.4")
