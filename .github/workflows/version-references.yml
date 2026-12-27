@@ -23,3 +23,8 @@ jobs:
         run: ruby scripts/homebrew_lag_test.rb
       - name: Test the macOS release scripts
         run: scripts/macos_release_scripts_test.sh
+      - name: Test release archives, compiler downloads and packaging
+        run: |
+          scripts/test/release_archives.sh
+          scripts/test/release_compiler.sh
+          scripts/test/release_workflow.sh
