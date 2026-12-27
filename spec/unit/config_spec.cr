@@ -1,6 +1,19 @@
 require "./spec_helper"
 require "../support/test_volume"
 
+module Shards
+  # Restores the configured compiler after checking the environment fallback.
+  def self.with_fresh_version(& : ->) : Nil
+    previous = @@crystal_version
+    begin
+      @@crystal_version = nil
+      yield
+    ensure
+      @@crystal_version = previous
+    end
+  end
+end
+
 private def with_setting(name : String, value : String?, & : ->) : Nil
   before = ENV[name]?
   ENV[name] = value
@@ -12,6 +25,53 @@ private def with_setting(name : String, value : String?, & : ->) : Nil
 end
 
 describe Shards do
+  describe ".global_override_filename" do
+    it "expands a supplied path" do
+      with_setting("SHARDS_OVERRIDE", "config.yml") do
+        Shards.global_override_filename.should eq(File.expand_path("config.yml"))
+      end
+    end
+
+    context "at the boundary of a present value" do
+      it "expands an empty value as a path" do
+        with_setting("SHARDS_OVERRIDE", "") { Shards.global_override_filename.should eq(File.expand_path("")) }
+      end
+    end
+
+    context "just past the boundary of a present value" do
+      it "has no path for an unset override" do
+        with_setting("SHARDS_OVERRIDE", nil) { Shards.global_override_filename.should be_nil }
+      end
+    end
+  end
+
+  describe ".crystal_version" do
+    it "keeps the compiler's normal version" do
+      Shards.with_fresh_version do
+        with_setting("CRYSTAL_VERSION", "1.22.3") { Shards.crystal_version.should eq("1.22.3") }
+      end
+    end
+
+    context "at the boundary of a prerelease" do
+      it "removes a single suffix" do
+        Shards.with_fresh_version do
+          with_setting("CRYSTAL_VERSION", "1.22.3-a") { Shards.crystal_version.should eq("1.22.3") }
+        end
+      end
+    end
+
+    context "just past the boundary of a prerelease" do
+      it "keeps an incomplete suffix intact" do
+        Shards.with_fresh_version do
+          with_setting("CRYSTAL_VERSION", "1.22.3-") do
+            Shards.crystal_version.should_not eq("1.22.3")
+            Shards.crystal_version.should eq("1.22.3-")
+          end
+        end
+      end
+    end
+  end
+
   it "prefers Minecart config and state paths when both names exist" do
     directory = File.join(tmp_path, "config-path-precedence")
     Dir.mkdir_p(directory)
