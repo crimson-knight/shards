@@ -121,15 +121,15 @@ module Shards
     getter root : String
 
     # Selects one tree cache for all installs on a mounted macOS volume.
-    # The install path is physical and absolute. Explicit caches stay isolated.
-    def self.volume_cache(install : String, explicit : Bool) : String?
-      return if explicit || !install.starts_with?("/Volumes/")
+    # The physical *install* path must be below *prefix*. An *explicit* cache wins.
+    def self.volume_cache(install : String, explicit : Bool, prefix : String = "/Volumes/") : String?
+      return if explicit || prefix.empty? || !install.starts_with?(prefix)
 
-      volume = install.split('/', 4)[2]?
+      volume = install.lchop(prefix).split('/', 2)[0]?
       return unless volume
       return if volume.empty? || volume == "." || volume == ".."
 
-      "/Volumes/#{volume}/shards-cache"
+      "#{prefix}#{volume}/shards-cache"
     end
 
     # Accepts only a directory owned by this user with no other writers.
@@ -137,41 +137,51 @@ module Shards
       directory && owned && !writable_by_others
     end
 
-    private def self.local_cache(create : Bool) : String?
-      {% if flag?(:darwin) %}
-        path = File.expand_path(Shards.install_path)
+    # Inspection reserves the same absent, creatable location as installation.
+    # A missing store must never select an unrelated store for eviction.
+    private def self.local_cache(create : Bool, install : String, prefix : String) : String?
+      {% unless flag?(:windows) %}
+        return if prefix.empty?
+        path = File.expand_path(install)
         until File.exists?(path)
           parent = File.dirname(path)
           return if parent == path
           path = parent
         end
-        candidate = volume_cache(File.realpath(path), ENV.has_key?("SHARDS_CACHE_PATH"))
+        candidate = volume_cache(File.realpath(path), false, prefix)
         return unless candidate
 
-        if create && !File.exists?(candidate)
+        unless File.info?(candidate, follow_symlinks: false)
+          mount = File.dirname(candidate)
+          return if (File.info(mount).permissions.value & 0o222) == 0 || !File::Info.writable?(mount)
+          return candidate unless create
           begin
             Dir.mkdir(candidate, 0o700)
           rescue File::AlreadyExistsError
             # A concurrent install won. Validate its directory below.
           end
         end
-        cache_metadata = File.info?(candidate, follow_symlinks: false)
-        return unless cache_metadata && trusted_cache?(cache_metadata.directory?, cache_metadata.owner_id == LibC.getuid.to_s, (cache_metadata.permissions.value & 0o022) != 0)
-        return candidate if File::Info.writable?(candidate)
+        metadata = File.info?(candidate, follow_symlinks: false)
+        return unless metadata && trusted_cache?(metadata.directory?, metadata.owner_id == LibC.getuid.to_s, (metadata.permissions.value & 0o022) != 0)
+        return candidate if (metadata.permissions.value & 0o200) != 0 && File::Info.writable?(candidate)
       {% end %}
       nil
     rescue File::Error
       nil
     end
 
-    # Keeps mirrors in the user cache and extracts beside the install volume.
-    def self.in_cache : TreeStore
-      new(File.join(local_cache(true) || Shards.cache_path, "minecart-trees"))
+    # Selects the writable store for *install* under the mount *prefix*.
+    def self.in_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore
+      new(File.join(local_cache(true, install, prefix) || Shards.cache_path, "minecart-trees"))
     end
 
-    # The same store, or nil while there is no cache directory; none is created.
-    def self.in_existing_cache : TreeStore?
-      if cache_path = local_cache(false) || Shards.existing_cache_path
+    # Looks up the store for *install* under *prefix* without creating it.
+    def self.in_existing_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore?
+      if candidate = local_cache(false, install, prefix)
+        return unless File.directory?(candidate)
+        return new(File.join(candidate, "minecart-trees"))
+      end
+      if cache_path = Shards.existing_cache_path
         new(File.join(cache_path, "minecart-trees"))
       end
     end

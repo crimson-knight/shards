@@ -164,6 +164,11 @@ Defines the cache location. In this folder, shards stores local copies of remote
 repositories.
 Defaults to _.cache/shards_ in the home directory (_$XDG_CACHE_HOME_ or _$HOME_)
 or the current directory.
+On macOS, installations under _/Volumes/NAME_ keep extracted source trees
+in _/Volumes/NAME/shards-cache/minecart-trees_ so APFS can share file data.
+Git mirrors stay in the user cache. An explicit *SHARDS_CACHE_PATH* sets
+both locations. An unavailable or untrusted volume cache falls back to
+the user cache. Inspection leaves an absent, creatable store empty.
 
 SHARDS_CACHE_TREES_MAX_DAYS::
 After an *install* or *update*, Minecart removes each source tree in the cache

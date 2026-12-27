@@ -5,6 +5,12 @@ require "../support/count_tree_hashes"
 private SHA1_TREE_ID   = "a" * 40
 private SHA256_TREE_ID = "b" * 64
 
+private class CacheKeyProbe < Shards::GitResolver
+  def key_for(tree_id : String, store : Shards::TreeStore) : String
+    verified_record_key(tree_id, store)
+  end
+end
+
 private def store_root : String
   File.join(tmp_path, "tree-store")
 end
@@ -55,6 +61,97 @@ module Shards
     before_each do
       Helpers.rm_rf(store_root)
     end
+
+    {% unless flag?(:windows) %}
+      describe ".in_existing_cache" do
+        it "never prunes a home tree while a writable mount awaits its first store" do
+          drive = File.join(tmp_path, "drive")
+          Dir.mkdir_p(drive)
+          prefix = File.realpath(tmp_path) + "/"
+          cache = File.join(File.realpath(drive), "shards-cache")
+          install = File.join(drive, "missing", "lib")
+          Dir.mkdir_p(Shards.cache_path)
+
+          TreeStore.in_existing_cache(install, prefix).should be_nil
+          File.exists?(cache).should be_false
+          chosen = TreeStore.in_cache(install, prefix)
+          chosen.root.should eq(File.join(cache, "minecart-trees"))
+          (File.info(cache).permissions.value & 0o077).should eq(0)
+          TreeStore.in_existing_cache(install, prefix).try(&.root).should eq(chosen.root)
+
+          # A second project reaches this volume through an outside link.
+          link = File.join(tmp_path, "alias")
+          File.symlink(File.realpath(drive), link)
+          TreeStore.in_cache(File.join(link, "lib"), prefix).root.should eq(chosen.root)
+          TreeStore.in_cache(install, "").root.should eq(File.join(Shards.cache_path, "minecart-trees"))
+          resolver = CacheKeyProbe.new("repo", git_path("repo"))
+          resolver.key_for(SHA1_TREE_ID, chosen).should eq(File.join(chosen.root, SHA1_TREE_ID))
+        end
+
+        context "at the boundary of a private volume directory" do
+          it "selects the same owned directory before and after a concurrent creation" do
+            drive = File.join(tmp_path, "disk")
+            cache = File.join(drive, "shards-cache")
+            Dir.mkdir_p(cache)
+            File.chmod(cache, 0o755)
+            prefix = File.realpath(tmp_path) + "/"
+            expected = File.join(File.realpath(cache), "minecart-trees")
+            TreeStore.in_cache(drive, prefix).root.should eq(expected)
+            TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(expected)
+          end
+        end
+
+        context "just past the boundary of a trusted store" do
+          it "falls back on another writer, a read-only directory, a file, or a link" do
+            drive = File.join(tmp_path, "disk")
+            cache = File.join(drive, "shards-cache")
+            Dir.mkdir_p(cache)
+            Dir.mkdir_p(Shards.cache_path)
+            prefix = File.realpath(tmp_path) + "/"
+            fallback = File.join(Shards.cache_path, "minecart-trees")
+            {0o775, 0o757, 0o555}.each do |mode|
+              File.chmod(cache, mode)
+              TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+            end
+            File.chmod(cache, 0o700)
+            Helpers.rm_rf(cache)
+            File.write(cache, "busy")
+            TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+            File.delete(cache)
+            File.symlink(File.realpath(drive), cache)
+            TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+            File.delete(cache)
+            begin
+              File.chmod(drive, 0o555)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+              TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+              File.exists?(cache).should be_false
+            ensure
+              File.chmod(drive, 0o700)
+            end
+          end
+        end
+      end
+
+      {% if flag?(:darwin) %}
+        it "clones two independently writable views from one volume tree" do
+          drive = File.join(tmp_path, "disk")
+          Dir.mkdir_p(drive)
+          store = TreeStore.in_cache(drive, File.realpath(tmp_path) + "/")
+          extraction = CountedExtraction.new
+          stored_digest(store, extraction)
+          source = store.files_path(SHA1_TREE_ID)
+          first = File.join(drive, "first")
+          second = File.join(drive, "second")
+          Helpers.clone_or_copy_tree(source, first).should be_true
+          Helpers.clone_or_copy_tree(source, second).should be_true
+          File.write(File.join(first, "shard.yml"), "private")
+          File.read(File.join(second, "shard.yml")).should eq(File.read(File.join(source, "shard.yml")))
+          File.read(File.join(first, "shard.yml")).should eq("private")
+        end
+      {% end %}
+    {% end %}
 
     describe ".volume_cache" do
       it "shares the physical install volume across projects" do

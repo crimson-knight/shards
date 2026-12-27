@@ -268,8 +268,8 @@ module Shards
       @@verified_records_by_key.fetch(verified_record_key(tree_id)) { with_verified_tree_of(tree_id, &.record) }
     end
 
-    private def verified_record_key(tree_id : String) : String
-      File.join(File.expand_path(TreeStore.in_cache.root), tree_id)
+    private def verified_record_key(tree_id : String, store : TreeStore = TreeStore.in_cache) : String
+      File.join(File.expand_path(store.root), tree_id)
     end
 
     private def with_verified_tree_of(tree_id : String, & : TreeStore::VerifiedTree -> T) : T forall T
