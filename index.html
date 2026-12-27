@@ -2806,8 +2806,10 @@ Reports are automatically archived to <code>.minecart/audit/reports/</code>.</p>
 <li>
 <p>Crystal 1.15.1 or newer in the 1.x series</p>
 <p>The pinned <code>mcprotocol</code> dependency requires at least 1.15.1. CI tests that minimum, the latest stable release, nightly and <code>crystal-alpha</code>.</p>
-<p>crystal-alpha (<code>brew install crimson-knight/agent-crystal/agent-crystal</code>) is the recommended compiler for development. The <a href=".github/workflows/release.yml">release workflow</a> uses stock Crystal 1.21.0. See
-<a href="https://crystal-lang.org/install/">https://crystal-lang.org/install/</a>.</p>
+<p>We recommend <a href="https://github.com/crimson-knight/crystal">crystal-alpha</a> for development.
+The <a href=".github/workflows/release.yml">release workflow</a> verifies the SHA-256 and source commit of
+crystal-alpha <code>v1.22.3-incremental-12</code> before building for macOS arm64, Linux x86_64 and Linux arm64.
+The Linux binaries require glibc. For stock Crystal, see <a href="https://crystal-lang.org/install/">https://crystal-lang.org/install/</a>.</p>
 </li>
 <li>
 <p>libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)</p>
