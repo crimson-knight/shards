@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "../support/test_volume"
 
 private def with_setting(name : String, value : String?, & : ->) : Nil
   before = ENV[name]?
@@ -62,6 +63,115 @@ describe Shards do
     {"-1", "4294967296", "1.5", "5GB"}.each do |value|
       with_setting("SHARDS_CACHE_TREES_MAX_MB", value) do
         expect_raises(Shards::Error, "SHARDS_CACHE_TREES_MAX_MB must be a whole number of megabytes from 0 to 4294967295, not #{value.inspect}") { Shards.cache_trees_max_bytes }
+      end
+    end
+  end
+end
+
+describe Shards do
+  describe ".explicit_cache_path?" do
+    it "reads the current setting" do
+      with_setting("SHARDS_CACHE_PATH", "configured") { Shards.explicit_cache_path?.should be_true }
+    end
+
+    context "at the boundary of an explicit choice" do
+      it "recognizes an empty but present setting" do
+        with_setting("SHARDS_CACHE_PATH", "") { Shards.explicit_cache_path?.should be_true }
+      end
+    end
+
+    context "just past the boundary of a choice" do
+      it "reserves volume selection for an unset setting" do
+        with_setting("SHARDS_CACHE_PATH", nil) { Shards.explicit_cache_path?.should be_false }
+      end
+    end
+  end
+
+  describe ".cache_path=" do
+    it "overrides both the mirror and extracted tree" do
+      Shards.with_test_volume do
+        path = File.join(tmp_path, "cache")
+        Dir.mkdir_p(path)
+        Shards.cache_path = path
+        Shards.explicit_cache_path?.should be_true
+        Shards.cache_path.should eq(path)
+        Shards.existing_cache_path.should eq(path)
+      end
+    end
+
+    context "at the boundary of an environment change" do
+      it "gives the configured path priority" do
+        Shards.with_test_volume do
+          Shards.cache_path = tmp_path
+          ENV["SHARDS_CACHE_PATH"] = "elsewhere"
+          Shards.cache_path.should eq(tmp_path)
+        end
+      end
+    end
+
+    context "just past the boundary of a configured run" do
+      it "leaves the next unconfigured run with no explicit cache" do
+        Shards.with_test_volume { Shards.explicit_cache_path?.should be_false }
+      end
+    end
+  end
+
+  describe ".cache_path" do
+    it "uses a newly selected mirror even after an earlier lookup" do
+      Shards.with_test_volume do
+        Shards.cache_path
+        replacement = File.join(tmp_path, "replacement")
+        Dir.mkdir_p(replacement)
+        ENV["SHARDS_CACHE_PATH"] = replacement
+        Shards.cache_path.should eq(replacement)
+      end
+    end
+
+    context "at the boundary of an existing cache" do
+      it "accepts an empty directory" do
+        with_setting("SHARDS_CACHE_PATH", tmp_path) { Shards.cache_path.should eq(tmp_path) }
+      end
+    end
+
+    context "just past the boundary before creation" do
+      it "keeps inspection separate from creation" do
+        location = File.join(tmp_path, "before")
+        with_setting("SHARDS_CACHE_PATH", location) do
+          Shards.existing_cache_path.should be_nil
+          File.exists?(location).should be_false
+          Shards.cache_path.should eq(location)
+          Shards.existing_cache_path.should eq(location)
+        end
+      end
+    end
+  end
+
+  describe ".existing_cache_path" do
+    it "uses a newly selected mirror even after an earlier lookup" do
+      Shards.with_test_volume do
+        Shards.existing_cache_path
+        replacement = File.join(tmp_path, "replacement")
+        Dir.mkdir_p(replacement)
+        ENV["SHARDS_CACHE_PATH"] = replacement
+        Shards.existing_cache_path.should eq(replacement)
+      end
+    end
+
+    context "at the boundary of an existing cache" do
+      it "accepts an empty directory" do
+        with_setting("SHARDS_CACHE_PATH", tmp_path) { Shards.existing_cache_path.should eq(tmp_path) }
+      end
+    end
+
+    context "just past the boundary before creation" do
+      it "keeps inspection separate from creation" do
+        location = File.join(tmp_path, "before")
+        with_setting("SHARDS_CACHE_PATH", location) do
+          Shards.existing_cache_path.should be_nil
+          File.exists?(location).should be_false
+          Shards.cache_path.should eq(location)
+          Shards.existing_cache_path.should eq(location)
+        end
       end
     end
   end

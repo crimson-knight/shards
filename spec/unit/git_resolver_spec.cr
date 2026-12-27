@@ -1,7 +1,14 @@
 require "./spec_helper"
+require "../support/test_volume"
 
 private def resolver(name)
   Shards::GitResolver.new(name, git_url(name))
+end
+
+private class InvalidTreeResolver < Shards::GitResolver
+  def tree_hash_for(version : Shards::Version) : String
+    ""
+  end
 end
 
 module Shards
@@ -26,6 +33,84 @@ module Shards
 
       # Create a version tag not prefixed by 'v' which should be ignored
       create_git_tag "library", "99.9.9"
+    end
+
+    describe "#install_verified_sources" do
+      it "uses the verified digest from the selected store" do
+        library = resolver("library")
+        digest = library.install_verified_sources(version("0.1.2"), install_path("library"))
+        digest.should eq(library.verified_tree_record(version("0.1.2")).digest)
+      end
+
+      context "at the boundary of the first tagged tree" do
+        it "uses that revision's files" do
+          library = resolver("library")
+          digest = library.install_verified_sources(version("0.0.1"), install_path("library"))
+          root = TreeStore.in_cache.files_path(library.tree_hash_for(version("0.0.1")))
+          digest.should eq(Checksum.compute(root))
+        end
+      end
+
+      context "just past the boundary of a valid tree" do
+        it "refuses a missing tree id before extraction" do
+          library = InvalidTreeResolver.new("library", git_url("library"))
+          expect_raises(TreeStore::InvalidTreeId, %(Not a Git tree id: "")) do
+            library.install_verified_sources(version("0.1.2"), install_path("library"))
+          end
+        end
+      end
+    end
+
+    describe "#with_verified_tree" do
+      it "uses the verified digest from the selected store" do
+        library = resolver("library")
+        digest = library.with_verified_tree(version("0.1.2"), &.digest)
+        digest.should eq(library.verified_tree_record(version("0.1.2")).digest)
+      end
+
+      context "at the boundary of the first tagged tree" do
+        it "uses that revision's files" do
+          library = resolver("library")
+          digest = library.with_verified_tree(version("0.0.1"), &.digest)
+          root = TreeStore.in_cache.files_path(library.tree_hash_for(version("0.0.1")))
+          digest.should eq(Checksum.compute(root))
+        end
+      end
+
+      context "just past the boundary of a valid tree" do
+        it "refuses a missing tree id before extraction" do
+          library = InvalidTreeResolver.new("library", git_url("library"))
+          expect_raises(TreeStore::InvalidTreeId, %(Not a Git tree id: "")) do
+            library.with_verified_tree(version("0.1.2"), &.digest)
+          end
+        end
+      end
+    end
+
+    describe "#verified_tree_record" do
+      it "uses the verified digest from the selected store" do
+        library = resolver("library")
+        digest = library.verified_tree_record(version("0.1.2")).digest
+        digest.should eq(library.verified_tree_record(version("0.1.2")).digest)
+      end
+
+      context "at the boundary of the first tagged tree" do
+        it "uses that revision's files" do
+          library = resolver("library")
+          digest = library.verified_tree_record(version("0.0.1")).digest
+          root = TreeStore.in_cache.files_path(library.tree_hash_for(version("0.0.1")))
+          digest.should eq(Checksum.compute(root))
+        end
+      end
+
+      context "just past the boundary of a valid tree" do
+        it "refuses a missing tree id before extraction" do
+          library = InvalidTreeResolver.new("library", git_url("library"))
+          expect_raises(TreeStore::InvalidTreeId, %(Not a Git tree id: "")) do
+            library.verified_tree_record(version("0.1.2")).digest
+          end
+        end
+      end
     end
 
     it "normalizes github bitbucket gitlab sources" do
@@ -135,25 +220,25 @@ module Shards
     end
 
     it "uses the same tree checksum in independent Git caches" do
-      original_cache = Shards.cache_path
-      first_cache = File.join(tmp_path, "tree-cache-one")
-      second_cache = File.join(tmp_path, "tree-cache-two")
+      Shards.with_test_volume do
+        first_cache = File.join(tmp_path, "tree-cache-one")
+        second_cache = File.join(tmp_path, "tree-cache-two")
 
-      begin
-        target_version = version "0.2.0"
+        begin
+          target_version = version "0.2.0"
 
-        Shards.cache_path = first_cache
-        first_checksum = GitResolver.new("library", git_url("library")).checksum_for(target_version)
+          Shards.cache_path = first_cache
+          first_checksum = GitResolver.new("library", git_url("library")).checksum_for(target_version)
 
-        Shards.cache_path = second_cache
-        second_checksum = GitResolver.new("library", git_url("library")).checksum_for(target_version)
+          Shards.cache_path = second_cache
+          second_checksum = GitResolver.new("library", git_url("library")).checksum_for(target_version)
 
-        first_checksum.should eq(second_checksum)
-        first_checksum.should start_with("git-tree:")
-      ensure
-        Shards::Helpers.rm_rf(first_cache)
-        Shards::Helpers.rm_rf(second_cache)
-        Shards.cache_path = original_cache
+          first_checksum.should eq(second_checksum)
+          first_checksum.should start_with("git-tree:")
+        ensure
+          Shards::Helpers.rm_rf(first_cache)
+          Shards::Helpers.rm_rf(second_cache)
+        end
       end
     end
 

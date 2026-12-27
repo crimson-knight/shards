@@ -1,6 +1,7 @@
 require "./spec_helper"
 require "../../src/tree_store"
 require "../support/count_tree_hashes"
+require "../support/test_volume"
 
 private SHA1_TREE_ID   = "a" * 40
 private SHA256_TREE_ID = "b" * 64
@@ -65,70 +66,94 @@ module Shards
     {% unless flag?(:windows) %}
       describe ".in_existing_cache" do
         it "never prunes a home tree while a writable mount awaits its first store" do
-          drive = File.join(tmp_path, "drive")
-          Dir.mkdir_p(drive)
-          prefix = File.realpath(tmp_path) + "/"
-          cache = File.join(File.realpath(drive), "shards-cache")
-          install = File.join(drive, "missing", "lib")
-          Dir.mkdir_p(Shards.cache_path)
+          Shards.with_test_volume do
+            drive = File.join(tmp_path, "drive")
+            Dir.mkdir_p(drive)
+            prefix = File.realpath(tmp_path) + "/"
+            cache = File.join(File.realpath(drive), "shards-cache")
+            install = File.join(drive, "missing", "lib")
+            Dir.mkdir_p(Shards.cache_path)
 
-          TreeStore.in_existing_cache(install, prefix).should be_nil
-          File.exists?(cache).should be_false
-          chosen = TreeStore.in_cache(install, prefix)
-          chosen.root.should eq(File.join(cache, "minecart-trees"))
-          (File.info(cache).permissions.value & 0o077).should eq(0)
-          TreeStore.in_existing_cache(install, prefix).try(&.root).should eq(chosen.root)
+            TreeStore.in_existing_cache(install, prefix).should be_nil
+            TreeStore.in_existing_cache(install, File.realpath(tmp_path)).should be_nil
+            File.exists?(cache).should be_false
+            chosen = TreeStore.in_cache(install, prefix)
+            chosen.root.should eq(File.join(cache, "minecart-trees"))
+            TreeStore.in_cache(install, File.realpath(tmp_path)).root.should eq(chosen.root)
+            alternate = File.join(tmp_path, "alternate")
+            ENV["SHARDS_CACHE_PATH"] = alternate
+            TreeStore.in_cache(install, prefix).root.should eq(File.join(alternate, "minecart-trees"))
+            TreeStore.in_existing_cache(install, prefix).try(&.root).should eq(File.join(alternate, "minecart-trees"))
+            ENV.delete("SHARDS_CACHE_PATH")
+            TreeStore.in_cache(install, prefix).root.should eq(chosen.root)
+            (File.info(cache).permissions.value & 0o077).should eq(0)
+            TreeStore.in_existing_cache(install, prefix).try(&.root).should eq(chosen.root)
 
-          # A second project reaches this volume through an outside link.
-          link = File.join(tmp_path, "alias")
-          File.symlink(File.realpath(drive), link)
-          TreeStore.in_cache(File.join(link, "lib"), prefix).root.should eq(chosen.root)
-          TreeStore.in_cache(install, "").root.should eq(File.join(Shards.cache_path, "minecart-trees"))
-          resolver = CacheKeyProbe.new("repo", git_path("repo"))
-          resolver.key_for(SHA1_TREE_ID, chosen).should eq(File.join(chosen.root, SHA1_TREE_ID))
+            # A second project reaches this volume through an outside link.
+            link = File.join(tmp_path, "alias")
+            File.symlink(File.realpath(drive), link)
+            TreeStore.in_cache(File.join(link, "lib"), prefix).root.should eq(chosen.root)
+            TreeStore.in_cache(install, "").root.should eq(File.join(Shards.cache_path, "minecart-trees"))
+            resolver = CacheKeyProbe.new("repo", git_path("repo"))
+            resolver.key_for(SHA1_TREE_ID, chosen).should eq(File.join(chosen.root, SHA1_TREE_ID))
+          end
         end
 
         context "at the boundary of a private volume directory" do
-          it "selects the same owned directory before and after a concurrent creation" do
-            drive = File.join(tmp_path, "disk")
-            cache = File.join(drive, "shards-cache")
-            Dir.mkdir_p(cache)
-            File.chmod(cache, 0o755)
-            prefix = File.realpath(tmp_path) + "/"
-            expected = File.join(File.realpath(cache), "minecart-trees")
-            TreeStore.in_cache(drive, prefix).root.should eq(expected)
-            TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(expected)
+          it "accepts an existing owned directory and honors a later programmatic override" do
+            Shards.with_test_volume do
+              drive = File.join(tmp_path, "disk")
+              cache = File.join(drive, "shards-cache")
+              Dir.mkdir_p(cache)
+              File.chmod(cache, 0o755)
+              prefix = File.realpath(tmp_path) + "/"
+              expected = File.join(File.realpath(cache), "minecart-trees")
+              TreeStore.in_cache(drive, prefix).root.should eq(expected)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(expected)
+              Shards.cache_path = File.join(tmp_path, "configured")
+              configured = File.join(Shards.cache_path, "minecart-trees")
+              TreeStore.in_cache(drive, prefix).root.should eq(configured)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(configured)
+            end
           end
         end
 
         context "just past the boundary of a trusted store" do
           it "falls back on another writer, a read-only directory, a file, or a link" do
-            drive = File.join(tmp_path, "disk")
-            cache = File.join(drive, "shards-cache")
-            Dir.mkdir_p(cache)
-            Dir.mkdir_p(Shards.cache_path)
-            prefix = File.realpath(tmp_path) + "/"
-            fallback = File.join(Shards.cache_path, "minecart-trees")
-            {0o775, 0o757, 0o555}.each do |mode|
-              File.chmod(cache, mode)
+            Shards.with_test_volume do
+              drive = File.join(tmp_path, "disk")
+              cache = File.join(drive, "shards-cache")
+              Dir.mkdir_p(cache)
+              Dir.mkdir_p(Shards.cache_path)
+              prefix = File.realpath(tmp_path) + "/"
+              fallback = File.join(Shards.cache_path, "minecart-trees")
+              {0o000, 0o200, 0o300, 0o500, 0o600, 0o677, 0o775, 0o757, 0o555}.each do |mode|
+                File.chmod(cache, mode)
+                TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+                TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+              end
+              File.chmod(cache, 0o700)
+              Helpers.rm_rf(cache)
+              File.write(cache, "busy")
               TreeStore.in_cache(drive, prefix).root.should eq(fallback)
               TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
-            end
-            File.chmod(cache, 0o700)
-            Helpers.rm_rf(cache)
-            File.write(cache, "busy")
-            TreeStore.in_cache(drive, prefix).root.should eq(fallback)
-            File.delete(cache)
-            File.symlink(File.realpath(drive), cache)
-            TreeStore.in_cache(drive, prefix).root.should eq(fallback)
-            File.delete(cache)
-            begin
-              File.chmod(drive, 0o555)
-              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+              File.delete(cache)
+              File.symlink(File.realpath(drive), cache)
               TreeStore.in_cache(drive, prefix).root.should eq(fallback)
-              File.exists?(cache).should be_false
-            ensure
-              File.chmod(drive, 0o700)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+              File.delete(cache)
+              File.symlink(File.join(drive, "missing"), cache)
+              TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+              TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+              File.delete(cache)
+              begin
+                File.chmod(drive, 0o555)
+                TreeStore.in_existing_cache(drive, prefix).try(&.root).should eq(fallback)
+                TreeStore.in_cache(drive, prefix).root.should eq(fallback)
+                File.exists?(cache).should be_false
+              ensure
+                File.chmod(drive, 0o700)
+              end
             end
           end
         end
@@ -136,22 +161,60 @@ module Shards
 
       {% if flag?(:darwin) %}
         it "clones two independently writable views from one volume tree" do
-          drive = File.join(tmp_path, "disk")
-          Dir.mkdir_p(drive)
-          store = TreeStore.in_cache(drive, File.realpath(tmp_path) + "/")
-          extraction = CountedExtraction.new
-          stored_digest(store, extraction)
-          source = store.files_path(SHA1_TREE_ID)
-          first = File.join(drive, "first")
-          second = File.join(drive, "second")
-          Helpers.clone_or_copy_tree(source, first).should be_true
-          Helpers.clone_or_copy_tree(source, second).should be_true
-          File.write(File.join(first, "shard.yml"), "private")
-          File.read(File.join(second, "shard.yml")).should eq(File.read(File.join(source, "shard.yml")))
-          File.read(File.join(first, "shard.yml")).should eq("private")
+          Shards.with_test_volume do
+            drive = File.join(tmp_path, "disk")
+            Dir.mkdir_p(drive)
+            store = TreeStore.in_cache(drive, File.realpath(tmp_path) + "/")
+            extraction = CountedExtraction.new
+            stored_digest(store, extraction)
+            source = store.files_path(SHA1_TREE_ID)
+            first = File.join(drive, "first")
+            second = File.join(drive, "second")
+            Helpers.clone_or_copy_tree(source, first).should be_true
+            Helpers.clone_or_copy_tree(source, second).should be_true
+            File.write(File.join(first, "shard.yml"), "private")
+            File.read(File.join(second, "shard.yml")).should eq(File.read(File.join(source, "shard.yml")))
+            File.read(File.join(first, "shard.yml")).should eq("private")
+          end
         end
       {% end %}
     {% end %}
+
+    describe ".selection" do
+      it "gives each of the 256 input states exactly one permitted action" do
+        256_u16.times do |state|
+          explicit = state.bit(0) == 1
+          mounted = state.bit(1) == 1
+          present = state.bit(2) == 1
+          writable = state.bit(3) == 1
+          trusted = state.bit(4) == 1
+          accessible = state.bit(5) == 1
+          writer = state.bit(6) == 1
+          home = state.bit(7) == 1
+          result = TreeStore.selection(explicit, mounted, present, writable, trusted, accessible, writer, home)
+          eligible = mounted && !explicit
+          reserved = eligible && !present && writable
+          usable = eligible && present && accessible && trusted
+          fallback = !reserved && !usable
+          result.volume?.should eq(usable)
+          result.create?.should eq(reserved && writer)
+          result.home?.should eq(fallback && (writer || home))
+          result.absent?.should eq(!writer && (reserved || (fallback && !home)))
+        end
+      end
+
+      context "at the boundary of creation" do
+        it "reserves an absent writable store without pruning home" do
+          TreeStore.selection(false, true, false, true, false, false, false, true).absent?.should be_true
+        end
+      end
+
+      context "just past the boundary of creation" do
+        it "refuses a mount with no write access" do
+          TreeStore.selection(false, true, false, false, false, false, true, true).create?.should be_false
+        end
+      end
+    end
 
     describe ".volume_cache" do
       it "shares the physical install volume across projects" do
@@ -164,6 +227,9 @@ module Shards
       context "at the boundary of the mount" do
         it "accepts its root" do
           TreeStore.volume_cache("/Volumes/B one", false).should eq("/Volumes/B one/shards-cache")
+          TreeStore.volume_cache("/Volumes/B one", false, "/Volumes").should eq("/Volumes/B one/shards-cache")
+          TreeStore.volume_cache("/VolumesNext/cache", false, "/Volumes").should be_nil
+          TreeStore.volume_cache("/Volumes/A", false, "").should be_nil
         end
       end
 
@@ -235,8 +301,12 @@ module Shards
 
       context "just past the boundary after removal" do
         it "does not recreate a missing cache during inspection" do
-          TreeStore.in_existing_cache
-          File.exists?(Shards.cache_path).should be_false
+          Shards.with_test_volume do
+            location = File.join(tmp_path, "missing-explicit-cache")
+            ENV["SHARDS_CACHE_PATH"] = location
+            TreeStore.in_existing_cache.should be_nil
+            File.exists?(location).should be_false
+          end
         end
       end
     end

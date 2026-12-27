@@ -40,10 +40,23 @@ module Shards
   VERSION_AT_HG_COMMIT     = /^(\d+[-.][-.a-zA-Z\d]+)\+hg\.commit\.([0-9a-f]+)$/
   VERSION_AT_FOSSIL_COMMIT = /^(\d+[-.][-.a-zA-Z\d]+)\+fossil\.commit\.([0-9a-f]+)$/
 
-  # The macOS mount prefix for default installs. Explicit caches stay isolated.
-  TREE_VOLUME_PREFIX = {% if flag?(:darwin) %} ENV.has_key?("SHARDS_CACHE_PATH") ? "" : "/Volumes/" {% else %} "" {% end %}
+  # The mount parent on macOS. Other systems retain the user cache by default.
+  TREE_VOLUME_PREFIX = {% if flag?(:darwin) %} "/Volumes" {% else %} "" {% end %}
+  @@configured_cache : String?
+  @@cache_path : String?
 
-  def self.cache_path
+  # Reports whether a program or the supplied *environment* selected a cache.
+  def self.explicit_cache_path?(environment : ENV.class = ENV) : Bool
+    !@@configured_cache.nil? || environment.has_key?("SHARDS_CACHE_PATH")
+  end
+
+  # Resolves the active cache, honoring changes to the explicit setting.
+  def self.cache_path : String
+    if configured = @@configured_cache
+      return configured
+    end
+    return find_or_create_cache_path if explicit_cache_path?
+
     @@cache_path ||= find_or_create_cache_path
   end
 
@@ -75,8 +88,11 @@ module Shards
   # Unlike `cache_path` it creates no directory and never raises, for work that
   # has nothing to do without a cache.
   def self.existing_cache_path : String?
+    if configured = @@configured_cache
+      return configured
+    end
     if path = @@cache_path
-      return path
+      return path unless explicit_cache_path?
     end
 
     list_cache_path_candidates.each do |candidate|
@@ -138,7 +154,9 @@ module Shards
     raise Error.new("Failed to find or create cache directory")
   end
 
-  def self.cache_path=(@@cache_path : String)
+  # Uses *path* for both the mirror and the source tree cache.
+  def self.cache_path=(path : String) : String
+    @@configured_cache = path
   end
 
   # Days a source tree in the cache may go unused before an install removes it.
