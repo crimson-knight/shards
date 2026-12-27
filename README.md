@@ -37,6 +37,24 @@ For a source installation, follow [Developers](#developers). Set `export CRYSTAL
   <img src="docs/brand/minecart-terminal-light.svg" width="100%" alt="A terminal: minecart install fetches beryl 0.2.12 from GitHub and records its sha256-v2 checksum in shard.lock with a trust-on-first-use warning; minecart install --frozen then reuses the locked version; minecart sbom writes demo.spdx.json. One warning line is shortened.">
 </picture>
 
+### Shared stores
+
+Minecart keeps a single Git mirror cache per user. On macOS, a project
+under `/Volumes/NAME` uses `/Volumes/NAME/shards-cache/minecart-trees`
+when the account can create or use that private cache. APFS can then give
+each installation writable files that share the verified source blocks.
+The system volume and other platforms use the normal user cache.
+
+On POSIX the default writer records its choice in
+`~/.config/agentc/stores.json`. Set `AGENTC_STORES_FILE` to an absolute path
+to share this report with another launcher using the same account.
+Read `minecart_trees` by physical volume path (the system volume uses `/`)
+and `minecart_mirrors` for Git. Writers lock the sibling `.lock` file and
+replace the JSON atomically. Keep this file and its directory private.
+An unavailable or damaged report stays untouched. Each install recomputes
+the location. An explicit `SHARDS_CACHE_PATH` selects both stores for that
+run and leaves the defaults in the report alone.
+
 ## Use it
 
 Crystal applications and libraries have a `shard.yml` at their root:

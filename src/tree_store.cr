@@ -1,5 +1,6 @@
 require "json"
 require "./checksum"
+require "./store_locations"
 require "./errors"
 require "./helpers"
 require "./logger"
@@ -195,9 +196,13 @@ module Shards
           end
         {% end %}
         case selection(explicit, !candidate.nil?, present, writable, trusted, accessible, writer, !home.nil?)
-        in .home?   then return writer ? Shards.cache_path : home
+        in .home?
+          return home unless writer
+          cache = Shards.cache_path
         in .absent? then return
-        in .volume? then return candidate
+        in .volume?
+          return candidate unless writer
+          cache = candidate || Shards.cache_path
         in .create?
           return unless candidate
           attempted = true
@@ -206,7 +211,15 @@ module Shards
           rescue File::AlreadyExistsError
             # Validate a concurrent writer's directory just like our own.
           end
+          next
         end
+        {% unless flag?(:windows) %}
+          unless explicit
+            volume = candidate.try { |directory| File.dirname(directory) } || "/"
+            StoreLocations.publish(volume, File.join(cache, "minecart-trees"), Shards.cache_path)
+          end
+        {% end %}
+        return cache
       end
     rescue File::Error
       writer ? Shards.cache_path : Shards.existing_cache_path
