@@ -292,6 +292,26 @@ SHARDS_OVERRIDE
 .RS 4
 Defines an alternate location of \fIshard.override.yml\fP.
 .RE
+.SH "GIT PACKAGE CONTENTS"
+A Git library can list development folders in a regular file named
+.B .minecart-exclude
+at its root. Write one distinct, literal folder name per line. The allowed
+names are spec, docs, bench, benchmarks, scripts, examples, samples,
+fixtures, conformance, fuzz, spikes, output, .github, spec_disabled and
+active_record_analysis. A missing file keeps the complete package. An empty
+file, a repeated name, any other name, a symlink or a file over 256 bytes
+stops installation with "Invalid .minecart-exclude".
+.PP
+Only the installed Git copy is trimmed. Keep every root used by compilation,
+runtime assets, links and assistant documentation. Path dependencies, Git
+packages with a postinstall script and legacy sha256 v1 installations stay
+complete. Older clients install the complete package.
+.PP
+The source cache and lock digest cover the full tree, including the declaration
+and all omitted fixtures. Minecart checks the entire installed tree against
+the entries retained from that verified source. An edit to an omitted file
+still changes the source digest. The checkout and network transfer can still
+include all development files.
 .SH "FILES"
 .sp
 shard.yml

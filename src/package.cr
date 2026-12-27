@@ -99,11 +99,53 @@ module Shards
       InstalledCopyDigests.digest_of(path) { digest_of_installed_copy(path) }
     end
 
+    private DECLARATION       = ".minecart-exclude"
+    private DEVELOPMENT_ROOTS = %w[spec docs bench benchmarks scripts examples samples fixtures conformance fuzz spikes output .github spec_disabled active_record_analysis]
+
+    # Reads only a regular declaration from a fresh copy or the verified source.
+    private def development_roots(directory : String) : Array(String)
+      path = File.join(directory, DECLARATION)
+      declaration_info = File.info?(path, follow_symlinks: false)
+      return [] of String unless declaration_info
+      raise Error.new("Invalid .minecart-exclude") unless declaration_info.file? && declaration_info.size <= 256_u16
+      list_of_roots = File.read(path).lines
+      unless !list_of_roots.empty? && list_of_roots.uniq.size == list_of_roots.size &&
+             list_of_roots.all? { |root| DEVELOPMENT_ROOTS.includes?(root) }
+        raise Error.new("Invalid .minecart-exclude")
+      end
+      list_of_roots
+    end
+
+    # Legacy v1 follows links, and postinstall scripts can need any source file.
+    private def keeps_full_tree? : Bool
+      recorded = checksum
+      return true if recorded && Checksum.legacy_sha256?(recorded)
+      spec.scripts.has_key?("postinstall")
+    end
+
+    # Checks all installed bytes against the subset declared by the trusted source.
+    # Only an exact match stands for the full digest, including omitted fixtures.
+    private def checked_package_digest(source : GitResolver, path : String) : String
+      actual = Checksum.compute(path)
+      source.with_verified_tree(version) do |tree|
+        list_of_roots = development_roots(tree.files_path)
+        list_of_paths = tree.list_of_entry_paths.reject do |relative|
+          list_of_roots.includes?(relative.partition('/').first)
+        end
+        expected = Checksum.compute_entries(tree.files_path, list_of_paths)
+        expected == actual ? tree.digest : actual
+      end
+    end
+
     # The digest of the installed copy at *path*. While its stat record may
     # vouch for it (see `#stats_may_vouch?`) and every entry still reports
     # its recorded stats, the recorded digest; otherwise the copy is hashed
     # in full, and its record replaced when records may vouch.
     private def digest_of_installed_copy(path : String) : String
+      source = resolver
+      if source.is_a?(GitResolver) && File.exists?(File.join(path, DECLARATION)) && !keeps_full_tree?
+        return checked_package_digest(source, path)
+      end
       return Checksum.compute(path) unless stats_may_vouch?
 
       stat_records = InstalledCopyStats.in_install_path
@@ -235,6 +277,12 @@ module Shards
           source = resolver
           if source.is_a?(GitResolver)
             digest_of_copied_tree = source.install_verified_sources(version, install_path)
+            list_of_roots = development_roots(install_path)
+            unless list_of_roots.empty? || keeps_full_tree?
+              list_of_roots.each { |root| Helpers.rm_rf!(File.join(install_path, root)) }
+              # The installed subset earns the full digest only after comparison.
+              digest_of_copied_tree = nil
+            end
             # link the project's lib path as the shard's lib path, so the
             # dependency can access transitive dependencies:
             install_lib_path

@@ -36,6 +36,111 @@ module Shards
       create_git_repository "repo", "0.1.2", "0.1.3"
     end
 
+    describe "#install" do
+      it "package contents keep the full source and verify every installed entry" do
+        create_file "repo", ".minecart-exclude", "spec\ndocs\n"
+        create_file "repo", "spec/data", "fixture"
+        create_file "repo", "docs/guide", "manual"
+        create_file "repo", "src/spec/data", "runtime"
+        create_file "repo", "special", "neighbor"
+        create_git_release "repo", "0.1.4"
+        package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+        digest = package.pristine_checksum
+        package.install
+        File.exists?(install_path("repo", "spec")).should be_false
+        File.exists?(install_path("repo", "docs")).should be_false
+        File.read(install_path("repo", "special")).should eq("neighbor")
+        runtime = install_path("repo", "src/spec/data")
+        File.read(runtime).should eq("runtime")
+        package.computed_checksum.should eq(digest)
+        package.installed_copy_matches_source?.should be_true
+        File.write(runtime, "changed")
+        package.installed_copy_matches_source?.should be_false
+        File.delete(runtime)
+        package.installed_copy_matches_source?.should be_false
+        package.install
+        File.write(install_path("repo", "extra"), "extra")
+        package.installed_copy_matches_source?.should be_false
+        package.install
+        File.write(install_path("repo", ".minecart-exclude"), "src\n")
+        package.installed_copy_matches_source?.should be_false
+      end
+
+      context "at the boundary of one exclusion" do
+        it "keeps an omitted fixture in the source checksum" do
+          create_file "repo", ".minecart-exclude", "spec"
+          create_file "repo", "spec/data", "one"
+          create_git_commit "repo"
+          create_git_tag "repo", "v0.1.4"
+          create_file "repo", "spec/data", "two"
+          create_git_commit "repo"
+          create_git_tag "repo", "v0.1.5"
+          first = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          second = Package.new("repo", git_resolver("repo"), version "0.1.5")
+          first.install
+          File.exists?(install_path("repo", "spec")).should be_false
+          first.computed_checksum.should_not eq(second.pristine_checksum)
+        end
+      end
+
+      it "keeps the complete tree without a rule" do
+        create_file "repo", "spec/data", "fixture"
+        create_git_release "repo", "0.1.4"
+        package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+        package.install
+        File.read(install_path("repo", "spec/data")).should eq("fixture")
+      end
+
+      context "just past the boundary of valid root names" do
+        it "refuses traversal" do
+          create_file "repo", ".minecart-exclude", "../spec"
+          create_git_release "repo", "0.1.4"
+          package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          expect_raises(Error, "Invalid .minecart-exclude") { package.install }
+        end
+      end
+
+      ["", "specs", "spec\nspec", "spec\n../src", "src", "s" * 257].each do |invalid|
+        it "rejects the invalid rule #{invalid.inspect} before trimming" do
+          create_file "repo", ".minecart-exclude", invalid
+          create_file "repo", "spec/data", "fixture"
+          create_git_release "repo", "0.1.4"
+          package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          expect_raises(Error, "Invalid .minecart-exclude") { package.install }
+          File.read(install_path("repo", "spec/data")).should eq("fixture")
+        end
+      end
+
+      {% unless flag?(:win32) %}
+        it "refuses a symlink declaration" do
+          File.symlink("shard.yml", File.join(git_path("repo"), ".minecart-exclude"))
+          create_git_release "repo", "0.1.4"
+          package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          expect_raises(Error, "Invalid .minecart-exclude") { package.install }
+        end
+      {% end %}
+
+      it "keeps postinstall inputs and v1 copies complete" do
+        create_file "repo", ".minecart-exclude", "spec"
+        create_file "repo", "spec/data", "fixture"
+        create_git_release "repo", "0.1.4"
+        create_git_release "repo", "0.1.5", {scripts: {postinstall: "true"}}
+        legacy = Package.new("repo", git_resolver("repo"), version("0.1.4"), checksum: "sha256:" + "a" * 64)
+        legacy.install
+        File.read(install_path("repo", "spec/data")).should eq("fixture")
+        scripted = Package.new("repo", git_resolver("repo"), version "0.1.5")
+        scripted.install
+        File.read(install_path("repo", "spec/data")).should eq("fixture")
+      end
+
+      it "keeps a path dependency intact" do
+        create_file "library", ".minecart-exclude", "spec"
+        create_file "library", "spec/data", "fixture"
+        Package.new("library", resolver("library"), version "1.2.3").install
+        File.read(install_path("library", "spec/data")).should eq("fixture")
+      end
+    end
+
     it "installs" do
       package = Package.new("library", resolver("library"), version "1.2.3")
       package.installed?.should be_false
@@ -447,6 +552,31 @@ module Shards
     end
 
     describe "#computed_checksum" do
+      context "at the boundary of a projected package" do
+        it "checks every retained file and includes the omitted fixture in the lock" do
+          create_file "repo", ".minecart-exclude", "spec"
+          create_file "repo", "spec/data", "fixture"
+          create_git_release "repo", "0.1.4"
+          package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          package.install
+          File.exists?(install_path("repo", "spec")).should be_false
+          package.computed_checksum.should eq(package.pristine_checksum)
+        end
+      end
+
+      context "just past the boundary of an intact package" do
+        it "fails comparison when an extra file appears" do
+          create_file "repo", ".minecart-exclude", "spec"
+          create_file "repo", "spec/data", "fixture"
+          create_git_release "repo", "0.1.4"
+          package = Package.new("repo", git_resolver("repo"), version "0.1.4")
+          package.install
+          File.write(install_path("repo", "extra"), "extra")
+          package.computed_checksum.should_not eq(package.pristine_checksum)
+          package.installed_copy_matches_source?.should be_false
+        end
+      end
+
       it "hashes the copy afresh on every call outside an install" do
         package = Package.new("repo", git_resolver("repo"), version "0.1.2")
         package.install
