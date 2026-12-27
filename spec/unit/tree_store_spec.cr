@@ -56,6 +56,113 @@ module Shards
       Helpers.rm_rf(store_root)
     end
 
+    describe ".volume_cache" do
+      it "shares the physical install volume across projects" do
+        {"/Volumes/A/one/lib", "/Volumes/A/two/lib"}.each do |install|
+          TreeStore.volume_cache(install, false).should eq("/Volumes/A/shards-cache")
+          TreeStore.volume_cache(install, true).should be_nil
+        end
+      end
+
+      context "at the boundary of the mount" do
+        it "accepts its root" do
+          TreeStore.volume_cache("/Volumes/B one", false).should eq("/Volumes/B one/shards-cache")
+        end
+      end
+
+      context "just past the boundary of the mount" do
+        it "refuses a missing or unrelated volume" do
+          {"", "/", "/Volumes", "/Volumes/", "/Volumes//lib", "/Volumes/../lib", "/Volumes/./lib", "/Volumes2/A/lib", "/Users/me/app/lib"}.each do |install|
+            TreeStore.volume_cache(install, false).should be_nil
+          end
+        end
+      end
+    end
+
+    describe ".trusted_cache?" do
+      it "trusts only an owned directory without another writer" do
+        {true, false}.each do |directory|
+          {true, false}.each do |owned|
+            {true, false}.each do |shared|
+              TreeStore.trusted_cache?(directory, owned, shared).should eq({directory, owned, shared} == {true, true, false})
+            end
+          end
+        end
+      end
+
+      context "at the boundary of exclusive ownership" do
+        it "accepts an owned, private directory" do
+          TreeStore.trusted_cache?(true, true, false).should be_true
+        end
+      end
+
+      context "just past the boundary of exclusive ownership" do
+        it "refuses another writer" do
+          TreeStore.trusted_cache?(true, true, true).should be_false
+        end
+      end
+    end
+
+    describe ".in_cache" do
+      it "honors an explicit cache" do
+        TreeStore.in_cache.root.should eq(File.join(Shards.cache_path, "minecart-trees"))
+      end
+
+      context "at the boundary before the first extraction" do
+        it "finds an empty store" do
+          TreeStore.in_cache.list_tree_ids.should be_empty
+        end
+      end
+
+      context "just past the boundary of valid ids" do
+        it "refuses an empty id without an extraction" do
+          expect_raises(TreeStore::InvalidTreeId, %(Not a Git tree id: "")) { stored_digest(TreeStore.in_cache, CountedExtraction.new, "") }
+          File.exists?(TreeStore.in_cache.root).should be_false
+        end
+      end
+    end
+
+    describe ".in_existing_cache" do
+      it "reads from the same tree store as installation" do
+        store = TreeStore.in_cache
+        stored_digest(store, CountedExtraction.new)
+        TreeStore.in_existing_cache.try(&.list_tree_ids).should eq([SHA1_TREE_ID])
+      end
+
+      context "at the boundary of an empty cache" do
+        it "uses the configured cache" do
+          Dir.mkdir_p(Shards.cache_path)
+          TreeStore.in_existing_cache.try(&.root).should eq(TreeStore.in_cache.root)
+        end
+      end
+
+      context "just past the boundary after removal" do
+        it "does not recreate a missing cache during inspection" do
+          TreeStore.in_existing_cache
+          File.exists?(Shards.cache_path).should be_false
+        end
+      end
+    end
+
+    describe "#with_verified_tree" do
+      it "verifies before yielding" do
+        stored_digest(TreeStore.new(store_root), CountedExtraction.new).empty?.should be_false
+      end
+
+      context "at the boundary of a 64 digit tree id" do
+        it "accepts the full id" do
+          stored_digest(TreeStore.new(store_root), CountedExtraction.new, SHA256_TREE_ID).empty?.should be_false
+        end
+      end
+
+      context "just past the boundary of a 64 digit tree id" do
+        it "refuses another digit" do
+          invalid = SHA256_TREE_ID + "0"
+          expect_raises(TreeStore::InvalidTreeId, %(Not a Git tree id: "#{invalid}")) { stored_digest(TreeStore.new(store_root), CountedExtraction.new, invalid) }
+        end
+      end
+    end
+
     describe ".valid_tree_id?" do
       it "accepts lowercase SHA-1 and SHA-256 object ids" do
         TreeStore.valid_tree_id?(SHA1_TREE_ID).should be_true

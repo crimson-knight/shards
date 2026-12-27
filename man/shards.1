@@ -249,6 +249,10 @@ Defines the cache location. In this folder, shards stores local copies of remote
 repositories.
 Defaults to \fI.cache/shards\fP in the home directory (\fI$XDG_CACHE_HOME\fP or \fI$HOME\fP)
 or the current directory.
+On macOS, installs under /Volumes/NAME keep extracted trees in
+/Volumes/NAME/shards-cache/minecart-trees so APFS can clone their data.
+Git mirrors stay in the user cache. An explicit SHARDS_CACHE_PATH
+sets both locations. An unavailable volume cache falls back to the user cache.
 .RE
 .sp
 SHARDS_CACHE_TREES_MAX_DAYS

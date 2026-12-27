@@ -120,14 +120,58 @@ module Shards
 
     getter root : String
 
-    # The store under the current cache path.
+    # Selects one tree cache for all installs on a mounted macOS volume.
+    # The install path is physical and absolute. Explicit caches stay isolated.
+    def self.volume_cache(install : String, explicit : Bool) : String?
+      return if explicit || !install.starts_with?("/Volumes/")
+
+      volume = install.split('/', 4)[2]?
+      return unless volume
+      return if volume.empty? || volume == "." || volume == ".."
+
+      "/Volumes/#{volume}/shards-cache"
+    end
+
+    # Accepts only a directory owned by this user with no other writers.
+    def self.trusted_cache?(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool
+      directory && owned && !writable_by_others
+    end
+
+    private def self.local_cache(create : Bool) : String?
+      {% if flag?(:darwin) %}
+        path = File.expand_path(Shards.install_path)
+        until File.exists?(path)
+          parent = File.dirname(path)
+          return if parent == path
+          path = parent
+        end
+        candidate = volume_cache(File.realpath(path), ENV.has_key?("SHARDS_CACHE_PATH"))
+        return unless candidate
+
+        if create && !File.exists?(candidate)
+          begin
+            Dir.mkdir(candidate, 0o700)
+          rescue File::AlreadyExistsError
+            # A concurrent install won. Validate its directory below.
+          end
+        end
+        cache_metadata = File.info?(candidate, follow_symlinks: false)
+        return unless cache_metadata && trusted_cache?(cache_metadata.directory?, cache_metadata.owner_id == LibC.getuid.to_s, (cache_metadata.permissions.value & 0o022) != 0)
+        return candidate if File::Info.writable?(candidate)
+      {% end %}
+      nil
+    rescue File::Error
+      nil
+    end
+
+    # Keeps mirrors in the user cache and extracts beside the install volume.
     def self.in_cache : TreeStore
-      new(File.join(Shards.cache_path, "minecart-trees"))
+      new(File.join(local_cache(true) || Shards.cache_path, "minecart-trees"))
     end
 
     # The same store, or nil while there is no cache directory; none is created.
     def self.in_existing_cache : TreeStore?
-      if cache_path = Shards.existing_cache_path
+      if cache_path = local_cache(false) || Shards.existing_cache_path
         new(File.join(cache_path, "minecart-trees"))
       end
     end
@@ -221,7 +265,7 @@ module Shards
       lock = begin
         open_lock(tree_id, exclusive: exclusive, waits: false)
       rescue Unavailable
-        return nil
+        return
       end
       begin
         yield lock
@@ -449,23 +493,23 @@ module Shards
     # files are hashed and must give the recorded digest.
     private def verified_tree(tree_id : String) : VerifiedTree?
       record = read_record(tree_id)
-      return nil unless record
-      return nil unless record.format_version == FORMAT_VERSION && record.tree_id == tree_id
+      return unless record
+      return unless record.format_version == FORMAT_VERSION && record.tree_id == tree_id
 
       files = files_path(tree_id)
-      return nil unless Dir.exists?(files)
+      return unless Dir.exists?(files)
 
       if list_of_stats = record.list_of_entry_stats
-        return nil unless Checksum.entries_unchanged?(files, list_of_stats)
+        return unless Checksum.entries_unchanged?(files, list_of_stats)
       else
-        return nil unless Checksum.compute(files) == record.digest
+        return unless Checksum.compute(files) == record.digest
       end
       VerifiedTree.new(files, record)
     end
 
     private def read_record(tree_id : String) : TreeRecord?
       path = record_path(tree_id)
-      return nil unless File.file?(path)
+      return unless File.file?(path)
 
       TreeRecord.from_json(File.read(path))
     rescue JSON::ParseException | JSON::SerializableError | File::Error

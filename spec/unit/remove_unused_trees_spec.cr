@@ -303,6 +303,23 @@ module Shards
     end
 
     describe "#remove_unless_used" do
+      context "at the boundary after listing" do
+        it "removes a tree with the original timestamp" do
+          store = store_three_trees
+          tree = store.list_stored_trees.first
+          store.remove_unless_used(tree).should be_true
+        end
+      end
+
+      context "just past the boundary after listing" do
+        it "keeps the tree when another reader touched its lock" do
+          store = store_three_trees
+          tree = store.list_stored_trees.first
+          File.touch(lock_path(OLDEST_ID), Time.utc)
+          store.remove_unless_used(tree).should be_false
+        end
+      end
+
       it "takes the tree away whole and leaves its lock file, marked now" do
         store = store_three_trees
         tree = store.list_stored_trees.first
@@ -346,6 +363,28 @@ module Shards
     end
 
     describe "#remove_idle_lock_files" do
+      context "at the boundary of the lock grace period" do
+        it "deletes a lock at exactly one day" do
+          store = store_three_trees
+          now = Time.utc
+          gone = lock_path("d" * 40)
+          File.touch(gone, now - 1.day)
+          store.remove_idle_lock_files(now)
+          File.exists?(gone).should be_false
+        end
+      end
+
+      context "just past the boundary of the lock grace period" do
+        it "retains a lock used one second inside the grace period" do
+          store = store_three_trees
+          now = Time.utc
+          gone = lock_path("d" * 40)
+          File.touch(gone, now - 1.day + 1.second)
+          store.remove_idle_lock_files(now)
+          File.exists?(gone).should_not be_false
+        end
+      end
+
       it "deletes a lock file a day after its tree went, and no other file" do
         store = store_three_trees
         now = Time.utc
@@ -366,6 +405,27 @@ module Shards
     end
 
     describe "#remove_all_abandoned_staging" do
+      context "at the boundary of a valid staging name" do
+        it "removes a staging directory for a full id" do
+          store = store_three_trees
+          item = File.tempname(OLDEST_ID, nil, dir: staging_path)
+          Dir.mkdir(item)
+          store.remove_all_abandoned_staging
+          File.exists?(item).should be_false
+        end
+      end
+
+      context "just past the boundary of a valid staging name" do
+        it "keeps a staging name one digit short" do
+          store = store_three_trees
+          item = File.tempname("a" * 39, nil, dir: staging_path)
+          Dir.mkdir(item)
+          store.remove_all_abandoned_staging
+          Dir.children(staging_path).empty?.should be_false
+          File.exists?(item).should be_true
+        end
+      end
+
       it "removes the leftovers of both id lengths and leaves other names" do
         store = store_three_trees
         {OLDEST_ID, MIDDLE_ID}.each do |tree_id|
@@ -381,6 +441,22 @@ module Shards
     end
 
     describe "#disk_bytes" do
+      context "at the boundary of the allowed disk size" do
+        it "reads exactly one PiB" do
+          store = store_three_trees
+          File.write(File.join(store.tree_path(OLDEST_ID), "disk_bytes"), "1125899906842624")
+          store.disk_bytes(OLDEST_ID).should eq(1_125_899_906_842_624_u64)
+        end
+      end
+
+      context "just past the boundary of the allowed disk size" do
+        it "remeasures a size one byte beyond one PiB" do
+          store = store_three_trees
+          File.write(File.join(store.tree_path(OLDEST_ID), "disk_bytes"), "1125899906842625")
+          store.disk_bytes(OLDEST_ID).should_not eq(1_125_899_906_842_625_u64)
+        end
+      end
+
       it "rounds each file up to whole blocks, and counts one for each directory and empty file" do
         store = TreeStore.new(store_root)
         extract = ->(directory : String) do
