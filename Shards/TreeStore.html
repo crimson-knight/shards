@@ -2218,6 +2218,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/TreeStore/Selection" data-name="shards::treestore::selection">
+      <a href="../Shards/TreeStore/Selection.html">Selection</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/TreeStore/StoredTree" data-name="shards::treestore::storedtree">
       <a href="../Shards/TreeStore/StoredTree.html">StoredTree</a>
       
@@ -2513,9 +2518,9 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#in_cache%3ATreeStore-class-method" class="signature"><strong>.in_cache</strong> : TreeStore</a>
+        <a href="#in_cache%28install%3AString%3DShards.install_path%2Cprefix%3AString%3DShards%3A%3ATREE_VOLUME_PREFIX%29%3ATreeStore-class-method" class="signature"><strong>.in_cache</strong>(install : String = <span class="t">Shards</span>.install_path, prefix : String = <span class="t">Shards</span><span class="t">::</span><span class="t">TREE_VOLUME_PREFIX</span>) : TreeStore</a>
         
-          <div class="summary"><p>The store under the current cache path.</p></div>
+          <div class="summary"><p>Selects the writable store for <em>install</em> under the mount <em>prefix</em>.</p></div>
         
       </li>
     
@@ -2539,14 +2544,35 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#in_existing_cache%3ATreeStore%7CNil-class-method" class="signature"><strong>.in_existing_cache</strong> : TreeStore | Nil</a>
+        <a href="#in_existing_cache%28install%3AString%3DShards.install_path%2Cprefix%3AString%3DShards%3A%3ATREE_VOLUME_PREFIX%29%3ATreeStore%7CNil-class-method" class="signature"><strong>.in_existing_cache</strong>(install : String = <span class="t">Shards</span>.install_path, prefix : String = <span class="t">Shards</span><span class="t">::</span><span class="t">TREE_VOLUME_PREFIX</span>) : TreeStore | Nil</a>
         
-          <div class="summary"><p>The same store, or nil while there is no cache directory; none is created.</p></div>
+          <div class="summary"><p>Looks up the store for <em>install</em> under <em>prefix</em> without creating it.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#selection%28explicit%3ABool%2Cmounted%3ABool%2Cpresent%3ABool%2Cwritable%3ABool%2Ctrusted%3ABool%2Caccessible%3ABool%2Cwriter%3ABool%2Chome%3ABool%29%3ASelection-class-method" class="signature"><strong>.selection</strong>(explicit : Bool, mounted : Bool, present : Bool, writable : Bool, trusted : Bool, accessible : Bool, writer : Bool, home : Bool) : Selection</a>
+        
+          <div class="summary"><p>Keeps <em>explicit</em> caches and installs outside a <em>mounted</em> volume in the user cache.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#trusted_cache%3F%28directory%3ABool%2Cowned%3ABool%2Cwritable_by_others%3ABool%29%3ABool-class-method" class="signature"><strong>.trusted_cache?</strong>(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool</a>
+        
+          <div class="summary"><p>Requires a real <em>directory</em>, <em>owned</em> by this account, with <em>writable_by_others</em> false.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#valid_tree_id%3F%28tree_id%3AString%29%3ABool-class-method" class="signature"><strong>.valid_tree_id?</strong>(tree_id : String) : Bool</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#volume_cache%28install%3AString%2Cexplicit%3ABool%2Cprefix%3AString%3D%22/Volumes/%22%29%3AString%7CNil-class-method" class="signature"><strong>.volume_cache</strong>(install : String, explicit : Bool, prefix : String = <span class="s">&quot;/Volumes/&quot;</span>) : String | Nil</a>
+        
+          <div class="summary"><p>Selects one tree cache for all installs on a mounted macOS volume.</p></div>
         
       </li>
     
@@ -2713,23 +2739,23 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="in_cache:TreeStore-class-method">
+    <div class="entry-detail" id="in_cache(install:String=Shards.install_path,prefix:String=Shards::TREE_VOLUME_PREFIX):TreeStore-class-method">
       <div class="signature">
         
-        def self.<strong>in_cache</strong> : <a href="../Shards/TreeStore.html">TreeStore</a>
+        def self.<strong>in_cache</strong>(install : String = <span class="t">Shards</span>.install_path, prefix : String = <span class="t">Shards</span><span class="t">::</span><span class="t">TREE_VOLUME_PREFIX</span>) : <a href="../Shards/TreeStore.html">TreeStore</a>
 
-        <a class="method-permalink" href="#in_cache%3ATreeStore-class-method">#</a>
+        <a class="method-permalink" href="#in_cache%28install%3AString%3DShards.install_path%2Cprefix%3AString%3DShards%3A%3ATREE_VOLUME_PREFIX%29%3ATreeStore-class-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>The store under the current cache path.</p>
+          <p>Selects the writable store for <em>install</em> under the mount <em>prefix</em>.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L124" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L216" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2745,7 +2771,7 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L135" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L227" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2762,23 +2788,67 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
     Class Method Detail
   </h2>
   
-    <div class="entry-detail" id="in_existing_cache:TreeStore|Nil-class-method">
+    <div class="entry-detail" id="in_existing_cache(install:String=Shards.install_path,prefix:String=Shards::TREE_VOLUME_PREFIX):TreeStore|Nil-class-method">
       <div class="signature">
         
-        def self.<strong>in_existing_cache</strong> : <a href="../Shards/TreeStore.html">TreeStore</a> | Nil
+        def self.<strong>in_existing_cache</strong>(install : String = <span class="t">Shards</span>.install_path, prefix : String = <span class="t">Shards</span><span class="t">::</span><span class="t">TREE_VOLUME_PREFIX</span>) : <a href="../Shards/TreeStore.html">TreeStore</a> | Nil
 
-        <a class="method-permalink" href="#in_existing_cache%3ATreeStore%7CNil-class-method">#</a>
+        <a class="method-permalink" href="#in_existing_cache%28install%3AString%3DShards.install_path%2Cprefix%3AString%3DShards%3A%3ATREE_VOLUME_PREFIX%29%3ATreeStore%7CNil-class-method">#</a>
       </div>
       
         <div class="doc">
           
-          <p>The same store, or nil while there is no cache directory; none is created.</p>
+          <p>Looks up the store for <em>install</em> under <em>prefix</em> without creating it.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L129" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L221" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="selection(explicit:Bool,mounted:Bool,present:Bool,writable:Bool,trusted:Bool,accessible:Bool,writer:Bool,home:Bool):Selection-class-method">
+      <div class="signature">
+        
+        def self.<strong>selection</strong>(explicit : Bool, mounted : Bool, present : Bool, writable : Bool, trusted : Bool, accessible : Bool, writer : Bool, home : Bool) : <a href="../Shards/TreeStore/Selection.html">Selection</a>
+
+        <a class="method-permalink" href="#selection%28explicit%3ABool%2Cmounted%3ABool%2Cpresent%3ABool%2Cwritable%3ABool%2Ctrusted%3ABool%2Caccessible%3ABool%2Cwriter%3ABool%2Chome%3ABool%29%3ASelection-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Keeps <em>explicit</em> caches and installs outside a <em>mounted</em> volume in the
+user cache. Only a <em>trusted</em>, <em>accessible</em> directory can be used.
+An absent entry on a <em>writable</em> mount is created only for a <em>writer</em>.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L154" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="trusted_cache?(directory:Bool,owned:Bool,writable_by_others:Bool):Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>trusted_cache?</strong>(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool
+
+        <a class="method-permalink" href="#trusted_cache%3F%28directory%3ABool%2Cowned%3ABool%2Cwritable_by_others%3ABool%29%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Requires a real <em>directory</em>, <em>owned</em> by this account, with <em>writable_by_others</em> false.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L138" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2794,7 +2864,29 @@ again. Up to 16,383 such sizes add up within a <code>UInt64</code>.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L138" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L230" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="volume_cache(install:String,explicit:Bool,prefix:String=&quot;/Volumes/&quot;):String|Nil-class-method">
+      <div class="signature">
+        
+        def self.<strong>volume_cache</strong>(install : String, explicit : Bool, prefix : String = <span class="s">&quot;/Volumes/&quot;</span>) : String | Nil
+
+        <a class="method-permalink" href="#volume_cache%28install%3AString%2Cexplicit%3ABool%2Cprefix%3AString%3D%22/Volumes/%22%29%3AString%7CNil-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Selects one tree cache for all installs on a mounted macOS volume.
+The physical <em>install</em> path must be below <em>prefix</em>. An <em>explicit</em> cache wins.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L125" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2816,7 +2908,7 @@ and yields it, for a cache the store cannot write. Nothing is kept.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L176" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L268" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2853,7 +2945,7 @@ clones in <code>lib/</code> share this space until either side changes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L273" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L365" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2874,7 +2966,7 @@ clones in <code>lib/</code> share this space until either side changes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L415" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L507" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2895,7 +2987,7 @@ clones in <code>lib/</code> share this space until either side changes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L253" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L345" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2916,7 +3008,7 @@ clones in <code>lib/</code> share this space until either side changes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L248" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L340" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2939,7 +3031,7 @@ pass was cut short since.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L363" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L455" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2961,7 +3053,7 @@ removal holds its tree's exclusive lock, so its directory stays.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L332" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L424" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2983,7 +3075,7 @@ is gone.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L340" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L432" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3008,7 +3100,7 @@ process waiting for this lock finds no tree and extracts it again.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L311" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L403" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3045,7 +3137,7 @@ process waiting for this lock finds no tree and extracts it again.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L410" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L502" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3066,7 +3158,7 @@ process waiting for this lock finds no tree and extracts it again.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L243" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L335" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3088,7 +3180,7 @@ checking that the tree still matches its record.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L405" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L497" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3112,7 +3204,7 @@ complete, unless a tree was added meanwhile.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L375" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L467" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3140,7 +3232,7 @@ malformed id; an error from <em>extract</em> leaves no tree behind.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L150" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/tree_store.cr#L242" target="_blank">View source</a>]
         
       </div>
     </div>

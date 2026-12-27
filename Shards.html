@@ -2218,6 +2218,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/TreeStore/Selection" data-name="shards::treestore::selection">
+      <a href="Shards/TreeStore/Selection.html">Selection</a>
+      
+    </li>
+  
   <li class=" " data-id="Ashard/Shards/TreeStore/StoredTree" data-name="shards::treestore::storedtree">
       <a href="Shards/TreeStore/StoredTree.html">StoredTree</a>
       
@@ -3131,6 +3136,15 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </dt>
       
     
+      <dt class="entry-const" id="TREE_VOLUME_PREFIX">
+        <strong>TREE_VOLUME_PREFIX</strong> = <code><span class="o">{%</span> <span class="k">if</span> flag?(<span class="n">:darwin</span>) <span class="o">%}</span> <span class="s">&quot;/Volumes&quot;</span> <span class="o">{%</span> <span class="k">else</span> <span class="o">%}</span> <span class="s">&quot;&quot;</span> <span class="o">{%</span> <span class="k">end</span> <span class="o">%}</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The mount parent on macOS. Other systems retain the user cache by default.</p>
+      </dd>
+      
+    
       <dt class="entry-const" id="VERSION">
         <strong>VERSION</strong> = <code><span class="o">{{</span> (read_file(<span class="s">&quot;/home/runner/work/shards/shards/src/../VERSION&quot;</span>)).chomp }}</code>
       </dt>
@@ -3208,12 +3222,16 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </li>
     
       <li class="entry-summary">
-        <a href="#cache_path-class-method" class="signature"><strong>.cache_path</strong></a>
+        <a href="#cache_path%3AString-class-method" class="signature"><strong>.cache_path</strong> : String</a>
+        
+          <div class="summary"><p>Resolves the active cache, honoring changes to the explicit setting.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#cache_path%3D%28cache_path%3AString%29-class-method" class="signature"><strong>.cache_path=</strong>(cache_path : String)</a>
+        <a href="#cache_path%3D%28path%3AString%29%3AString-class-method" class="signature"><strong>.cache_path=</strong>(path : String) : String</a>
+        
+          <div class="summary"><p>Uses <em>path</em> for both the mirror and the source tree cache.</p></div>
         
       </li>
     
@@ -3269,7 +3287,9 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </li>
     
       <li class="entry-summary">
-        <a href="#crystal_version-class-method" class="signature"><strong>.crystal_version</strong></a>
+        <a href="#crystal_version%28environment%3AENV.class%3DENV%29%3AString-class-method" class="signature"><strong>.crystal_version</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : String</a>
+        
+          <div class="summary"><p>Uses the version in <em>environment</em> or queries the configured compiler once.</p></div>
         
       </li>
     
@@ -3291,6 +3311,13 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </li>
     
       <li class="entry-summary">
+        <a href="#explicit_cache_path%3F%28environment%3AENV.class%3DENV%29%3ABool-class-method" class="signature"><strong>.explicit_cache_path?</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : Bool</a>
+        
+          <div class="summary"><p>Reports whether a program or the supplied <em>environment</em> selected a cache.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#frozen%3D%28frozen%29-class-method" class="signature"><strong>.frozen=</strong>(frozen)</a>
         
       </li>
@@ -3301,7 +3328,9 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       </li>
     
       <li class="entry-summary">
-        <a href="#global_override_filename-class-method" class="signature"><strong>.global_override_filename</strong></a>
+        <a href="#global_override_filename%28environment%3AENV.class%3DENV%29%3AString%7CNil-class-method" class="signature"><strong>.global_override_filename</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : String | Nil</a>
+        
+          <div class="summary"><p>Expands the global override path named by <em>environment</em>.</p></div>
         
       </li>
     
@@ -3484,7 +3513,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L239" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L269" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3505,7 +3534,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L235" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L265" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3526,7 +3555,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L235" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L265" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3542,7 +3571,7 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L183" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L206" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3558,39 +3587,49 @@ Minecart itself keeps there, and the folder metadata macOS writes.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L187" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L210" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cache_path-class-method">
+    <div class="entry-detail" id="cache_path:String-class-method">
       <div class="signature">
         
-        def self.<strong>cache_path</strong>
+        def self.<strong>cache_path</strong> : String
 
-        <a class="method-permalink" href="#cache_path-class-method">#</a>
+        <a class="method-permalink" href="#cache_path%3AString-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Resolves the active cache, honoring changes to the explicit setting.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L43" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L56" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="cache_path=(cache_path:String)-class-method">
+    <div class="entry-detail" id="cache_path=(path:String):String-class-method">
       <div class="signature">
         
-        def self.<strong>cache_path=</strong>(cache_path : String)
+        def self.<strong>cache_path=</strong>(path : String) : String
 
-        <a class="method-permalink" href="#cache_path%3D%28cache_path%3AString%29-class-method">#</a>
+        <a class="method-permalink" href="#cache_path%3D%28path%3AString%29%3AString-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Uses <em>path</em> for both the mirror and the source tree cache.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L138" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L160" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3613,7 +3652,7 @@ only the trees of the current install.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L154" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L177" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3635,7 +3674,7 @@ Zero keeps only the trees of the current install.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L143" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L166" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3717,7 +3756,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L49" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L67" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3733,7 +3772,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L190" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L213" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3749,23 +3788,28 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L194" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L217" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="crystal_version-class-method">
+    <div class="entry-detail" id="crystal_version(environment:ENV.class=ENV):String-class-method">
       <div class="signature">
         
-        def self.<strong>crystal_version</strong>
+        def self.<strong>crystal_version</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : String
 
-        <a class="method-permalink" href="#crystal_version-class-method">#</a>
+        <a class="method-permalink" href="#crystal_version%28environment%3AENV.class%3DENV%29%3AString-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Uses the version in <em>environment</em> or queries the configured compiler once.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L201" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L228" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3781,7 +3825,7 @@ from the legacy shards-alpha filename.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L215" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L245" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3813,14 +3857,35 @@ from the legacy shards-alpha filename.</p>
         <div class="doc">
           
           <p>The cache this run used, or the one it would use when that exists already.
-Unlike <code><a href="Shards.html#cache_path-class-method">.cache_path</a></code> it creates no directory and never raises, for work that
+Unlike <code><a href="Shards.html#cache_path%3AString-class-method">.cache_path</a></code> it creates no directory and never raises, for work that
 has nothing to do without a cache.</p>
         </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L74" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L92" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="explicit_cache_path?(environment:ENV.class=ENV):Bool-class-method">
+      <div class="signature">
+        
+        def self.<strong>explicit_cache_path?</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : Bool
+
+        <a class="method-permalink" href="#explicit_cache_path%3F%28environment%3AENV.class%3DENV%29%3ABool-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Reports whether a program or the supplied <em>environment</em> selected a cache.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L49" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3836,7 +3901,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L226" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L256" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3852,23 +3917,28 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L226" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L256" target="_blank">View source</a>]
         
       </div>
     </div>
   
-    <div class="entry-detail" id="global_override_filename-class-method">
+    <div class="entry-detail" id="global_override_filename(environment:ENV.class=ENV):String|Nil-class-method">
       <div class="signature">
         
-        def self.<strong>global_override_filename</strong>
+        def self.<strong>global_override_filename</strong>(environment : <span class="t">ENV</span>.<span class="k">class</span> = <span class="t">ENV</span>) : String | Nil
 
-        <a class="method-permalink" href="#global_override_filename-class-method">#</a>
+        <a class="method-permalink" href="#global_override_filename%28environment%3AENV.class%3DENV%29%3AString%7CNil-class-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>Expands the global override path named by <em>environment</em>.</p>
+        </div>
       
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L197" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L221" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3884,7 +3954,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L179" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L202" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3900,7 +3970,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L170" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L193" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3916,7 +3986,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L176" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L199" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3932,7 +4002,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L237" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L267" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3948,7 +4018,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L237" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L267" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3964,7 +4034,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L228" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L258" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -3980,7 +4050,7 @@ has nothing to do without a cache.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L228" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L258" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4003,7 +4073,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L166" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L189" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4035,7 +4105,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L245" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L275" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4115,7 +4185,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L232" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L262" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4131,7 +4201,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L232" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L262" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4147,7 +4217,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L231" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L261" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4163,7 +4233,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L231" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L261" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4179,7 +4249,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L230" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L260" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4195,7 +4265,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L230" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L260" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4211,7 +4281,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L229" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L259" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4227,7 +4297,7 @@ project's install directory.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L229" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L259" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4249,7 +4319,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L61" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L79" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4265,7 +4335,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L233" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L263" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4281,7 +4351,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L233" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L263" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4313,7 +4383,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L227" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L257" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -4329,7 +4399,7 @@ present. A new project starts in <code>.minecart</code>; it wins if both exist.<
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L227" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/config.cr#L257" target="_blank">View source</a>]
         
       </div>
     </div>

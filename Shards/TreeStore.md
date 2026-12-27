@@ -55,19 +55,34 @@ could miss a third process that wants the same tree.
 
 ## Constructors
 
-### `in_cache`
+### `in_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore`
 
-The store under the current cache path.
+Selects the writable store for *install* under the mount *prefix*.
 
 ### `new(root : String)`
 
 ## Class Methods
 
-### `in_existing_cache`
+### `in_existing_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore | Nil`
 
-The same store, or nil while there is no cache directory; none is created.
+Looks up the store for *install* under *prefix* without creating it.
+
+### `selection(explicit : Bool, mounted : Bool, present : Bool, writable : Bool, trusted : Bool, accessible : Bool, writer : Bool, home : Bool) : Selection`
+
+Keeps *explicit* caches and installs outside a *mounted* volume in the
+user cache. Only a *trusted*, *accessible* directory can be used.
+An absent entry on a *writable* mount is created only for a *writer*.
+
+### `trusted_cache?(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool`
+
+Requires a real *directory*, *owned* by this account, with *writable_by_others* false.
 
 ### `valid_tree_id?(tree_id : String) : Bool`
+
+### `volume_cache(install : String, explicit : Bool, prefix : String = "/Volumes/") : String | Nil`
+
+Selects one tree cache for all installs on a mounted macOS volume.
+The physical *install* path must be below *prefix*. An *explicit* cache wins.
 
 ### `with_temporary_tree(tree_id : String, extract : Proc(String, Nil), & : VerifiedTree -> T) : T forall T`
 
@@ -154,6 +169,7 @@ malformed id; an error from *extract* leaves no tree behind.
 ## Types
 
 - `Shards::TreeStore::InvalidTreeId` (class)
+- `Shards::TreeStore::Selection` (enum)
 - `Shards::TreeStore::StoredTree` (struct)
 - `Shards::TreeStore::TreeRecord` (struct)
 - `Shards::TreeStore::Unavailable` (class)

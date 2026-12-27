@@ -58,6 +58,7 @@ end`
 - `POLICY_FILENAME` = `".shards-policy.yml"`
 - `POSTINSTALL_INFO_FILENAME` = `".shards.postinstall"`
 - `SPEC_FILENAME` = `"shard.yml"`
+- `TREE_VOLUME_PREFIX` = `{% if flag?(:darwin) %} "/Volumes" {% else %} "" {% end %}` -- The mount parent on macOS. Other systems retain the user cache by default.
 - `VERSION` = `{{ (read_file("/home/runner/work/shards/shards/src/../VERSION")).chomp }}`
 - `VERSION_AT_FOSSIL_COMMIT` = `/^(\d+[-.][-.a-zA-Z\d]+)\+fossil\.commit\.([0-9a-f]+)$/`
 - `VERSION_AT_GIT_COMMIT` = `/^(\d+[-.][-.a-zA-Z\d]+)\+git\.commit\.([0-9a-f]+)$/`
@@ -83,7 +84,11 @@ Opt-out for lock entries that have no checksum. Mismatched checksums still fail.
 
 ### `cache_path`
 
-### `cache_path=(cache_path : String)`
+Resolves the active cache, honoring changes to the explicit setting.
+
+### `cache_path=(path : String) : String`
+
+Uses *path* for both the mirror and the source tree cache.
 
 ### `cache_trees_max_bytes`
 
@@ -113,7 +118,9 @@ from the legacy shards-alpha filename.
 
 ### `crystal_bin=(crystal_bin : String)`
 
-### `crystal_version`
+### `crystal_version(environment : ENV.class = ENV) : String`
+
+Uses the version in *environment* or queries the configured compiler once.
 
 ### `crystal_version=(crystal_version : String)`
 
@@ -125,11 +132,17 @@ The cache this run used, or the one it would use when that exists already.
 Unlike `cache_path` it creates no directory and never raises, for work that
 has nothing to do without a cache.
 
+### `explicit_cache_path?(environment : ENV.class = ENV) : Bool`
+
+Reports whether a program or the supplied *environment* selected a cache.
+
 ### `frozen=(frozen)`
 
 ### `frozen?`
 
-### `global_override_filename`
+### `global_override_filename(environment : ENV.class = ENV) : String | Nil`
+
+Expands the global override path named by *environment*.
 
 ### `info`
 
@@ -12255,19 +12268,34 @@ could miss a third process that wants the same tree.
 
 ## Constructors
 
-### `in_cache`
+### `in_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore`
 
-The store under the current cache path.
+Selects the writable store for *install* under the mount *prefix*.
 
 ### `new(root : String)`
 
 ## Class Methods
 
-### `in_existing_cache`
+### `in_existing_cache(install : String = Shards.install_path, prefix : String = Shards::TREE_VOLUME_PREFIX) : TreeStore | Nil`
 
-The same store, or nil while there is no cache directory; none is created.
+Looks up the store for *install* under *prefix* without creating it.
+
+### `selection(explicit : Bool, mounted : Bool, present : Bool, writable : Bool, trusted : Bool, accessible : Bool, writer : Bool, home : Bool) : Selection`
+
+Keeps *explicit* caches and installs outside a *mounted* volume in the
+user cache. Only a *trusted*, *accessible* directory can be used.
+An absent entry on a *writable* mount is created only for a *writer*.
+
+### `trusted_cache?(directory : Bool, owned : Bool, writable_by_others : Bool) : Bool`
+
+Requires a real *directory*, *owned* by this account, with *writable_by_others* false.
 
 ### `valid_tree_id?(tree_id : String) : Bool`
+
+### `volume_cache(install : String, explicit : Bool, prefix : String = "/Volumes/") : String | Nil`
+
+Selects one tree cache for all installs on a mounted macOS volume.
+The physical *install* path must be below *prefix*. An *explicit* cache wins.
 
 ### `with_temporary_tree(tree_id : String, extract : Proc(String, Nil), & : VerifiedTree -> T) : T forall T`
 
@@ -12354,6 +12382,7 @@ malformed id; an error from *extract* leaves no tree behind.
 ## Types
 
 - `Shards::TreeStore::InvalidTreeId` (class)
+- `Shards::TreeStore::Selection` (enum)
 - `Shards::TreeStore::StoredTree` (struct)
 - `Shards::TreeStore::TreeRecord` (struct)
 - `Shards::TreeStore::Unavailable` (class)
@@ -12370,6 +12399,40 @@ Raised for a tree id that is not a lowercase SHA-1 or SHA-256 object id.
 ## Constructors
 
 ### `new(tree_id : String)`
+
+
+
+## /Shards/TreeStore/Selection.md
+
+# enum Shards::TreeStore::Selection
+
+Chooses a store from the facts of one lookup. A missing writable store
+belongs to this volume even during inspection, before its first writer.
+
+## Constants
+
+- `Home` = `0`
+- `Absent` = `1`
+- `Create` = `2`
+- `Volume` = `3`
+
+## Instance Methods
+
+### `absent?`
+
+Returns `true` if this enum value equals `Absent`
+
+### `create?`
+
+Returns `true` if this enum value equals `Create`
+
+### `home?`
+
+Returns `true` if this enum value equals `Home`
+
+### `volume?`
+
+Returns `true` if this enum value equals `Volume`
 
 
 

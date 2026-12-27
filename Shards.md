@@ -51,6 +51,7 @@ end`
 - `POLICY_FILENAME` = `".shards-policy.yml"`
 - `POSTINSTALL_INFO_FILENAME` = `".shards.postinstall"`
 - `SPEC_FILENAME` = `"shard.yml"`
+- `TREE_VOLUME_PREFIX` = `{% if flag?(:darwin) %} "/Volumes" {% else %} "" {% end %}` -- The mount parent on macOS. Other systems retain the user cache by default.
 - `VERSION` = `{{ (read_file("/home/runner/work/shards/shards/src/../VERSION")).chomp }}`
 - `VERSION_AT_FOSSIL_COMMIT` = `/^(\d+[-.][-.a-zA-Z\d]+)\+fossil\.commit\.([0-9a-f]+)$/`
 - `VERSION_AT_GIT_COMMIT` = `/^(\d+[-.][-.a-zA-Z\d]+)\+git\.commit\.([0-9a-f]+)$/`
@@ -76,7 +77,11 @@ Opt-out for lock entries that have no checksum. Mismatched checksums still fail.
 
 ### `cache_path`
 
-### `cache_path=(cache_path : String)`
+Resolves the active cache, honoring changes to the explicit setting.
+
+### `cache_path=(path : String) : String`
+
+Uses *path* for both the mirror and the source tree cache.
 
 ### `cache_trees_max_bytes`
 
@@ -106,7 +111,9 @@ from the legacy shards-alpha filename.
 
 ### `crystal_bin=(crystal_bin : String)`
 
-### `crystal_version`
+### `crystal_version(environment : ENV.class = ENV) : String`
+
+Uses the version in *environment* or queries the configured compiler once.
 
 ### `crystal_version=(crystal_version : String)`
 
@@ -118,11 +125,17 @@ The cache this run used, or the one it would use when that exists already.
 Unlike `cache_path` it creates no directory and never raises, for work that
 has nothing to do without a cache.
 
+### `explicit_cache_path?(environment : ENV.class = ENV) : Bool`
+
+Reports whether a program or the supplied *environment* selected a cache.
+
 ### `frozen=(frozen)`
 
 ### `frozen?`
 
-### `global_override_filename`
+### `global_override_filename(environment : ENV.class = ENV) : String | Nil`
+
+Expands the global override path named by *environment*.
 
 ### `info`
 

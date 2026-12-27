@@ -394,6 +394,7 @@ Additional markdown pages:
 - /Shards/Target.md
 - /Shards/TreeStore.md
 - /Shards/TreeStore/InvalidTreeId.md
+- /Shards/TreeStore/Selection.md
 - /Shards/TreeStore/StoredTree.md
 - /Shards/TreeStore/TreeRecord.md
 - /Shards/TreeStore/Unavailable.md
