@@ -287,6 +287,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::SHA256Digest` (alias)
 - `Shards::SPDX` (module)
 - `Shards::Spec` (class)
+- `Shards::StoreLocations` (class)
 - `Shards::Target` (class)
 - `Shards::TreeStore` (class)
 - `Shards::UnlockedLibEntry` (class)

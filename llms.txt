@@ -392,6 +392,8 @@ Additional markdown pages:
 - /Shards/Spec/AIDocs.md
 - /Shards/Spec/Author.md
 - /Shards/Spec/Library.md
+- /Shards/StoreLocations.md
+- /Shards/StoreLocations/Rules.md
 - /Shards/Target.md
 - /Shards/TreeStore.md
 - /Shards/TreeStore/InvalidTreeId.md
