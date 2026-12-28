@@ -214,7 +214,7 @@ module Shards
           next
         end
         {% unless flag?(:windows) %}
-          unless explicit
+          if StoreLocations::Rules.automatic?(writer, explicit)
             volume = candidate.try { |directory| File.dirname(directory) } || "/"
             StoreLocations.publish(volume, File.join(cache, "minecart-trees"), Shards.cache_path)
           end

@@ -48,6 +48,28 @@ private def minecart(arguments : String, directory : String = tmp_path, settings
   Dir.cd(directory) { run "minecart #{arguments} --no-color", env: {"SHARDS_CACHE_PATH" => cache}.merge(settings) }
 end
 
+{% unless flag?(:windows) %}
+  private def start_default_cache(command : String, report : String) : {Process, IO::Memory}
+    settings = {
+      "AGENTC_STORES_FILE"  => report,
+      "SHARDS_CACHE_PATH"   => nil,
+      "SHARDS_INSTALL_PATH" => "/",
+      "XDG_CACHE_HOME"      => application_path,
+      "HOME"                => application_path,
+    }
+    output = IO::Memory.new
+    process = Process.new("minecart", command.split(' ') + ["--no-color"], env: settings,
+      chdir: application_path, output: output, error: output)
+    {process, output}
+  end
+
+  private def survey_cache(command : String, report : String) : String
+    process, output = start_default_cache(command, report)
+    process.wait.success?.should be_true
+    output.to_s
+  end
+{% end %}
+
 # Starts Minecart and returns the running process with its combined output.
 private def start_minecart(arguments : Array(String), directory : String = tmp_path, settings = {} of String => String) : {Process, IO::Memory}
   output = IO::Memory.new
@@ -69,15 +91,90 @@ end
 describe "Shards::Commands::Cache", tags: %w[git] do
   before_each { Shards::Helpers.rm_rf(cache) }
 
-  it "shows the number and size of the stored trees and the limits" do
-    minecart("cache").should contain("Source trees: 0, 0.0B, in #{File.join(cache, "minecart-trees")}\n")
-    minecart("install", create_project("web"))
+  describe "#run" do
+    it "shows the number and size of the stored trees and the limits" do
+      minecart("cache").should contain("Source trees: 0, 0.0B, in #{File.join(cache, "minecart-trees")}\n")
+      minecart("install", create_project("web"))
 
-    output = minecart("cache status")
-    # The tree's directories, its files and its record, in blocks of 4096 bytes.
-    output.should match(/^Source trees: 1, \d+\.\dkB, in /)
-    output.should contain("Limits: 30 days without use, 5.0GB (SHARDS_CACHE_TREES_MAX_DAYS, SHARDS_CACHE_TREES_MAX_MB)")
-    stored_tree_ids.should eq([tree_id_of("web", "2.1.0")])
+      output = minecart("cache status")
+      # The tree's directories, its files and its record, in blocks of 4096 bytes.
+      output.should match(/^Source trees: 1, \d+\.\dkB, in /)
+      output.should contain("Limits: 30 days without use, 5.0GB (SHARDS_CACHE_TREES_MAX_DAYS, SHARDS_CACHE_TREES_MAX_MB)")
+      stored_tree_ids.should eq([tree_id_of("web", "2.1.0")])
+    end
+
+    context "at the boundary of a read-only lookup" do
+      it "shows the explicit location without creating the missing directory" do
+        File.exists?(cache).should be_false
+        minecart("cache status").should contain("Source trees: 0, 0.0B, in #{File.join(cache, "minecart-trees")}")
+        File.exists?(cache).should be_false
+      end
+    end
+
+    context "just past the boundary of a status request" do
+      it "refuses a trailing command before opening an absent cache" do
+        error = expect_raises(FailedCommand) { minecart("cache status clear") }
+        error.stdout.should contain("Unexpected argument for cache status: clear. Use: minecart cache [status|clear]")
+        File.exists?(cache).should be_false
+      end
+    end
+
+    {% unless flag?(:windows) %}
+      context "just past the boundary of a trusted registry lock" do
+        it "finishes a default cache write while another process owns an untrusted lock" do
+          report = File.join(application_path, "stores.json")
+          lock = "#{report}.lock"
+          File.write(report, "{}")
+          original = File.info(report)
+          File.open(lock, "a") do |other|
+            other.chmod(0o622)
+            other.flock_exclusive
+            process, output = start_default_cache("cache clear", report)
+            finished = Channel(Process::Status).new(1)
+            spawn { finished.send(process.wait) }
+            select
+            when result = finished.receive
+              result.success?.should be_true
+              output.to_s.should contain("Source trees removed: 0")
+            when timeout(5.seconds)
+              other.flock_unlock
+              finished.receive
+              fail "A shared lock blocked the cache command"
+            end
+            File.info(report).same_file?(original).should be_true
+          end
+          File.read(report).should eq("{}")
+        end
+      end
+
+      describe "status without an explicit cache" do
+        {"cache", "cache status"}.each do |command|
+          context "at the first survey" do
+            it "leaves the settings and missing cache absent for #{command}" do
+              report = File.join(application_path, "stores.json")
+              survey_cache(command, report).should contain("Source trees: 0, 0.0B")
+              File.exists?(report).should be_false
+              File.exists?("#{report}.lock").should be_false
+              File.exists?(File.join(application_path, "shards")).should be_false
+            end
+          end
+
+          context "after an automatic writer" do
+            it "preserves the previous report and its identity for #{command}" do
+              report = File.join(application_path, "stores.json")
+              previous = %({"git":"/shared","minecart_trees":{"/":"/previous"}})
+              File.write(report, previous)
+              Dir.mkdir_p(File.join(application_path, "shards", "minecart-trees"))
+              original = File.info(report)
+              survey_cache(command, report).should contain("Source trees: 0, 0.0B, in #{File.join(application_path, "shards", "minecart-trees")}")
+              File.info(report).same_file?(original).should be_true
+              File.read(report).should eq(previous)
+              File.exists?("#{report}.lock").should be_false
+            end
+          end
+        end
+      end
+    {% end %}
   end
 
   it "clears the stored trees, and the next install stores what it needs again" do

@@ -1,3 +1,4 @@
+# crystal: strict
 require "json"
 
 module Shards
@@ -10,47 +11,95 @@ module Shards
     MAX_BYTES = 1_048_576_u32
     REASON    = "Git mirrors can cross volumes. APFS shares writable copies only on the volume holding the verified tree."
 
-    getter minecart_trees = {} of String => String
-    getter minecart_mirrors = ""
-    getter minecart_reason = REASON
+    # A missing field takes its default. A present JSON null must remain
+    # distinguishable until record rejects that input. A non-nullable default
+    # in JSON::Serializable would turn both cases into the same value.
+    @minecart_trees : Hash(String, String)? = {} of String => String
+    @minecart_mirrors : String? = ""
+    @minecart_reason : String? = ""
+
+    getter! minecart_trees, minecart_mirrors, minecart_reason
 
     def initialize
     end
 
-    # Each write reports the fresh selection, even after a directory moves.
+    # Returns true if recording *trees* for *volume*, the current *mirrors*
+    # or the placement reason changes the report. Returns false for a damaged
+    # report with an explicit null, preserving every existing field.
     def record(volume : String, trees : String, mirrors : String) : Bool
-      return false if @minecart_trees[volume]? == trees && @minecart_mirrors == mirrors && @minecart_reason == REASON
+      locations = @minecart_trees
+      return false unless locations && @minecart_mirrors && @minecart_reason
+      return false if Rules.current?(locations[volume]? == trees, @minecart_mirrors == mirrors, @minecart_reason == REASON)
 
-      @minecart_trees[volume] = trees
+      locations[volume] = trees
       @minecart_mirrors = mirrors
       @minecart_reason = REASON
       true
     end
 
+    # Publication depends only on the current writer, location and file
+    # observations. The installer always chooses the source independently.
+    module Rules
+      # A *writer* reports only a default selection, with no *explicit* cache.
+      def self.automatic?(writer : Bool, explicit : Bool) : Bool
+        writer && !explicit
+      end
+
+      # An identical *tree*, *mirrors* and *reason* keep the report intact.
+      def self.current?(tree : Bool, mirrors : Bool, reason : Bool) : Bool
+        tree && mirrors && reason
+      end
+
+      # A file of the expected *kind* must be *owned* by this account and
+      # exclude *shared_write* access for group and other users.
+      def self.trusted?(kind : Bool, owned : Bool, shared_write : Bool) : Bool
+        kind && owned && !shared_write
+      end
+
+      # The smallest report is {}. Compare *bytes* before allocating input.
+      def self.readable?(bytes : UInt64) : Bool
+        2_u64 <= bytes <= MAX_BYTES
+      end
+
+      # The serialized *bytes* must leave room for the final newline.
+      def self.fits?(bytes : UInt32) : Bool
+        bytes < MAX_BYTES
+      end
+    end
+
     {% unless flag?(:windows) %}
-      # Uses the same lock as repo-copy. A missing or unreadable report must
-      # never redirect an install or replace another tool's damaged settings.
-      def self.publish(volume : String, trees : String, mirrors : String) : Nil
-        path = ENV["AGENTC_STORES_FILE"]? || ENV["HOME"]?.try { |home| File.join(home, ".config/agentc/stores.json") }
-        return unless path && path.starts_with?("/") && path == File.expand_path(path)
+      # Returns the absolute report path from *setting* or *home*. An invalid
+      # explicit path disables publication for this invocation.
+      def self.destination(setting : String?, home : String?) : String?
+        path = setting || home.try { |root| File.join(root, ".config/agentc/stores.json") unless root.empty? }
+        return unless path && path.starts_with?('/') && !path.ends_with?('/') && !path.includes?('\0')
+        path if path == File.expand_path(path)
+      end
+
+      # Reports the selected *trees* on *volume* and the path to *mirrors*
+      # using the account and settings in *environment*.
+      # AGENTC_STORES_FILE overrides HOME/.config/agentc/stores.json. An
+      # unusable report leaves the install and previous contents intact.
+      def self.publish(volume : String, trees : String, mirrors : String, environment : ENV.class = ENV) : Nil
+        path = destination(environment["AGENTC_STORES_FILE"]?, environment["HOME"]?)
+        return unless path
 
         parent = File.dirname(path)
         Dir.mkdir_p(parent, 0o700)
         directory = File.info(parent, follow_symlinks: false)
-        return unless directory.directory? && private_entry?(directory)
+        return unless trusted_entry?(directory, directory.directory?)
 
         lock = "#{path}.lock"
         if info = File.info?(lock, follow_symlinks: false)
-          return unless info.file? && private_entry?(info)
+          return unless trusted_entry?(info, info.file?)
         end
         File.open(lock, "a", 0o600) do |guard|
-          guard.flock_exclusive do
-            return unless guard.info.same_file?(File.info(lock, follow_symlinks: false))
+          with_current_lock(guard, lock) do
             locations = read(path)
             return unless locations && locations.record(volume, trees, mirrors)
 
             content = locations.to_json
-            return if content.bytesize >= MAX_BYTES
+            return unless Rules.fits?(content.bytesize.to_u32)
             replace(path, content)
           end
         end
@@ -59,14 +108,29 @@ module Shards
         nil
       end
 
-      private def self.private_entry?(info : File::Info) : Bool
-        info.owner_id == LibC.getuid.to_s && (info.permissions.value & 0o022) == 0
+      # Yields while *guard* exclusively owns the file still named by *lock*.
+      # A replacement while waiting invalidates this write.
+      def self.with_current_lock(guard : File, lock : String, & : -> Nil) : Nil
+        guard.flock_exclusive do
+          named = File.info(lock, follow_symlinks: false)
+          return unless guard.info.same_file?(named) && trusted_entry?(named, named.file?)
+          yield
+        end
+      end
+
+      private def self.trusted_entry?(entry : File::Info, kind : Bool) : Bool
+        Rules.trusted?(kind, entry.owner_id == LibC.getuid.to_s, (entry.permissions.value & 0o022) != 0)
       end
 
       private def self.read(path : String) : StoreLocations?
         if info = File.info?(path, follow_symlinks: false)
-          return unless info.file? && private_entry?(info) && info.size <= MAX_BYTES
-          from_json(File.read(path))
+          return unless trusted_entry?(info, info.file?) && Rules.readable?(info.size.to_u64)
+          File.open(path) do |file|
+            return unless file.info.same_file?(info)
+            text = file.read_string(info.size.to_i32)
+            return unless file.read_byte.nil? && text.valid_encoding?
+            from_json(text)
+          end
         else
           new
         end

@@ -45,15 +45,28 @@ when the account can create or use that private cache. APFS can then give
 each installation writable files that share the verified source blocks.
 The system volume and other platforms use the normal user cache.
 
-On POSIX the default writer records its choice in
-`~/.config/agentc/stores.json`. Set `AGENTC_STORES_FILE` to an absolute path
-to share this report with another launcher using the same account.
-Read `minecart_trees` by physical volume path (the system volume uses `/`)
-and `minecart_mirrors` for Git. Writers lock the sibling `.lock` file and
-replace the JSON atomically. Keep this file and its directory private.
-An unavailable or damaged report stays untouched. Each install recomputes
-the location. An explicit `SHARDS_CACHE_PATH` selects both stores for that
-run and leaves the defaults in the report alone.
+On POSIX a default writer records the location in
+`~/.config/agentc/stores.json`. To share the report with another launcher
+under the same account, set `AGENTC_STORES_FILE` to a canonical absolute
+filename. Read `minecart_trees` by physical volume path (the system volume
+uses `/`), `minecart_mirrors` for Git and `minecart_reason` for the placement
+rule. Moving a project adds the new volume's selection and preserves the
+last reported location on the old volume.
+
+Each install chooses its own location afresh. An explicit `SHARDS_CACHE_PATH`
+selects both stores for that run and leaves the report intact. The commands
+`minecart cache` and `minecart cache status` inspect existing trees without
+creating a cache or writing the report. With no selected directory they show
+zero trees and the configured limits. The clear command uses the writable
+store.
+
+Writers hold an exclusive lock on the sibling `.lock` file and replace the
+JSON atomically. Keep the directory, report and lock owned by the account
+and writable only by that account. Minecart preserves other tools' fields.
+The report must be a UTF-8 JSON object of at most 1,048,576 bytes, including
+the final newline on output. Missing fields take defaults. Explicit nulls
+in Minecart fields, unusable paths and damaged reports leave the previous
+file intact and the installation can continue.
 
 ## Use it
 
