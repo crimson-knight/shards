@@ -1,5 +1,6 @@
 require "file_utils"
 require "./checksum"
+require "./package_contents"
 require "./helpers"
 require "./hand_project_lock_to_script"
 require "./installed_copy_digests"
@@ -99,11 +100,36 @@ module Shards
       InstalledCopyDigests.digest_of(path) { digest_of_installed_copy(path) }
     end
 
+    private def trimmed_copy?(declared : Bool) : Bool
+      recorded = checksum
+      legacy = recorded ? Checksum.legacy_sha256?(recorded) : false
+      # Preserve the full-copy fast path. A missing declaration or legacy
+      # lock needs no extra manifest lookup.
+      postinstall = declared && !legacy && spec.scripts.has_key?("postinstall")
+      PackageContents.trim?(resolver.is_a?(GitResolver), declared, legacy, postinstall)
+    end
+
+    # Checks all installed bytes against the subset declared by the trusted source.
+    # Only an exact match stands for the full digest, including omitted fixtures.
+    private def checked_package_digest(source : GitResolver, path : String) : String
+      actual = Checksum.compute(path)
+      source.with_verified_tree(version) do |tree|
+        list_of_roots = PackageContents.roots(tree.files_path)
+        retained = PackageContents.retained(tree.list_of_entry_paths, list_of_roots)
+        expected = Checksum.compute_entries(tree.files_path, retained)
+        PackageContents.digest(tree.digest, expected, actual)
+      end
+    end
+
     # The digest of the installed copy at *path*. While its stat record may
     # vouch for it (see `#stats_may_vouch?`) and every entry still reports
     # its recorded stats, the recorded digest; otherwise the copy is hashed
     # in full, and its record replaced when records may vouch.
     private def digest_of_installed_copy(path : String) : String
+      source = resolver
+      if source.is_a?(GitResolver) && trimmed_copy?(File.exists?(File.join(path, PackageContents::DECLARATION)))
+        return checked_package_digest(source, path)
+      end
       return Checksum.compute(path) unless stats_may_vouch?
 
       stat_records = InstalledCopyStats.in_install_path
@@ -235,6 +261,12 @@ module Shards
           source = resolver
           if source.is_a?(GitResolver)
             digest_of_copied_tree = source.install_verified_sources(version, install_path)
+            list_of_roots = PackageContents.roots(install_path)
+            if trimmed_copy?(!list_of_roots.empty?)
+              list_of_roots.each { |root| Helpers.rm_rf!(File.join(install_path, root)) }
+              # The installed subset earns the full digest only after comparison.
+              digest_of_copied_tree = nil
+            end
             # link the project's lib path as the shard's lib path, so the
             # dependency can access transitive dependencies:
             install_lib_path
