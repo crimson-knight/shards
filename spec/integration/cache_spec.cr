@@ -72,6 +72,17 @@ end
 {% end %}
 
 {% if flag?(:linux) || flag?(:darwin) %}
+  # The oldest supported compiler returns a span for its monotonic clock.
+  {% if Time.has_constant?(:Instant) %}
+    private def report_lock_clock : Time::Instant
+      Time.instant
+    end
+  {% else %}
+    private def report_lock_clock : Time::Span
+      Time.monotonic
+    end
+  {% end %}
+
   # Observe only this test's child. The open descriptor is a barrier:
   # the child has found the trusted file and the parent still owns it.
   private def opened_report_lock?(writer : Process, path : String) : Bool
@@ -98,9 +109,9 @@ end
       owner.flock_exclusive
       writer, output = start_default_cache("cache clear", report)
       begin
-        deadline = Time.instant + 10.seconds
+        deadline = report_lock_clock + 10.seconds
         until opened_report_lock?(writer, lock)
-          fail "The cache writer must wait for the named report lock" if writer.terminated? || Time.instant >= deadline
+          fail "The cache writer must wait for the named report lock" if writer.terminated? || report_lock_clock >= deadline
           sleep 10.milliseconds
         end
         original = File.read(report)
