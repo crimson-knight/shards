@@ -1,5 +1,12 @@
 # Changelog
 
+## Minecart 2025.11.25.15 (2026-12-28)
+
+- The release includes verified native archives for Linux arm64, Linux x86_64 and macOS arm64 (#81). Check the archive for your platform against `SHA256SUMS` before installing.
+- On macOS, projects under `/Volumes/NAME` use a private tree store on that volume when available. APFS copies can then share blocks with the verified tree. Git mirrors stay in the user cache. An explicit `SHARDS_CACHE_PATH` selects both stores (#82).
+- Git libraries can list development folders to leave out of installed copies in a regular, readable `.minecart-exclude` at the root (#84). The file accepts 4 to 152 bytes and up to 15 distinct names listed in the manual. The lock checksum still covers the full source. Libraries without a declaration, path dependencies, Git libraries with postinstall scripts and legacy SHA-256 v1 installs keep all files.
+- On POSIX, Minecart reports the default store locations in `~/.config/agentc/stores.json` for other tools (#86). Each install chooses its stores afresh. An explicit cache path leaves the report intact. `minecart cache status` reads the current selection without creating a store or updating the report.
+
 ## Minecart 2025.11.25.14 (2026-12-23)
 
 - `minecart install` and `minecart update` keep the source trees in the cache (`minecart-trees/`) within two limits: a tree goes after 30 days without use, and the least recently used ones go while all of them take more than 5 GB (#73). `SHARDS_CACHE_TREES_MAX_DAYS` and `SHARDS_CACHE_TREES_MAX_MB` change the limits; zero keeps only the trees of the current install. The limits apply once a day and after an install that added a tree, or after every install when one is zero; an install with path dependencies only applies them too. Trees in use stay, and a removed tree is extracted again from the Git mirror when an install needs it. `minecart cache` shows the number and size of the trees, and `minecart cache clear` removes those not in use; an extra argument or unknown option to either is an error, and nothing is removed. Upgrade: nothing to do; the first install measures the stored trees once and removes those past the limits, which can take a minute on a large cache.
