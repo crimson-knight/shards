@@ -195,6 +195,34 @@ Defaults to the output of _crystal env CRYSTAL_VERSION_.
 SHARDS_OVERRIDE::
 Defines an alternate location of _shard.override.yml_.
 
+== Git package contents
+
+A Git library can declare development folders in a regular, readable
+*.minecart-exclude* file at its root. Use one literal name per line, with LF
+or CRLF line endings. The final newline is optional. Each allowed name may
+appear once. The allowed names are spec, docs, bench, benchmarks, scripts, examples, samples,
+fixtures, conformance, fuzz, spikes, output, .github, spec_disabled and
+active_record_analysis.
+
+The shortest name takes four bytes. All 15 names with CRLF take 152 bytes.
+An empty file, blank line, duplicate, unknown name, path, link, directory,
+unreadable file or oversized file stops installation with
+"Invalid .minecart-exclude" before any folder is removed. A missing
+declaration keeps the complete package. A missing named folder is harmless.
+
+Only the installed Git copy can shrink. Keep every root needed at build
+time or at runtime, including assets, links and assistant documentation.
+An explicit documentation path inside an omitted folder is unavailable to
+the documentation installer. A path dependency, a Git library with a
+postinstall script and an installation with a legacy sha256 v1 checksum
+keep all files. Older clients also install a complete copy.
+
+The source cache and lock digest cover the full tree, including the
+declaration and omitted fixtures. A complete older copy still verifies.
+A trimmed copy must contain exactly the retained files with their original
+contents. Changing an omitted source file changes the source digest.
+Checkout and network transfer can still include all development files.
+
 == Files
 
 shard.yml::
