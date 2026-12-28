@@ -11,27 +11,46 @@ module Shards
     MAX_BYTES = 1_048_576_u32
     REASON    = "Git mirrors can cross volumes. APFS shares writable copies only on the volume holding the verified tree."
 
-    # A missing field takes its default. A present JSON null must remain
-    # distinguishable until record rejects that input. A non-nullable default
-    # in JSON::Serializable would turn both cases into the same value.
-    @minecart_trees : Hash(String, String)? = {} of String => String
-    @minecart_mirrors : String? = ""
-    @minecart_reason : String? = ""
-
-    getter! minecart_trees, minecart_mirrors, minecart_reason
+    getter minecart_trees = {} of String => String
+    getter minecart_mirrors = ""
+    getter minecart_reason = ""
+    protected setter minecart_trees : Hash(String, String)
+    protected setter minecart_mirrors : String
+    protected setter minecart_reason : String
 
     def initialize
     end
 
-    # Returns true if recording *trees* for *volume*, the current *mirrors*
-    # or the placement reason changes the report. Returns false for a damaged
-    # report with an explicit null, preserving every existing field.
-    def record(volume : String, trees : String, mirrors : String) : Bool
-      locations = @minecart_trees
-      return false unless locations && @minecart_mirrors && @minecart_reason
-      return false if Rules.current?(locations[volume]? == trees, @minecart_mirrors == mirrors, @minecart_reason == REASON)
+    # Reads the report from *pull*. The default Serializable reader treats
+    # explicit null as a missing key when the field has a default. Only an
+    # absent key may take a default here.
+    {% if @top_level.has_constant?(:Override) %}
+      @[Override]
+    {% end %}
+    def self.new(pull : JSON::PullParser) : self
+      report = new
+      attribute = nil
+      pull.read_object do |key|
+        attribute = key
+        case key
+        when "minecart_trees"   then report.minecart_trees = Hash(String, String).new(pull)
+        when "minecart_mirrors" then report.minecart_mirrors = pull.read_string
+        when "minecart_reason"  then report.minecart_reason = pull.read_string
+        else                         report.json_unmapped[key] = JSON::Any.new(pull)
+        end
+        attribute = nil
+      end
+      report
+    rescue error : JSON::ParseException
+      raise JSON::SerializableError.new(error.message, name, attribute, *error.location, error)
+    end
 
-      locations[volume] = trees
+    # Returns true if recording *trees* for *volume*, the current *mirrors*
+    # or the placement reason changes the report.
+    def record(volume : String, trees : String, mirrors : String) : Bool
+      return false if Rules.current?(@minecart_trees[volume]? == trees, @minecart_mirrors == mirrors, @minecart_reason == REASON)
+
+      @minecart_trees[volume] = trees
       @minecart_mirrors = mirrors
       @minecart_reason = REASON
       true
@@ -109,11 +128,11 @@ module Shards
       end
 
       # Yields while *guard* exclusively owns the file still named by *lock*.
-      # A replacement while waiting invalidates this write.
+      # Removal, replacement or a permission change invalidates this write.
       def self.with_current_lock(guard : File, lock : String, & : -> Nil) : Nil
         guard.flock_exclusive do
-          named = File.info(lock, follow_symlinks: false)
-          return unless guard.info.same_file?(named) && trusted_entry?(named, named.file?)
+          named = File.info?(lock, follow_symlinks: false)
+          return unless named && guard.info.same_file?(named) && trusted_entry?(named, named.file?)
           yield
         end
       end

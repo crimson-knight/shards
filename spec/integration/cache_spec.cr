@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "../../src/store_locations"
 
 private KEEP_ONLY_THIS_RUN = {"SHARDS_CACHE_TREES_MAX_DAYS" => "0"}
 
@@ -70,6 +71,52 @@ end
   end
 {% end %}
 
+{% if flag?(:linux) || flag?(:darwin) %}
+  # Observe only this test's child. The open descriptor is a barrier:
+  # the child has found the trusted file and the parent still owns it.
+  private def opened_report_lock?(writer : Process, path : String) : Bool
+    {% if flag?(:linux) %}
+      directory = "/proc/#{writer.pid}/fd"
+      lock = File.info(path)
+      Dir.each_child(directory) do |name|
+        entry = File.info?(File.join(directory, name))
+        return true if entry && lock.same_file?(entry)
+      end
+      false
+    {% else %}
+      output = IO::Memory.new
+      status = Process.run("/usr/sbin/lsof", ["-nP", "-p", writer.pid.to_s, "-Fn"], output: output)
+      status.success? && output.to_s.lines.includes?("n#{File.realpath(path)}")
+    {% end %}
+  rescue File::NotFoundError
+    false
+  end
+
+  private def with_waiting_cache_writer(report : String, & : String -> Nil) : Nil
+    lock = "#{report}.lock"
+    File.open(lock, "a", 0o600) do |owner|
+      owner.flock_exclusive
+      writer, output = start_default_cache("cache clear", report)
+      begin
+        deadline = Time.instant + 10.seconds
+        until opened_report_lock?(writer, lock)
+          fail "The cache writer must wait for the named report lock" if writer.terminated? || Time.instant >= deadline
+          sleep 10.milliseconds
+        end
+        original = File.read(report)
+        survey_cache("cache status", report).should contain("Source trees: 0")
+        opened_report_lock?(writer, lock).should be_true
+        File.read(report).should eq(original)
+        yield lock
+      ensure
+        owner.flock_unlock
+        writer.wait.success?.should be_true
+        output.to_s.should contain("Source trees removed: 0")
+      end
+    end
+  end
+{% end %}
+
 # Starts Minecart and returns the running process with its combined output.
 private def start_minecart(arguments : Array(String), directory : String = tmp_path, settings = {} of String => String) : {Process, IO::Memory}
   output = IO::Memory.new
@@ -120,6 +167,56 @@ describe "Shards::Commands::Cache", tags: %w[git] do
     end
 
     {% unless flag?(:windows) %}
+      {% if flag?(:linux) || flag?(:darwin) %}
+        describe "default writer under a trusted registry lock" do
+          it "reads the sibling's last settings after waiting for its lock" do
+            report = File.join(application_path, "stores.json")
+            File.write(report, %({"git":"/before"}))
+            initial = File.info(report)
+            with_waiting_cache_writer(report) do |_lock|
+              File.info(report).same_file?(initial).should be_true
+              File.read(report).should eq(%({"git":"/before"}))
+              File.write(report, %({"git":"/after","minecart_trees":{"/other":"/saved"}}))
+              File.info(report).same_file?(initial).should be_true
+            end
+            File.info(report).same_file?(initial).should be_false
+            final = Shards::StoreLocations.from_json(File.read(report))
+            final.json_unmapped["git"].as_s.should eq("/after")
+            final.minecart_trees.should eq({"/other" => "/saved", "/" => File.join(application_path, "shards", "minecart-trees")})
+          end
+
+          context "just past the boundary of a trusted lock" do
+            {"replace", "unlink", "change permissions"}.each do |event|
+              it "preserves the report when we #{event} on a lock held across publication" do
+                report = File.join(application_path, "stores.json")
+                previous = %({"git":"/current"})
+                File.write(report, previous)
+                before = File.info(report)
+                with_waiting_cache_writer(report) do |lock|
+                  case event
+                  when "replace"
+                    original = File.info(lock)
+                    File.rename(lock, "#{lock}.old")
+                    File.write(lock, "")
+                    File.info(lock).same_file?(original).should be_false
+                  when "unlink"
+                    File.delete(lock)
+                    File.exists?(lock).should be_false
+                  when "change permissions"
+                    File.chmod(lock, 0o620)
+                    (File.info(lock).permissions.value & 0o020).should eq(0o020)
+                  end
+                  File.info(report).same_file?(before).should be_true
+                  File.read(report).should eq(previous)
+                end
+                File.info(report).same_file?(before).should be_true
+                File.read(report).should eq(previous)
+              end
+            end
+          end
+        end
+      {% end %}
+
       context "just past the boundary of a trusted registry lock" do
         it "finishes a default cache write while another process owns an untrusted lock" do
           report = File.join(application_path, "stores.json")

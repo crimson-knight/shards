@@ -148,6 +148,40 @@ module Shards
   end
 
   describe StoreLocations do
+    describe ".new" do
+      it "decodes every owned key to its concrete type and preserves other settings" do
+        json = %({"minecart_trees":{"/":"/trees"},"minecart_mirrors":"/mirror","minecart_reason":"saved","git":null})
+        report = StoreLocations.from_json(json)
+        report.minecart_trees.should eq({"/" => "/trees"})
+        report.minecart_mirrors.should eq("/mirror")
+        report.minecart_reason.should eq("saved")
+        StoreLocations.from_json(report.to_json).json_unmapped["git"].as_nil.should be_nil
+      end
+
+      context "at the boundary of missing settings" do
+        it "accepts a complete empty object through a pull parser and an IO" do
+          report = StoreLocations.new(JSON::PullParser.new("{}"))
+          report.minecart_trees.should be_empty
+          report.minecart_mirrors.should be_empty
+          report.minecart_reason.should be_empty
+          StoreLocations.from_json(IO::Memory.new("{}")).to_json.should eq(report.to_json)
+        end
+      end
+
+      context "just past the boundary of a typed setting" do
+        {"minecart_trees", "minecart_mirrors", "minecart_reason"}.each do |key|
+          {"null", "42", "false", "[]"}.each do |wrong|
+            it "rejects #{wrong} for #{key} while parsing the object" do
+              text = %({"git":null,"#{key}":#{wrong}})
+              failure = expect_raises(JSON::SerializableError) { StoreLocations.from_json(text) }
+              failure.attribute.should eq(key)
+              failure.message.to_s.should contain("StoreLocations##{key}")
+            end
+          end
+        end
+      end
+    end
+
     describe "#record" do
       context "at the boundary of the first volume" do
         it "adds the missing key once" do
@@ -335,6 +369,18 @@ module Shards
         end
 
         context "just past the boundary of a write" do
+          it "treats an unlinked lock as obsolete before running any update" do
+            Shards.with_test_volume do
+              lock = File.join(tmp_path, "gone.lock")
+              File.open(lock, "a", 0o600) do |guard|
+                File.info(lock).same_file?(guard.info).should be_true
+                File.delete(lock)
+                StoreLocations.with_current_lock(guard, lock) { fail "An unlinked guard authorized an update" }
+                File.exists?(lock).should be_false
+              end
+            end
+          end
+
           it "refuses a lock replaced between open and acquisition" do
             Shards.with_test_volume do
               lock = File.join(tmp_path, "stores.lock")
