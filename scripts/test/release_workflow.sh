@@ -54,8 +54,12 @@ pack() {
 }
 pack 0 ''
 expect 0 $'minecart\nshards-alpha\nLICENSE\nshards.1\nshard.yml.5' tar tzf "$ARCHIVE"
-tar xzf "$ARCHIVE" minecart
+tar xzf "$ARCHIVE" minecart shards.1 shard.yml.5
 version=$(cat VERSION)
+for page in shards.1 shard.yml.5; do
+  expect 0 '1' grep -Fxc '.\"    Source: shards '"$version" "$page"
+  expect 0 '1' grep -Fc "\"shards $version\" " "$page"
+done
 VERSION_TEXT='' pack 1 'startup failed minecart'
 VERSION_TEXT=${version%?} pack 1 'startup failed minecart'
 VERSION_TEXT=${version}0 pack 1 'startup failed minecart'

@@ -16,9 +16,13 @@ previous: {path: CHANGELOG.md, text: "\n## Minecart {version} ("}
 # Text that `write` updates. Each is in its file once, or `count:` times.
 references:
   - {path: shard.yml, text: "\nversion: {version}\n"}
+  - {path: man/shards.1, text: "Source: shards {version}\n"}
+  - {path: man/shards.1, text: '"shards {version}" "Shards Manual"'}
+  - {path: man/shard.yml.5, text: "Source: shards {version}\n"}
+  - {path: man/shard.yml.5, text: '"shards {version}" "File Formats"'}
 
 # Files searched for the current or previous version typed anywhere else. The
-# man pages carry upstream's shards version.
+# manuals above use the release number supplied by docs.mk.
 scan:
   - README.md
   - docs/*.md
