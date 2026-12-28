@@ -7,6 +7,7 @@ fi
 refuse() { echo "$1" >&2; exit 1; }
 archives=(minecart-darwin-arm64.tar.gz minecart-linux-x86_64.tar.gz minecart-linux-arm64.tar.gz)
 commit=$(git -C "$(dirname "$0")/.." rev-parse HEAD)
+scripts=$(cd "$(dirname "$0")" && pwd)
 source_file="minecart-source-$(cat "$(dirname "$0")/../VERSION").tar.gz"
 archives+=("$source_file")
 files=("${archives[@]}" SHA256SUMS "$source_file.sha256" SOURCE_COMMIT.txt)
@@ -52,3 +53,4 @@ check_sums SHA256SUMS "${archives[@]}"
 check_sums "$source_file.sha256" "$source_file"
 [[ -f SOURCE_COMMIT.txt && ! -L SOURCE_COMMIT.txt && -s SOURCE_COMMIT.txt ]] || refuse 'missing or empty SOURCE_COMMIT.txt'
 printf '%s\n' "$commit" | cmp -s - SOURCE_COMMIT.txt || refuse 'wrong SOURCE_COMMIT.txt'
+python3 -B "$scripts/check_macos_minimum.py" "$(cat "$scripts/macos_minimum")" archive minecart-darwin-arm64.tar.gz minecart

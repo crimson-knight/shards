@@ -11,6 +11,8 @@ on:
       - 'Makefile'
       - 'scripts/*release*'
       - 'scripts/test/*release*'
+      - 'scripts/*macos*'
+      - 'scripts/test/*macos*'
   push:
     branches:
       - "release/**"
@@ -22,11 +24,40 @@ permissions:
   contents: read
 
 jobs:
+  macos-object:
+    runs-on: macos-26
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.compile.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - name: Verify the pinned native compiler
+        run: scripts/release_compiler.sh darwin-arm64
+      - name: Compile the Mac object
+        id: compile
+        shell: bash
+        run: |
+          set -euo pipefail
+          crystal-alpha run scripts/verify_vendored_dependencies.cr
+          minimum=$(cat scripts/macos_minimum)
+          /usr/bin/time -l make bin/minecart release=1 CRYSTAL=crystal-alpha FLAGS="--mcpu apple-m1 --release-units 8 --cross-compile --target=aarch64-apple-macosx$minimum"
+          python3 -B scripts/check_macos_minimum.py "$minimum" object bin/minecart.o
+          echo "digest=$(shasum -a 256 bin/minecart.o | cut -c1-64)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with:
+          name: macos-object
+          path: bin/minecart.o
+          if-no-files-found: error
+          retention-days: 1
+
   build:
+    needs: macos-object
     strategy:
       matrix:
         include:
-          - os: macos-26
+          - os: macos-15
             arch: arm64
             artifact: minecart-darwin-arm64
           - os: ubuntu-24.04
@@ -42,21 +73,33 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify the pinned native compiler
+        if: runner.os == 'Linux'
         env:
           FILE: ${{ matrix.artifact }}
         run: scripts/release_compiler.sh "${FILE#minecart-}"
       - name: Verify dependencies and build for the baseline CPU
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           crystal-alpha run scripts/verify_vendored_dependencies.cr
           case "${RUNNER_OS:-}-$(uname -m)" in
-            macOS-arm64) cpu=apple-m1; measure=(/usr/bin/time -l) ;;
             Linux-aarch64) cpu=generic; measure=(/usr/bin/time -v) ;;
             Linux-x86_64) cpu=x86-64; measure=(/usr/bin/time -v) ;;
             *) echo "unsupported runner ${RUNNER_OS:-}-$(uname -m)" >&2; exit 1 ;;
           esac
           "${measure[@]}" make bin/minecart bin/shards-alpha release=1 CRYSTAL=crystal-alpha FLAGS="--mcpu $cpu --release-units 8"
+      - name: Download the Mac object
+        if: runner.os == 'macOS'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
+        with:
+          name: macos-object
+          path: bin
+      - name: Link on the oldest supported macOS
+        if: runner.os == 'macOS'
+        env:
+          OBJECT_SHA256: ${{ needs.macos-object.outputs.digest }}
+        run: bash scripts/release_macos.sh
       - name: Check that the macOS binary links only system libraries
         if: runner.os == 'macOS'
         run: ./scripts/check_macos_binary_links.sh bin/minecart
@@ -70,6 +113,9 @@ jobs:
           mkdir dist unpacked
           cp bin/minecart bin/shards-alpha LICENSE man/shards.1 man/shard.yml.5 dist/
           tar czf "$ARCHIVE" -C dist minecart shards-alpha LICENSE shards.1 shard.yml.5
+          if [[ ${RUNNER_OS:-} == macOS ]]; then
+            python3 -B scripts/check_macos_minimum.py "$(cat scripts/macos_minimum)" archive "$ARCHIVE" minecart
+          fi
           tar xzf "$ARCHIVE" -C unpacked minecart shards-alpha
           for program in minecart shards-alpha; do
             unpacked/"$program" --version | grep -F "Minecart $(cat VERSION) " >/dev/null ||
@@ -122,6 +168,7 @@ jobs:
 
       - name: Require all three verified archives
         run: |
+          python3 -B scripts/test/test_macos_minimum.py
           scripts/test/release_archives.sh
           scripts/check_release_archives.sh release_assets
 
