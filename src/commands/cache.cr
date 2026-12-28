@@ -20,17 +20,22 @@ module Shards
           raise Error.new("Unexpected argument for cache #{subcommand}: #{unexpected_argument}. Use: minecart cache [status|clear]")
         end
 
-        store = TreeStore.in_cache
-        subcommand == "clear" ? clear(store) : show_status(store)
+        subcommand == "clear" ? clear(TreeStore.in_cache) : show_status
       end
 
-      private def show_status(store : TreeStore) : Nil
+      private def show_status(output : IO = STDOUT, environment : ENV.class = ENV) : Nil
         max_days = Shards.cache_trees_max_days
         max_bytes = Shards.cache_trees_max_bytes
-        list_of_tree_ids = store.list_tree_ids
-        total_bytes = list_of_tree_ids.sum(0_u64) { |tree_id| store.disk_bytes(tree_id) }
-        puts "Source trees: #{list_of_tree_ids.size}, #{in_words(total_bytes)}, in #{store.root}"
-        puts "Limits: #{max_days} days without use, #{in_words(max_bytes)} (SHARDS_CACHE_TREES_MAX_DAYS, SHARDS_CACHE_TREES_MAX_MB)"
+        if store = TreeStore.in_existing_cache
+          list_of_tree_ids = store.list_tree_ids
+          total_bytes = list_of_tree_ids.sum(0_u64) { |tree_id| store.disk_bytes(tree_id) }
+          output.puts "Source trees: #{list_of_tree_ids.size}, #{in_words(total_bytes)}, in #{store.root}"
+        elsif path = environment["SHARDS_CACHE_PATH"]?
+          output.puts "Source trees: 0, #{in_words(0_u64)}, in #{File.join(File.expand_path(path), "minecart-trees")}"
+        else
+          output.puts "Source trees: 0, #{in_words(0_u64)}"
+        end
+        output.puts "Limits: #{max_days} days without use, #{in_words(max_bytes)} (SHARDS_CACHE_TREES_MAX_DAYS, SHARDS_CACHE_TREES_MAX_MB)"
       end
 
       # Removes every tree no process is using. The next install extracts what
