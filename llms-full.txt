@@ -14417,6 +14417,8 @@ Published agent-oriented resources that ship alongside the generated API documen
   
 Install
 
+The Apple Silicon archive on the [releases page](https://github.com/crimson-knight/shards/releases) supports macOS 15.0 and newer. Verify its SHA-256 against the release's `SHA256SUMS` before installing. The Homebrew bottle has a separate system requirement.
+
 ```
 brew install amberframework/amber_cli/minecart
 minecart --version
@@ -15059,7 +15061,7 @@ The pinned `mcprotocol` dependency requires at least 1.15.1. CI tests that minim
 We recommend [crystal-alpha](https://github.com/crimson-knight/crystal) for development.
 The [release workflow](.github/workflows/release.yml) verifies the SHA-256 and source commit of
 crystal-alpha `v1.22.3-incremental-12` before building for macOS arm64, Linux x86_64 and Linux arm64.
-The Linux binaries require glibc. For stock Crystal, see [https://crystal-lang.org/install/](https://crystal-lang.org/install/).
+The Mac compiler runs on macOS 26 and emits an object targeting the minimum in `scripts/macos_minimum`. The macOS 15 runner verifies that object and every object in the pinned bdw-gc 8.2.12 static library, links the executable, checks the packaged minimum, and starts both commands from the archive. The Linux binaries require glibc. For stock Crystal, see [https://crystal-lang.org/install/](https://crystal-lang.org/install/).
 
 - 
 libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)

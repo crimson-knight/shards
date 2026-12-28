@@ -2371,6 +2371,7 @@
     <use href="#octicon-link"/>
   </svg>
 </a>Install</h2>
+<p>The Apple Silicon archive on the <a href="https://github.com/crimson-knight/shards/releases">releases page</a> supports macOS 15.0 and newer. Verify its SHA-256 against the release's <code>SHA256SUMS</code> before installing. The Homebrew bottle has a separate system requirement.</p>
 <pre><code class="language-sh">brew install amberframework/amber_cli/minecart
 minecart --version</code></pre>
 <p>See the <a href="VERSION">current version</a> and <a href="CHANGELOG.md">release notes</a>. Homebrew pours a prebuilt bottle on Apple Silicon with macOS 26 or later, Linux arm64 and Linux x86_64, and the formula pins each by SHA-256. Older macOS releases on Apple Silicon require a source build. Intel Macs are not supported. If Homebrew 7 asks you to trust the tap first, run <code>brew trust --tap amberframework/amber_cli</code>; the <a href="https://github.com/amberframework/homebrew-amber_cli#readme">tap's README</a> has the audited, commit-pinned install sequence. The formula depends on <a href="https://github.com/crimson-knight/crystal">crystal-alpha</a>, which Homebrew installs with it.</p>
@@ -2864,7 +2865,7 @@ Reports are automatically archived to <code>.minecart/audit/reports/</code>.</p>
 <p>We recommend <a href="https://github.com/crimson-knight/crystal">crystal-alpha</a> for development.
 The <a href=".github/workflows/release.yml">release workflow</a> verifies the SHA-256 and source commit of
 crystal-alpha <code>v1.22.3-incremental-12</code> before building for macOS arm64, Linux x86_64 and Linux arm64.
-The Linux binaries require glibc. For stock Crystal, see <a href="https://crystal-lang.org/install/">https://crystal-lang.org/install/</a>.</p>
+The Mac compiler runs on macOS 26 and emits an object targeting the minimum in <code>scripts/macos_minimum</code>. The macOS 15 runner verifies that object and every object in the pinned bdw-gc 8.2.12 static library, links the executable, checks the packaged minimum, and starts both commands from the archive. The Linux binaries require glibc. For stock Crystal, see <a href="https://crystal-lang.org/install/">https://crystal-lang.org/install/</a>.</p>
 </li>
 <li>
 <p>libyaml (only with stock Crystal; crystal-alpha parses YAML in Crystal and needs none)</p>
