@@ -2,6 +2,7 @@
 
 ## Minecart 2025.11.25.15 (2026-12-28)
 
+- The Apple Silicon release archive supports macOS 15.0 and newer. Its final link, package checks and first startup of both commands run on macOS 15.
 - The release includes verified native archives for Linux arm64, Linux x86_64 and macOS arm64 (#81). Check the archive for your platform against `SHA256SUMS` before installing.
 - On macOS, projects under `/Volumes/NAME` use a private tree store on that volume when available. APFS copies can then share blocks with the verified tree. Git mirrors stay in the user cache. An explicit `SHARDS_CACHE_PATH` selects both stores (#82).
 - Git libraries can list development folders to leave out of installed copies in a regular, readable `.minecart-exclude` at the root (#84). The file accepts 4 to 152 bytes and up to 15 distinct names listed in the manual. The lock checksum still covers the full source. Libraries without a declaration, path dependencies, Git libraries with postinstall scripts and legacy SHA-256 v1 installs keep all files.
