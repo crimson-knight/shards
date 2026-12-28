@@ -1,7 +1,7 @@
 require "./spec_helper"
 require "json"
 
-private class PackageIntegrityReport
+class Shards::Specs::PackageIntegrityReport
   include JSON::Serializable
 
   getter report : Report
@@ -32,9 +32,9 @@ private class PackageIntegrityReport
   end
 end
 
-private def package_integrity : PackageIntegrityReport::Integrity
+private def package_integrity : Shards::Specs::PackageIntegrityReport::Integrity
   run "minecart compliance-report --sections=integrity --no-color"
-  PackageIntegrityReport.from_json(File.read("test-compliance-report.json")).report.sections.integrity
+  Shards::Specs::PackageIntegrityReport.from_json(File.read("test-compliance-report.json")).report.sections.integrity
 end
 
 describe "Git package contents", tags: %w[git] do

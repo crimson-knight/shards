@@ -7,7 +7,8 @@ module Shards
   module PackageContents
     DECLARATION = ".minecart-exclude"
     INVALID     = "Invalid .minecart-exclude"
-    private ROOTS       = %w[spec docs bench benchmarks scripts examples samples fixtures conformance fuzz spikes output .github spec_disabled active_record_analysis]
+
+    private ROOTS = %w[spec docs bench benchmarks scripts examples samples fixtures conformance fuzz spikes output .github spec_disabled active_record_analysis]
 
     # Every literal may appear once. CRLF is the longest line ending.
     private SHORTEST = ROOTS.min_of(&.bytesize).to_u8
@@ -35,7 +36,7 @@ module Shards
         text = file.read_string(entry.size.to_i32)
         raise Error.new(INVALID) unless file.read_byte.nil? && text.valid_encoding?
         list = text.lines
-        unless !list.empty? && list.uniq.size == list.size && list.all? { |root| ROOTS.includes?(root) }
+        if list.empty? || list.uniq.size != list.size || list.any? { |root| !ROOTS.includes?(root) }
           raise Error.new(INVALID)
         end
         list
