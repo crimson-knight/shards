@@ -265,6 +265,7 @@ present. A new project starts in `.minecart`; it wins if both exist.
 - `Shards::MolinilloSolver` (class)
 - `Shards::Override` (class)
 - `Shards::Package` (class)
+- `Shards::PackageContents` (module)
 - `Shards::PackageScanResult` (struct)
 - `Shards::ParseError` (class)
 - `Shards::PathNotRemoved` (class)

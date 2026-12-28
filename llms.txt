@@ -348,6 +348,7 @@ Additional markdown pages:
 - /Shards/MolinilloSolver.md
 - /Shards/Override.md
 - /Shards/Package.md
+- /Shards/PackageContents.md
 - /Shards/PackageScanResult.md
 - /Shards/ParseError.md
 - /Shards/PathNotRemoved.md
