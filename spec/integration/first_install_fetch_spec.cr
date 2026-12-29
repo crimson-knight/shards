@@ -28,7 +28,9 @@ private def minecart(command : String, env : Hash(String, String) = {} of String
   trace = File.expand_path("git.trace")
   File.write(trace, "")
   output = run "minecart #{command} --no-color", env: env.merge({"GIT_TRACE" => trace})
-  transfers = File.read(trace).lines.select { |line| /built-in: git (-c \S+ )?(clone|fetch|ls-remote) (?!--get-url)/.matches?(line) }
+  transfers = File.read(trace).lines.select do |line|
+    /built-in: git (-c \S+ )?(clone|fetch|ls-remote) /.matches?(line) && !line.includes?("--get-url")
+  end
   Run.new(output, transfers)
 end
 

@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "../../src/override"
 require "../../src/molinillo_solver"
 
 private def solve(requirement)
