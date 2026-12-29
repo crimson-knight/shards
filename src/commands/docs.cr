@@ -389,7 +389,7 @@ module Shards
       end
 
       private def inject_ai_buttons(output_dir : String)
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           content = File.read(html_path)
 
           # Inject the AI buttons JS before </body>
@@ -401,7 +401,7 @@ module Shards
       end
 
       private def inject_resource_links(output_dir : String)
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           content = File.read(html_path)
           relative_prefix = relative_root_prefix(output_dir, html_path)
           resource_bar = <<-HTML
@@ -458,7 +458,7 @@ module Shards
         project_name = index["repository_name"]?.try(&.as_s?) || "project"
 
         # Generate markdown for each HTML file from its content
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           # Skip non-type pages
           basename = File.basename(html_path, ".html")
           next if basename == "404"
@@ -473,7 +473,7 @@ module Shards
           generate_type_markdown(program, output_dir, project_name)
         end
 
-        md_count = Dir.glob(File.join(output_dir, "**", "*.md")).size
+        md_count = list_of_files(output_dir, "*.md").size
         Log.info { "Generated #{md_count} markdown files for AI consumption" }
       end
 
@@ -501,7 +501,7 @@ module Shards
       private def copy_agent_tree(entries, source_root : String, output_dir : String, destination_root : String, category : String)
         return unless Dir.exists?(source_root)
 
-        Dir.glob(File.join(source_root, "**", "*")).sort.each do |source|
+        list_of_files(source_root, "*").sort.each do |source|
           next unless File.file?(source)
 
           relative = relative_to(source_root, source)
@@ -596,7 +596,7 @@ module Shards
 
       private def generate_llms_exports(output_dir : String, agent_files)
         project_name = read_project_name(output_dir)
-        markdown_files = Dir.glob(File.join(output_dir, "**", "*.md"))
+        markdown_files = list_of_files(output_dir, "*.md")
           .map { |path| normalize_path(relative_to(output_dir, path)) }
           .reject { |path| path.in?({"llms.txt", "llms-full.txt", "llms.json"}) }
           .sort
@@ -847,6 +847,12 @@ module Shards
         else
           normalized_target
         end
+      end
+
+      # `Dir.glob` reads a backslash as an escape, so the pattern has slashes on
+      # Windows as well.
+      private def list_of_files(folder : String, name : String) : Array(String)
+        Dir.glob(Path[folder].to_posix.join("**", name))
       end
 
       private def normalize_path(path : String) : String

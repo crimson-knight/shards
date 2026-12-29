@@ -149,7 +149,7 @@ describe "docs" do
           broken = client.get("/Lift.html")
           broken.status_code.should eq(200)
           broken.body.should match(/<div class="main-content">\s*<div role="alert"/)
-          broken.body.should contain("In src/lift.cr:3:1")
+          broken.body.should contain("In #{Path["src", "lift.cr"]}:3:1")
           File.delete("src/lift.cr")
           client.get("/Lift.html").status_code.should eq(404)
           client.get("/").body.should_not contain(%(role="alert"))

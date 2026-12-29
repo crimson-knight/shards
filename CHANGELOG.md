@@ -3,7 +3,7 @@
 ## Unreleased
 
 - `minecart docs --serve` shows the project's documentation at `http://127.0.0.1:8808/` (`--port N` chooses another port) until it is stopped. Opening or refreshing a page builds the site again first when a source file, the README, `shard.yml`, `shard.lock`, a `docs-theme/` file or a published agent file was added, removed, renamed or changed. When the build fails, the page shows the compile error above the last good documentation. Upgrade: nothing to do.
-- The site from `minecart docs` has only the project's own text on its index page: the section about Minecart is gone. Tables in the README are shown as tables. `minecart docs --help` prints the options of `docs` instead of the general help. Upgrade: generate the site again.
+- The site from `minecart docs` has only the project's own text on its index page: the section about Minecart is gone. Tables in the README are shown as tables. `minecart docs --help` prints the options of `docs` instead of the general help. On Windows the pages now have their Markdown copies, buttons and links to the exports; they were missing there. Upgrade: generate the site again.
 - The theme variables color the site. Until now a `docs-theme/style.css` that set `--sidebar-bg` or another variable of Crystal's own styles had no effect; only its rules with selectors did. Upgrade: if your theme sets variables, look at the site after generating it again, because they now apply. Rules with selectors work as before. Without a theme the site keeps its colors, except that the lines under headings are dark gray in dark mode.
 
 ## Minecart 2025.11.25.15 (2026-12-28)
