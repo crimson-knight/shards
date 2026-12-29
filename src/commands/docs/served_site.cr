@@ -14,26 +14,21 @@ module Shards
       # since that site was built, it is built again first. One request is
       # answered at a time, so requests that arrive during a build wait for it
       # and then see its result.
+      #
+      # A save that changes the content of a watched file or its modification
+      # time is noticed at the next page. What is put back during one build
+      # exactly as it was, time included, is noticed at its next change.
       class ServedSite
         # The files, folders and links that make up the site, each with what
-        # it is, its content and the time of its last change. The time tells
-        # that a file was saved and changed back while the site was built.
+        # it is, its content and the time of its last change.
         alias State = Hash(String, String)
 
         record Answer, status : HTTP::Status, content_type : String, body : String
 
         # A finished site: its folder, the names of its files, and the state of
-        # the project it was built from. That is `nil` when something came and
-        # went beside the watched files during the build.
+        # the project it was built from. That is `nil` when the project changed
+        # during the build.
         private record Site, folder : String, names : Set(String), built_from : State?
-
-        # What the site is made of, next to the files named on the command
-        # line. A folder stands for everything below it. The compiler reads
-        # `Readme.md` when there is no `README.md`.
-        WATCHED = {
-          "src", "docs-theme", "README.md", "Readme.md", "shard.yml", "shard.lock", ".mcp.json", ".claude/CLAUDE.md",
-          ".claude/settings.json", ".claude/agents", ".claude/skills", ".claude/commands",
-        }
 
         CONTENT_TYPES = {
           ".html" => "text/html; charset=utf-8",
@@ -54,12 +49,16 @@ module Shards
         @builds = 0_u64 # finished ones, failed ones too
         @lock = Mutex.new
 
-        # Serves the documentation of the project in *project*. *arguments* go
-        # to the compiler; each one that names a file is watched. *folder*
-        # holds the finished site and belongs to this object. The block builds
-        # the site into the folder it gets, and raises `Shards::Error` with the
+        # The folders of earlier builds that could not be removed yet.
+        @remaining_folders = [] of String
+
+        # Serves the documentation of the project in *project*, which is made
+        # of the paths *watched* in it (see `Options#watched`). *folder* holds
+        # the finished site and belongs to this object. The block builds the
+        # site into the folder it gets, and raises `Shards::Error` with the
         # compiler's message when it cannot.
-        def initialize(@project : String, @arguments : Array(String), @folder : String, &@build : String -> Nil)
+        def initialize(project : String, watched : Array(String), @folder : String, &@build : String -> Nil)
+          @watched = watched.map { |name| File.expand_path(name, project) }
         end
 
         # Returns whether a site built from *recorded* shows the project as it
@@ -73,50 +72,21 @@ module Shards
           recorded == present
         end
 
-        # Returns the state of the project now. Watching more than the compiler
-        # reads costs one build; watching less would show an old page.
+        # Returns the state of the project now. A path that is absent is part
+        # of it, so it is noticed when it appears.
         def present_state : State
           state = State.new
-          watched_paths.each do |watched|
-            if holds_project?(watched)
-              state[watched] = entry(watched)
-            else
-              each_path(watched) { |path| state[path] = entry(path) }
-            end
-          end
+          @watched.each { |watched| each_path(watched) { |path| state[path] = entry(path) } }
           state
-        end
-
-        # The fixed list, and every argument read as a path: whole
-        # (`src/a.cr`), after `=` (`--prelude=./a.cr`), and with the `.cr`
-        # that the compiler adds. A path that is absent is noticed when it
-        # appears.
-        private def watched_paths : Array(String)
-          named = @arguments.flat_map { |argument| [argument, argument.partition('=').last] }.reject(&.empty?)
-          named = (named + named.map { |name| "#{name}.cr" }).map { |name| File.expand_path(name, @project) }
-          WATCHED.map { |name| File.expand_path(name, @project) }.to_a + named
-        end
-
-        # Returns whether *path* is the project's folder or one above it, as in
-        # `--base-path=/`. What is below it is not part of the site.
-        private def holds_project?(path : String) : Bool
-          project = Path[File.expand_path(@project)]
-          path == project.to_s || project.parents.any? { |parent| parent.to_s == path }
-        end
-
-        # Returns the folders that hold the watched paths, each with the time
-        # of its last change.
-        private def holding_folders : State
-          watched_paths.map { |path| File.dirname(path) }.to_h { |folder| {folder, entry(folder)} }
         end
 
         # Returns what *path* is now, in one line.
         private def entry(path : String) : String
           link = "link to #{File.readlink(path)}, " if File.symlink?(path)
-          return "#{link}missing" unless info = File.info?(path)
+          return "#{link}missing" unless file_info = File.info?(path)
 
-          kind = info.file? ? "file #{digest(path)}" : info.type.to_s
-          "#{link}#{kind}, #{info.modification_time.to_unix_ns}"
+          kind = file_info.file? ? "file #{digest(path)}" : file_info.type.to_s
+          "#{link}#{kind}, #{file_info.modification_time.to_unix_ns}"
         rescue ex : File::Error
           "#{link}#{ex.class}"
         end
@@ -141,7 +111,7 @@ module Shards
 
             if (site = @site) && site.names.includes?(name)
               body = File.read(File.join(site.folder, name))
-              body = with_error(body, error) if error
+              body = with_error(name, body, error) if error
               Answer.new(:ok, CONTENT_TYPES.fetch(File.extname(name), "application/octet-stream"), body)
             elsif error
               Answer.new(:internal_server_error, CONTENT_TYPES[".html"], error_page(error))
@@ -153,14 +123,15 @@ module Shards
 
         # Waits for a build that is still running, then removes the site.
         def close : Nil
-          @lock.synchronize { FileUtils.rm_rf(@folder) }
+          @lock.synchronize do
+            next unless error = removal_error(@folder)
+            Log.warn { "#{@folder} could not be removed (#{error.message}). Remove it by hand." }
+          end
         end
 
         # Builds the site when the project changed. A request that *waited*
         # while the same files failed to build gets that error.
         private def bring_up_to_date(waited : Bool) : Nil
-          # Read before the build: what is saved while it runs counts as a
-          # change at the next refresh.
           present = present_state
           return if waited && @build_error && @failed_from == present
 
@@ -175,43 +146,69 @@ module Shards
         end
 
         # Builds into a new folder. The finished site changes in one step, and
-        # only when the new one is complete.
+        # only when the new one is complete. What is saved while the build runs
+        # counts as a change at the next refresh.
         private def build_from(present : State) : Nil
+          @remaining_folders.select! { |remaining| removal_error(remaining) }
           folder = File.join(@folder, "site#{@builds}")
-          holding = holding_folders
           @build.call(folder)
           names = names_below(folder)
           raise Error.new("crystal docs wrote no index.html") unless names.includes?("index.html")
 
+          built_from = present if present_state == present
           replaced = @site.try(&.folder)
-          @site = Site.new(folder, names, holding == holding_folders ? present : nil)
+          @site = Site.new(folder, names, built_from)
         ensure
           @builds += 1
           outdated = folder == @site.try(&.folder) ? replaced : folder
-          FileUtils.rm_rf(outdated) if outdated
+          remove(outdated) if outdated
         end
 
-        # Returns the names of the files of a site, as its addresses have them.
+        # Removes *outdated*, or keeps its name for the next build.
+        private def remove(outdated : String) : Nil
+          return unless error = removal_error(outdated)
+          @remaining_folders << outdated
+          Log.warn { "#{outdated} could not be removed (#{error.message}). It is tried again before the next build." }
+        end
+
+        # Removes *folder* and returns the error when it stays.
+        private def removal_error(folder : String) : File::Error?
+          FileUtils.rm_r(folder)
+        rescue ex : File::Error
+          ex if Dir.exists?(folder)
+        end
+
+        # Returns the names of the files of a finished site, as its addresses
+        # have them. Raises when something goes while it is listed.
         protected def names_below(folder : String) : Set(String)
           names = Set(String).new
-          each_path(folder) { |path| names << Path[path].relative_to(folder).to_posix.to_s if File.file?(path) }
+          Dir.each_child(folder) do |name|
+            path = File.join(folder, name)
+            if File.info(path).directory?
+              names_below(path).each { |below| names << "#{name}/#{below}" }
+            else
+              names << name
+            end
+          end
           names
         end
 
         # Calls the block with *path* and everything below it. Linked folders
         # are entered, as the compiler does, except one that is already open on
-        # the way from the root: that is a loop.
-        private def each_path(path : String, open_folders = [] of String, &block : String ->) : Nil
+        # the way from the root: that is a loop. What is removed since it was
+        # listed is left out; the next state differs from this one.
+        private def each_path(path : String, open_folders = Set(String).new, &block : String ->) : Nil
           block.call(path)
           return unless folder?(path)
 
           folder = File.realpath(path)
-          return if open_folders.includes?(folder)
-
-          open_folders += [folder]
-          Dir.each_child(path) { |name| each_path(File.join(path, name), open_folders, &block) }
+          return unless open_folders.add?(folder)
+          begin
+            Dir.each_child(path) { |name| each_path(File.join(path, name), open_folders, &block) }
+          ensure
+            open_folders.delete(folder)
+          end
         rescue File::NotFoundError
-          # Removed since it was listed. The next state differs from this one.
         end
 
         private def folder?(path : String) : Bool
@@ -229,12 +226,14 @@ module Shards
           lines[(first || 0)..].join('\n').strip
         end
 
-        # Shows *error* above the text of *page*. An HTML file among the agent
-        # files may have only a body, or not even that.
-        private def with_error(page : String, error : String) : String
-          opening = page.includes?(MAIN_CONTENT) ? MAIN_CONTENT : page[/<body\b[^>]*>/i]?
-          before, opening, after = opening ? page.partition(opening) : {"", "", page}
-          "#{before}#{opening}\n#{error_box(error, "This is the last documentation that could be built.")}#{after}"
+        # Shows *error* above the text of *page*: in the main content of a page
+        # that Crystal wrote, and at the very top of a page among the agent
+        # files, which has any form.
+        private def with_error(name : String, page : String, error : String) : String
+          box = error_box(error, "This is the last documentation that could be built.")
+          return "#{box}\n#{page}" if name.starts_with?("agent-files/") || !page.includes?(MAIN_CONTENT)
+
+          page.sub(MAIN_CONTENT) { "#{MAIN_CONTENT}\n#{box}" }
         end
 
         private def error_page(error : String) : String

@@ -17,11 +17,12 @@ end
 private def write_garage : Nil
   write "shard.yml", "name: garage\nversion: 0.1.0\n"
   write "README.md", README
-  write "src/garage.cr", "# The garage.\nmodule Garage\n  # Opens the doors.\n  def self.open(day : Int32) : Bool\n    true\n  end\nend\n"
+  write "src/garage.cr", "# The garage.\nmodule Garage\n  # Small ones.\n  CARS = 4\n  # Large ones.\n  TRUCKS = 2\n\n  # Opens the doors.\n  def self.open(day : Int32) : Bool\n    true\n  end\nend\n"
 end
 
+# Every file of a site, hidden ones too, with its content.
 private def site_files(folder : String) : Hash(String, String)
-  Dir.glob(Path[folder].to_posix.join("**", "*")).select { |file| File.file?(file) }.to_h do |file|
+  Dir.glob(Path[folder].to_posix.join("**", "*"), match: File::MatchOptions.glob_default | File::MatchOptions::DotFiles).select { |file| File.file?(file) }.to_h do |file|
     {Path[file].relative_to(folder).to_posix.to_s, without_times(File.read(file))}
   end
 end
@@ -34,13 +35,13 @@ end
 # temporary files. The address is known when the block starts.
 private class Preview
   getter output = IO::Memory.new
-  getter port : Int32
+  getter port : UInt16
   getter process : Process
   getter tmp : String
 
   def initialize(@tmp : String, arguments = [] of String, env = {} of String => String)
     Dir.mkdir_p(@tmp)
-    @port = TCPServer.open("127.0.0.1", 0, &.local_address.port)
+    @port = TCPServer.open("127.0.0.1", 0, &.local_address.port.to_u16)
     folders = {"TMPDIR" => @tmp, "TMP" => @tmp, "TEMP" => @tmp, "CRYSTAL_PATH" => Shards::Specs.crystal_path}
     @process = Process.new("shards", ["docs", "--serve", "--port", @port.to_s] + arguments,
       env: folders.merge(env), output: @output, error: @output)
@@ -71,6 +72,12 @@ private class Preview
     found.first
   end
 
+  # How often the server started the compiler, failed builds too. It numbers
+  # its folders by that, so this is right while the last build was a good one.
+  def builds : UInt32
+    File.basename(site).lchop("site").to_u32 + 1
+  end
+
   def stop : Process::Status?
     return if @process.terminated?
     @process.terminate
@@ -86,12 +93,21 @@ describe "docs" do
         write "docs-theme/style.css", ":root { --sidebar-bg: #0b1f33; }\n"
         write ".claude/agents/clerk.md", "# Clerk\n"
         run "shards docs --output built"
-        Shards::Commands::Docs.run(Dir.current, ["--output", "called"])
+        Shards::Commands::Docs.run(Dir.current, ["--output", "called"], IO::Memory.new)
 
         called = site_files("called")
         called.keys.should contain("agent-files/claude/agents/clerk.md")
         called.should eq(site_files("built"))
       end
+    end
+
+    it "knows every option of the compiler that takes a value" do
+      help = run("#{ENV.fetch("CRYSTAL", "crystal")} docs --help")
+      options = help.scan(/(?<=[ ,])(--?[a-zA-Z][\w-]*)[= ](?=[A-Z]|<|all\|)/).map(&.[1])
+
+      options.should contain("--define")
+      options.should contain("--exclude-warnings")
+      (options - Shards::Commands::Docs::Options::VALUE_OPTIONS.to_a).should be_empty
     end
 
     it "prints its own help without building" do
@@ -112,7 +128,7 @@ describe "docs" do
         Preview.open(File.expand_path("tmp")) do |preview|
           garage = File.read("src/garage.cr")
           changes = {
-            "nothing"               => -> { },
+            "two constants swapped" => -> { write "src/garage.cr", garage.sub(/(  # Small.*\n.*\n)(  # Large.*\n.*\n)/, "\\2\\1") },
             "a comment"             => -> { write "src/garage.cr", garage.sub("Opens the doors", "Opens both doors") },
             "code"                  => -> { write "src/garage.cr", garage.sub("day : Int32", "day : String") },
             "a source file added"   => -> { write "src/lift.cr", "# Lifts a car.\nclass Lift\nend\n" },
@@ -128,17 +144,33 @@ describe "docs" do
             "a theme added"         => -> { write "docs-theme/style.css", ":root { --sidebar-bg: red; }" },
             "a theme changed"       => -> { write "docs-theme/style.css", ":root { --sidebar-bg: blue; }" },
             "a theme removed"       => -> { File.delete("docs-theme/style.css") },
-            "three at once"         => -> { write_garage; write "docs-theme/style.css", "a {}"; write "src/lift.cr", "class Lift\nend\n" },
+            "five paths at once"    => -> { write_garage; write "docs-theme/style.css", "a {}"; write "src/lift.cr", "class Lift\nend\n" },
           }
-          seen = Set(String).new
-          changes.each_with_index do |(name, change), index|
-            change.call
+          fresh_builds = 0_u32
+          compare = ->(name : String) do
             preview.get("/").status_code.should eq(200)
-            run "shards docs --output fresh#{index}"
-            fresh = site_files("fresh#{index}")
+            run "shards docs --output fresh#{fresh_builds}"
+            fresh = site_files("fresh#{fresh_builds}")
+            fresh_builds += 1
             served = site_files(preview.site)
-            served.keys.sort!.should eq(fresh.keys.sort!)
-            fail "after #{name}: #{fresh.keys.reject { |path| fresh[path] == served[path] }}" unless fresh == served
+            differing = (fresh.keys | served.keys).reject { |path| fresh[path]? == served[path]? }
+            fail "after #{name}: #{differing}" unless differing.empty?
+            fresh
+          end
+
+          # The control: without a change nothing is built, and one file more
+          # in the served site is seen.
+          seen = compare.call("nothing").keys.to_set
+          preview.builds.should eq(1)
+          File.write(File.join(preview.site, ".stale.md"), "")
+          expect_raises(Spec::AssertionFailed, %(after a hidden file: [".stale.md"])) { compare.call("a hidden file") }
+          File.delete(File.join(preview.site, ".stale.md"))
+
+          changes.each do |name, change|
+            builds = preview.builds
+            change.call
+            fresh = compare.call(name)
+            preview.builds.should eq(builds + 1)
 
             seen.concat(fresh.keys)
             seen.each do |path|
@@ -147,11 +179,7 @@ describe "docs" do
               fail "after #{name}: /#{path}" unless answer == fresh.fetch(path, 404)
             end
           end
-          {"Lift.html", "Lift.md", "agent-files/claude/agents/clerk.md"}.each { |path| seen.should contain(path) }
-
-          same = preview.site
-          preview.get("/").status_code.should eq(200)
-          preview.site.should eq(same)
+          seen.should contain("Lift.html")
 
           write "src/lift.cr", "class Lift\n  def up(\nend\n"
           broken = preview.get("/Lift.html")
@@ -161,7 +189,9 @@ describe "docs" do
           File.delete("src/lift.cr")
           preview.get("/Lift.html").status_code.should eq(404)
           preview.get("/").body.should_not contain(%(role="alert"))
-          STDERR.puts "docs --serve against fresh builds: #{changes.size} changes, #{2 * changes.size + 1} full builds, #{(Time.utc - started).total_seconds.round(1)} s"
+          preview.builds.should eq(changes.size + 3) # the first, one for each change, the failed one and the repair
+          STDERR.puts "docs --serve against fresh builds: 1 control, #{changes.size} changes, the last one of five paths, " \
+                      "#{preview.builds} builds by the server (1 failed), #{fresh_builds} fresh ones, #{(Time.utc - started).total_seconds.round(1)} s"
 
           {% unless flag?(:win32) %}
             preview.stop.try(&.exit_code).should eq(0)
@@ -189,7 +219,7 @@ describe "docs" do
       it "stops at once while the compiler hangs, and leaves nothing behind" do
         Dir.cd(application_path) do
           write_garage
-          write "stalled", "#!/bin/sh\ntrap '' TERM\necho $$ > #{File.expand_path("pid")}\nsleep 60 & wait\nsleep 60\n"
+          write "stalled", "#!/bin/sh\ntrap '' TERM\necho $$ > #{File.expand_path("pid")}\nwhile :; do sleep 0.05; done\n"
           File.chmod("stalled", 0o755)
           preview = Preview.new(File.expand_path("tmp"), env: {"CRYSTAL" => File.expand_path("stalled")})
           begin
@@ -212,17 +242,20 @@ describe "docs" do
       end
     {% end %}
 
-    it "refuses an output folder and another format with exit status 1" do
+    it "refuses an output folder, another format and a missing value with exit status 1" do
       Dir.cd(application_path) do
         write_garage
         output = "--serve keeps its site in a temporary folder. Use --output without --serve."
         format = %(--serve needs --format=html, got "json")
         {
-          ["--serve", "--output", "site"] => output,
-          ["-osite", "--serve"]           => output,
-          ["--serve", "--output"]         => output,
-          ["--serve", "--format=json"]    => format,
-          ["-f", "json", "--serve"]       => format,
+          ["--serve", "--output", "site"]  => output,
+          ["-osite", "--serve"]            => output,
+          ["--serve", "--output"]          => output,
+          ["--output", "--serve"]          => %(--output needs a folder, got "--serve". For a folder with that name: --output=--serve),
+          ["--serve", "-o", "--skip-llms"] => %(-o needs a folder, got "--skip-llms". For a folder with that name: --output=--skip-llms),
+          ["--port", "--serve"]            => %(--port needs a number from 1 to 65535, got "--serve"),
+          ["--serve", "--format=json"]     => format,
+          ["-f", "json", "--serve"]        => format,
         }.each do |arguments, message|
           text = IO::Memory.new
           status = Process.run("shards", ["docs", "--no-color"] + arguments, output: text, error: text)

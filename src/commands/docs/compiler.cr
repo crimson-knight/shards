@@ -3,8 +3,13 @@ require "../../errors"
 module Shards
   module Commands
     class Docs < Command
-      # Runs the compiler for `minecart docs --serve`, one run at a time, and
-      # ends it at a deadline or when the server stops.
+      # Runs the compiler for `minecart docs --serve`, one run at a time, as a
+      # child of the server. It is ended at a deadline or when the server
+      # stops: asked first, killed after a grace period, and waited for.
+      #
+      # Programs that the compiler started are not looked for. Ctrl+C in a
+      # terminal reaches them too, because they are in the same group. After
+      # the deadline, or a signal to the server alone, they end by themselves.
       class Compiler
         # How long one run may take.
         DEADLINE = 10.minutes
@@ -19,11 +24,11 @@ module Shards
         def initialize(@messages : String, @deadline : Time::Span = DEADLINE, @grace : Time::Span = GRACE)
         end
 
-        # Runs *command* in a shell and waits for its end. Raises
+        # Runs *command* with *arguments* and waits for its end. Raises
         # `Shards::Error` with the compiler's message when it fails, and with
         # the deadline when it is still running then.
-        def run(command : String) : Nil
-          status = File.open(@messages, "w") { |messages| run_until_deadline(command, messages) }
+        def run(command : String, arguments : Array(String)) : Nil
+          status = File.open(@messages, "w") { |messages| run_until_deadline(command, arguments, messages) }
           raise Error.new(File.read(@messages).presence || "crystal docs failed") unless status.success?
         end
 
@@ -33,12 +38,12 @@ module Shards
           @running.try { |process| end_process(process) }
         end
 
-        private def run_until_deadline(command : String, messages : File) : Process::Status
+        private def run_until_deadline(command : String, arguments : Array(String), messages : File) : Process::Status
           raise Error.new("The documentation server is stopping") if @stopped
 
           # A file takes the messages, so a program that the compiler left
           # behind cannot hold up the wait as it could with a pipe.
-          process = Process.new(command, shell: true, output: Process::Redirect::Inherit, error: messages)
+          process = Process.new(command, arguments, output: Process::Redirect::Inherit, error: messages)
           @running = process
           ended = Channel(Process::Status).new(1)
           spawn { ended.send(process.wait) }
@@ -54,17 +59,11 @@ module Shards
           @running = nil
         end
 
-        # Ends the programs that *process* started, which may be what it waits
-        # for, and then *process*: it is asked first, and killed after the
-        # grace period with what it started since.
         private def end_process(process : Process) : Nil
-          kill(descendants(process.pid))
           process.terminate unless process.terminated?
           return if ended_within_grace?(process)
 
-          helpers = descendants(process.pid)
           process.terminate(graceful: false) unless process.terminated?
-          kill(helpers)
           ended_within_grace?(process)
         end
 
@@ -75,32 +74,6 @@ module Shards
             sleep 10.milliseconds
           end
           true
-        end
-
-        private def kill(pids : Array(Int64)) : Nil
-          {% unless flag?(:win32) %}
-            pids.each do |pid|
-              Process.signal(Signal::KILL, pid)
-            rescue RuntimeError
-              # It ended since the processes were listed.
-            end
-          {% end %}
-        end
-
-        # Returns the processes that *pid* started, and those that they started.
-        # Windows has no `ps`, so there the list is empty.
-        private def descendants(pid : Int64) : Array(Int64)
-          list = IO::Memory.new
-          {% unless flag?(:win32) %}
-            Process.run("ps", ["-A", "-o", "pid=", "-o", "ppid="], output: list)
-          {% end %}
-          children = list.to_s.lines.compact_map(&.split.compact_map(&.to_i64?)).group_by(&.last)
-
-          found = [pid]
-          found.each { |parent| children[parent]?.try(&.each { |child| found << child.first }) }
-          found.skip(1)
-        rescue IO::Error
-          [] of Int64
         end
       end
     end

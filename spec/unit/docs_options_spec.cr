@@ -20,9 +20,12 @@ module Shards::Commands
 
         ["-oout", "--output=out", "-o out", "--output out", "-o", "--output", "--output="].each do |output|
           [["--serve"] + output.split, output.split + ["--serve"]].each do |args|
-            next if args == ["-o", "--serve"] || args == ["--output", "--serve"] # a folder with that name
             error = expect_raises(Error) { Docs::Options.new(args) }
-            error.message.should eq("--serve keeps its site in a temporary folder. Use --output without --serve.")
+            expected = "--serve keeps its site in a temporary folder. Use --output without --serve."
+            if args.last(2).in?(["-o", "--serve"], ["--output", "--serve"])
+              expected = %(#{args[-2]} needs a folder, got "--serve". For a folder with that name: --output=--serve)
+            end
+            error.message.should eq(expected)
           end
         end
       end
@@ -44,6 +47,7 @@ module Shards::Commands
           ["--serve", "--format="]        => "",
           ["--serve", "--format"]         => "",
           ["--serve", "-f"]               => "",
+          ["-f", "--serve"]               => "",
         }.each do |args, format|
           error = expect_raises(Error) { Docs::Options.new(args) }
           error.message.should eq("--serve needs --format=html, got #{format.inspect}")
@@ -83,6 +87,12 @@ module Shards::Commands
           end
         end
 
+        it "refuses another option in place of the number" do
+          expect_raises(Error, %(--port needs a number from 1 to 65535, got "--serve")) do
+            Docs::Options.new(["--port", "--serve"])
+          end
+        end
+
         it "refuses --port as the last word" do
           expect_raises(Error, %(--port needs a number from 1 to 65535, got "")) do
             Docs::Options.new(["--serve", "--port"])
@@ -108,11 +118,61 @@ module Shards::Commands
         end
       end
 
+      it "refuses a separate value that starts with a dash, and takes it after =" do
+        [["-o", "--serve"], ["--output", "-x"], ["--output", "--skip-llms"], ["-o", "-"]].each do |args|
+          error = expect_raises(Error) { Docs::Options.new(args) }
+          error.message.should eq(%(#{args[0]} needs a folder, got "#{args[1]}". For a folder with that name: --output=#{args[1]}))
+        end
+
+        options = Docs::Options.new(["--output=--serve"])
+        options.output_dir.should eq("--serve")
+        options.serve?.should be_false
+      end
+
       it "leaves an option without its folder for `crystal docs` to refuse" do
         options = Docs::Options.new(["--output"])
 
         options.output_dir.should eq("docs")
         options.crystal_args.should eq(["--output"])
+      end
+    end
+
+    describe "#watched" do
+      it "is the fixed list with the published agent files" do
+        files = ["src", "docs-theme", "README.md", "Readme.md", "shard.yml", "shard.lock"]
+        agent_files = [
+          ".claude/CLAUDE.md", ".claude/agents", ".claude/skills", ".claude/commands", ".claude/settings.json", ".mcp.json",
+        ]
+
+        Docs::Options.new(["--serve"]).watched.should eq(files + agent_files)
+        Docs::Options.new(["--serve", "--skip-agent-files"]).watched.should eq(files)
+      end
+
+      it "adds each source file by its name, and the prelude with and without .cr" do
+        fixed = Docs::Options.new([] of String).watched
+        {
+          ["a.cr"]                       => ["a.cr"],
+          ["--serve", "a.cr", "b/c"]     => ["a.cr", "b/c"],
+          ["-s", "a.cr", "--no-color"]   => ["a.cr"],
+          ["--prelude", "./pre"]         => ["./pre", "./pre.cr"],
+          ["--prelude=./pre.cr", "a.cr"] => ["./pre.cr", "./pre.cr.cr", "a.cr"],
+          ["--prelude", "--serve"]       => [] of String,
+          ["--prelude"]                  => [] of String,
+        }.each do |args, more|
+          Docs::Options.new(args).watched.should eq(fixed + more)
+        end
+      end
+
+      it "leaves out the value of every other option, in each form" do
+        fixed = Docs::Options.new([] of String).watched
+        (Docs::Options::VALUE_OPTIONS.to_a - ["--port", "--prelude", "--format", "-f"]).each do |option|
+          [[option, "docs"], ["#{option}=docs"]].each do |args|
+            options = Docs::Options.new(args)
+            options.watched.should eq(fixed)
+            options.crystal_args.should eq(args)
+          end
+        end
+        Docs::Options.new(["-Ddocs", "-osite", "-fjson"]).watched.should eq(fixed)
       end
     end
 

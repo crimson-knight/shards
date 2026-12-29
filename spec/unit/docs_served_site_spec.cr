@@ -2,6 +2,24 @@ require "./spec_helper"
 require "log/spec"
 require "../../src/commands/docs"
 
+private alias Answer = Shards::Commands::Docs::ServedSite::Answer
+
+private HTML_TYPE = "text/html; charset=utf-8"
+private MAIN      = %(<div class="main-content">)
+private ERROR     = "In src/a.cr:1:1\n\n 1 | &lt;broken&gt;\nError: undefined"
+
+private def alert(error : String, shown : String = "This is the last documentation that could be built.") : String
+  %(<div role="alert" style="margin: 16px 0; padding: 12px 16px; border: 2px solid #c62828; border-radius: 6px; background: #fff5f5; color: #5f1111">\n) +
+    "<strong>The documentation could not be built from the present files.</strong> #{shown} Correct the error and refresh.\n" +
+    %(<pre style="margin: 12px 0 0; padding: 0; border: 0; background: none; color: inherit; overflow: auto">#{error}</pre>\n</div>)
+end
+
+private def error_alone(error : String) : Answer
+  head = %(<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Documentation error</title></head>)
+  body = %(<body style="font-family: sans-serif; margin: 24px">\n#{alert(error, "There is no documentation for this page yet.")}\n</body>)
+  Answer.new(:internal_server_error, HTML_TYPE, %(<!DOCTYPE html>\n<html lang="en">\n#{head}\n#{body}\n</html>))
+end
+
 # Stands in for `crystal docs`: its site is a plain copy of the project, so the
 # right answer for each state of the project is known without a build.
 private class CopiedSite
@@ -15,15 +33,18 @@ private class CopiedSite
   property before_reading : Proc(Nil) = -> { }
   property while_building : Proc(Nil) = -> { }
 
+  # What the last build read.
+  getter read_files = [] of {String, String}
+
   def site : Shards::Commands::Docs::ServedSite
     @site ||= new_site(Shards::Commands::Docs::ServedSite)
   end
 
   def new_site(kind : T.class, arguments = [] of String) : T forall T
-    kind.new(@project, arguments, @folder) do |output_dir|
+    kind.new(@project, Shards::Commands::Docs::Options.new(["--serve"] + arguments).watched, @folder) do |output_dir|
       @builds += 1
       @before_reading.call
-      files = present_files
+      files = @read_files = present_files
       @while_building.call
       if files.any? { |_, text| text == "broken" }
         raise Shards::Error.new("A note.\nIn \e[4msrc/a.cr:1:1\e[0m\n\n\e[2m 1 | \e[0m<broken>\n\e[33;1mError: undefined\e[0m")
@@ -54,7 +75,23 @@ private class CopiedSite
   end
 
   def page(files : Array({String, String}) = present_files) : String
-    %(<body><div class="main-content">#{files.join { |name, text| "[#{name}: #{text}]" }}</div></body>)
+    %(<body>#{MAIN}#{files.join { |name, text| "[#{name}: #{text}]" }}</div></body>)
+  end
+
+  # The answer for `/` when *files* are those of the last good build, if there
+  # was one, and *error* came since.
+  def index(files : Array({String, String})?, error : String? = nil) : Answer
+    return error_alone(error || "") unless files
+    Answer.new(:ok, HTML_TYPE, error ? page(files).sub(MAIN, "#{MAIN}\n#{alert(error)}") : page(files))
+  end
+
+  # The same for `/b%20page.html`, which is there with `src/b.cr`.
+  def second_page(files : Array({String, String})?, error : String? = nil) : Answer
+    if files.try(&.any? { |name, _| name == "src/b.cr" })
+      Answer.new(:ok, HTML_TYPE, error ? "#{alert(error)}\n<body>b</body>" : "<body>b</body>")
+    else
+      error ? error_alone(error) : Answer.new(:not_found, "text/plain; charset=utf-8", "This path is not in the documentation.\n")
+    end
   end
 
   def set(name : String, text : String?) : Nil
@@ -68,8 +105,6 @@ private class CopiedSite
   end
 end
 
-private ERROR = %(<pre style="margin: 12px 0 0; padding: 0; border: 0; background: none; color: inherit; overflow: auto">In src/a.cr:1:1\n\n 1 | &lt;broken&gt;\nError: undefined</pre>)
-
 # A project whose files disappear after they were listed.
 private class VanishingSite < Shards::Commands::Docs::ServedSite
   protected def digest(file : String) : String
@@ -78,24 +113,24 @@ private class VanishingSite < Shards::Commands::Docs::ServedSite
   end
 end
 
-# A site whose list of files cannot be read, once after each time it is told so.
+# A site with a *fault*, once, when the listing of its files comes to `css`.
 private class UnlistedSite < Shards::Commands::Docs::ServedSite
-  property? listing_fails = false
+  property fault : Proc(String, Nil)? = nil
 
   protected def names_below(folder : String) : Set(String)
-    if listing_fails?
-      self.listing_fails = false
-      raise IO::Error.new("no list")
+    if folder.ends_with?("css") && (fault = @fault)
+      @fault = nil
+      fault.call(folder)
     end
     super
   end
 end
 
 # Every sequence of three out of *count* moves, in one row without repetition.
-private def rows_of_three(count : Int32) : Array(Int32)
-  seen = Set({Int32, Int32, Int32}).new
-  row = [0, 0]
-  while move = (0...count).reverse_each.find { |candidate| seen.add?({row[-2], row[-1], candidate}) }
+private def rows_of_three(count : UInt8) : Array(UInt8)
+  seen = Set({UInt8, UInt8, UInt8}).new
+  row = [0_u8, 0_u8]
+  while move = (0_u8...count).reverse_each.find { |candidate| seen.add?({row[-2], row[-1], candidate}) }
     row << move
   end
   row
@@ -176,28 +211,15 @@ module Shards::Commands
         copied.site.present_state[File.join(copied.project, "Readme.md")].should start_with("file ")
       end
 
-      it "includes every argument that names a path: whole, after = and without .cr" do
+      it "includes a source file and a prelude from the command line, also before they exist" do
         copied = CopiedSite.new
-        ["extra/named.cr", "extra/pre.cr", "extra/plain.cr", "docs/old.html", "extra/other.cr"].each { |name| copied.set(name, name) }
-        arguments = ["--project-name=a", "extra/named.cr", "--prelude=./extra/pre.cr", "./extra/plain", "-D", "docs", "--empty=", "gone.cr"]
+        ["extra/named.cr", "extra/pre.cr", "docs/old.html", "extra/other.cr"].each { |name| copied.set(name, name) }
+        arguments = ["-D", "docs", "extra/named.cr", "--prelude=./extra/pre", "gone.cr"]
+        site = copied.new_site(Docs::ServedSite, arguments)
 
-        copied.found(copied.new_site(Docs::ServedSite, arguments)).should eq(
-          ["docs", "docs/old.html", "extra/named.cr", "extra/plain.cr", "extra/pre.cr"])
-
+        copied.found(site).should eq(["extra/named.cr", "extra/pre.cr"])
         copied.set("gone.cr", "back")
-        copied.found(copied.new_site(Docs::ServedSite, ["gone"])).should contain("gone.cr")
-      end
-
-      it "looks only at the folder itself when an argument names the project or a folder above it" do
-        copied = CopiedSite.new
-        copied.set("notes.txt", "note")
-        above = File.dirname(copied.project)
-
-        ["--base-path=#{copied.project}", "--base-path=#{above}", "."].each do |argument|
-          named = argument == "--base-path=#{above}" ? above : copied.project
-          state = copied.new_site(Docs::ServedSite, [argument]).present_state.reject { |_, entry| entry == "missing" }
-          state.keys.should eq([named])
-        end
+        copied.found(site).should eq(["extra/named.cr", "extra/pre.cr", "gone.cr"])
       end
 
       it "calls a file missing that is removed while the files are read" do
@@ -251,8 +273,8 @@ module Shards::Commands
         answer.content_type.should eq("text/html; charset=utf-8")
         answer.body.should eq(copied.page([{"README.md", "garage"}, {"docs-theme/style.css", "a {}"}]))
         copied.site.answer("/index.html").should eq(answer)
-        copied.site.answer("/css/style.css").should eq(Docs::ServedSite::Answer.new(:ok, "text/css; charset=utf-8", "a {}"))
-        copied.site.answer("/logo.png").should eq(Docs::ServedSite::Answer.new(:ok, "application/octet-stream", "logo"))
+        copied.site.answer("/css/style.css").should eq(Answer.new(:ok, "text/css; charset=utf-8", "a {}"))
+        copied.site.answer("/logo.png").should eq(Answer.new(:ok, "application/octet-stream", "logo"))
         copied.builds.should eq(1)
       end
 
@@ -272,10 +294,10 @@ module Shards::Commands
         copied.site.answer("/b%20page.html").status.should eq(HTTP::Status::NOT_FOUND)
 
         copied.set("src/b.cr", "b")
-        copied.site.answer("/b%20page.html").should eq(Docs::ServedSite::Answer.new(:ok, "text/html; charset=utf-8", "<body>b</body>"))
+        copied.site.answer("/b%20page.html").should eq(Answer.new(:ok, "text/html; charset=utf-8", "<body>b</body>"))
 
         copied.set("src/a.cr", "broken")
-        without_log { copied.site.answer("/b%20page.html") }.body.should match(/\A<body>\n<div role="alert".*<\/div>b<\/body>\z/m)
+        without_log { copied.site.answer("/b%20page.html") }.should eq(copied.second_page([{"src/b.cr", "b"}], ERROR))
         copied.set("src/a.cr", nil)
 
         copied.set("src/b.cr", nil)
@@ -291,7 +313,7 @@ module Shards::Commands
           "/css/../index.html", "/css%5cstyle.css", "//index.html", File.join(copied.project, "shard.yml"), "/index.html%00", "/%ff",
         }.each do |path|
           copied.site.answer(path).should eq(
-            Docs::ServedSite::Answer.new(:not_found, "text/plain; charset=utf-8", "This path is not in the documentation.\n"))
+            Answer.new(:not_found, "text/plain; charset=utf-8", "This path is not in the documentation.\n"))
         end
       end
 
@@ -302,12 +324,7 @@ module Shards::Commands
           good = copied.site.answer("/")
           copied.set("src/a.cr", "broken")
 
-          failed = copied.site.answer("/")
-          failed.status.should eq(HTTP::Status::OK)
-          failed.body.should start_with(%(<body><div class="main-content">\n<div role="alert"))
-          failed.body.should contain(ERROR)
-          failed.body.should_not contain("A note.")
-          failed.body.should end_with("[src/a.cr: good]</div></body>")
+          copied.site.answer("/").should eq(copied.index([{"src/a.cr", "good"}], ERROR))
           copied.site.answer("/css/style.css").body.should eq("")
 
           copied.set("src/a.cr", "repaired")
@@ -329,10 +346,7 @@ module Shards::Commands
           copied.set("src/a.cr", "broken")
 
           2.times do
-            answer = copied.site.answer("/")
-            answer.status.should eq(HTTP::Status::INTERNAL_SERVER_ERROR)
-            answer.content_type.should eq("text/html; charset=utf-8")
-            answer.body.should contain(ERROR)
+            copied.site.answer("/").should eq(error_alone(ERROR))
           end
           copied.builds.should eq(2)
           copied.site.answer("/css/style.css").status.should eq(HTTP::Status::NOT_FOUND)
@@ -369,30 +383,27 @@ module Shards::Commands
         end
       end
 
-      it "shows the error in a page of its own: after its body tag, or first when it has none" do
+      it "shows the error in the main content of Crystal's pages, and at the very top of the others" do
         without_log do
-          pages = {
-            "body.html"     => {"<BODY class=\"a\"><h1>Demo</h1>", "<BODY class=\"a\">\n<div role=\"alert\"", "</div><h1>Demo</h1>"},
-            "fragment.html" => {"<h1>Demo</h1>", "\n<div role=\"alert\"", "</div><h1>Demo</h1>"},
-            "tbody.html"    => {"<bodywork>Demo", "\n<div role=\"alert\"", "</div><bodywork>Demo"},
+          agent_pages = {
+            "agent-files/comment.html"  => "<!-- <body> --><h1>Demo</h1>",
+            "agent-files/hidden.html"   => "<!-- #{MAIN} --><h1>Demo</h1>",
+            "agent-files/body.html"     => "<!DOCTYPE html><BODY class=\"a\"><h1>Demo</h1></BODY>",
+            "agent-files/fragment.html" => "<h1>Demo</h1>",
           }
           failing = false
           site = Docs::ServedSite.new(tmp_path, ["shard.yml"], File.join(tmp_path, "served")) do |output_dir|
             raise Shards::Error.new("Error: stopped") if failing
-            Dir.mkdir_p(output_dir)
-            File.write(File.join(output_dir, "index.html"), "")
-            pages.each { |name, (text, _, _)| File.write(File.join(output_dir, name), text) }
+            Dir.mkdir_p(File.join(output_dir, "agent-files"))
+            File.write(File.join(output_dir, "index.html"), "<!DOCTYPE html><body>#{MAIN}a</div>#{MAIN}b</div></body>")
+            agent_pages.each { |name, text| File.write(File.join(output_dir, name), text) }
           end
           site.answer("/")
           failing = true
           File.write(File.join(tmp_path, "shard.yml"), "new")
 
-          pages.each do |name, (_, first, last)|
-            body = site.answer("/#{name}").body
-            body.should start_with(first)
-            body.should end_with(last)
-            body.should contain(">Error: stopped</pre>")
-          end
+          site.answer("/").body.should eq("<!DOCTYPE html><body>#{MAIN}\n#{alert("Error: stopped")}a</div>#{MAIN}b</div></body>")
+          agent_pages.each { |name, text| site.answer("/#{name}").body.should eq("#{alert("Error: stopped")}\n#{text}") }
         end
       end
 
@@ -401,40 +412,75 @@ module Shards::Commands
           copied = CopiedSite.new
           site = copied.new_site(UnlistedSite)
           copied.set("src/b.cr", "b")
-          good = site.answer("/").body
+          site.answer("/")
           faults = {
             "half a site" => -> { copied.while_building = -> { copied.while_building = -> { }; raise IO::Error.new("half a site") }; nil },
-            "no list"     => -> { site.listing_fails = true; nil },
+            "no list"     => -> { site.fault = ->(_folder : String) { raise IO::Error.new("no list") }; nil },
+            "css"         => -> { site.fault = ->(folder : String) { FileUtils.rm_r(folder) }; nil },
           }
 
           faults.each_with_index do |(message, arm), index|
             copied.set("README.md", "new #{index}")
             arm.call
             failed = site.answer("/b%20page.html").body
-            failed.should contain(">#{message}</pre>")
-            failed.should end_with("</div>b</body>")
+            failed.should match(/\A<div role="alert".*#{message}.*<\/div>\n<body>b<\/body>\z/m)
             site.answer("/logo.png").body.should eq("logo")
+            site.answer("/css/style.css").status.should eq(HTTP::Status::OK)
             Dir.children(copied.folder).size.should eq(1)
 
-            site.answer("/").body.should eq(copied.page)
-            site.answer("/").body.should_not eq(good)
+            site.answer("/").should eq(copied.index(copied.present_files))
             Dir.children(copied.folder).size.should eq(1)
           end
         end
       end
 
+      it "builds for what the command line makes part of the site, and for nothing else" do
+        copied = CopiedSite.new
+        names = [".claude/agents/a.md", "docs/old.html", "extra/pre.cr", "lib/a/src/a.cr"]
+        names.each { |name| copied.set(name, "old") }
+        arguments = ["-D", "docs", "--prelude", "./extra/pre"]
+
+        {arguments => ["extra/pre.cr"], arguments + ["--skip-agent-files"] => ["extra/pre.cr"], [] of String => [] of String}.each do |given, more|
+          site = copied.new_site(Docs::ServedSite, given)
+          site.answer("/")
+          expected = given.includes?("--skip-agent-files") ? more : [".claude/agents/a.md"] + more
+          built = names.select do |name|
+            builds = copied.builds
+            copied.set(name, "new #{builds} #{name}")
+            site.answer("/")
+            copied.builds > builds
+          end
+          built.should eq(expected)
+          site.close
+        end
+      end
+
       {% unless flag?(:win32) %}
-        it "goes on with the new site when the old one cannot be removed" do
+        it "names a site that cannot be removed once, and tries it again before the next build" do
           copied = CopiedSite.new
           copied.site.answer("/")
-          old = File.join(copied.folder, Dir.children(copied.folder).first, "css")
+          old = File.join(copied.folder, "site0", "css")
           File.chmod(old, 0o500)
-          copied.set("README.md", "new")
 
-          copied.site.answer("/").body.should eq(copied.page)
-          copied.site.answer("/css/style.css").status.should eq(HTTP::Status::OK)
+          ::Log.capture("shards") do |logs|
+            copied.set("README.md", "new")
+            copied.site.answer("/").should eq(copied.index(copied.present_files))
+            logs.check(:warn, /\A#{Regex.escape(File.dirname(old))} could not be removed \(.*Permission denied\)\. It is tried again before the next build\.\z/)
+            Dir.children(copied.folder).sort!.should eq(["site0", "site1"])
+
+            copied.set("README.md", "newer")
+            copied.site.answer("/css/style.css").status.should eq(HTTP::Status::OK)
+            copied.site.answer("/")
+            Dir.children(copied.folder).sort!.should eq(["site0", "site2"])
+
+            File.chmod(old, 0o700)
+            copied.set("README.md", "newest")
+            copied.site.answer("/")
+            Dir.children(copied.folder).should eq(["site3"])
+            logs.empty
+          end
         ensure
-          File.chmod(old, 0o700) if old
+          File.chmod(old, 0o700) if old && Dir.exists?(old)
         end
       {% end %}
 
@@ -463,6 +509,24 @@ module Shards::Commands
         copied.site.answer("/").body.should eq(copied.page([{"README.md", "before"}]))
         copied.site.answer("/").body.should eq(copied.page([{"README.md", "saved"}]))
         copied.builds.should eq(2)
+      end
+
+      it "notices at its next change what was put back during a build with its old modification time" do
+        {"README.md" => "before", ".mcp.json" => nil}.each do |name, before|
+          copied = CopiedSite.new
+          file = File.join(copied.project, name)
+          time = Time.utc(2026, 1, 1)
+          put_back = -> { copied.set(name, before); File.touch(file, time) if before }
+          copied.set("src/a.cr", "a")
+          put_back.call
+          copied.before_reading = -> { copied.set(name, "between"); copied.before_reading = -> { } }
+          copied.while_building = -> { put_back.call; copied.while_building = -> { } }
+
+          2.times { copied.site.answer("/").should eq(copied.index([{"src/a.cr", "a"}, {name, "between"}])) }
+          copied.set(name, "after")
+          copied.site.answer("/").should eq(copied.index([{"src/a.cr", "a"}, {name, "after"}]))
+          copied.site.close
+        end
       end
 
       it "builds again after a save that was undone during a build" do
@@ -540,23 +604,18 @@ module Shards::Commands
               state.each { |name, text| copied.set(name, text) }
               files = state.compact_map { |name, text| {name, text} if text }
               broken = files.any? { |_, text| text == "broken" }
-              fresh = copied.page(files)
-              last_good = fresh unless broken
+              last_good = files unless broken
+              error = ERROR if broken
 
-              answer = copied.site.answer("/")
+              copied.site.answer("/").should eq(copied.index(last_good, error))
+              copied.read_files.should eq(files)
               visits += 1
               copied.site.answer("/logo.png").status.should eq(last_good ? HTTP::Status::OK : HTTP::Status::NOT_FOUND)
-              if broken && last_good
-                answer.body.should contain(ERROR)
-                answer.body.should end_with(last_good.lchop(%(<body><div class="main-content">)))
-              else
-                answer.body.should eq(fresh)
-                builds = copied.builds
-                copied.site.answer("/").body.should eq(fresh)
-                copied.builds.should eq(builds)
-                second_page = files.any? { |name, _| name == "src/b.cr" }
-                copied.site.answer("/b%20page.html").status.should eq(second_page ? HTTP::Status::OK : HTTP::Status::NOT_FOUND)
-              end
+
+              builds = copied.builds
+              copied.site.answer("/").should eq(copied.index(last_good, error))
+              copied.site.answer("/b%20page.html").should eq(copied.second_page(last_good, error))
+              (copied.builds - builds).should eq(broken ? 2 : 0)
             end
           end
           visits.should eq(1944)
@@ -572,7 +631,8 @@ module Shards::Commands
           copied = CopiedSite.new
           site = copied.new_site(UnlistedSite)
           copied.set("src/a.cr", "fine")
-          last_good = site.answer("/").body
+          site.answer("/").should eq(copied.index(copied.read_files))
+          last_good = copied.read_files
           step = 0_u32
           passing = ->(name : String) do
             file = File.join(copied.project, name)
@@ -585,43 +645,41 @@ module Shards::Commands
             File.symlink?(path) ? File.delete(path) : Dir.exists?(path) ? Dir.delete(path) : make.call(path)
           end
           moves = {
-            "nothing"                                     => -> { },
-            "a text is changed"                           => change,
-            "the code is broken or repaired"              => -> { copied.set("src/a.cr", File.read(File.join(copied.project, "src/a.cr")) == "fine" ? "broken" : "fine") },
-            "a save is undone during a build"             => -> { change.call; passing.call("README.md") },
-            "a source comes and goes during a build"      => -> { change.call; passing.call("src/b.cr") },
-            "an agent file comes and goes during a build" => -> { change.call; passing.call(".mcp.json") },
-            "the build stops half way"                    => -> { change.call; copied.while_building = -> { copied.while_building = -> { }; raise IO::Error.new("half") } },
-            "the list of files cannot be read"            => -> { change.call; site.listing_fails = true },
-            "an empty folder is added or removed"         => -> { toggle.call(File.join(copied.project, "src/empty"), ->(path : String) { Dir.mkdir(path) }) },
+            "nothing"                                => -> { },
+            "a text is changed"                      => change,
+            "the code is broken or repaired"         => -> { copied.set("src/a.cr", File.read(File.join(copied.project, "src/a.cr")) == "fine" ? "broken" : "fine") },
+            "a save is undone during a build"        => -> { change.call; passing.call("README.md") },
+            "a source comes and goes during a build" => -> { change.call; passing.call("src/b.cr") },
+            "the build stops half way"               => -> { change.call; copied.while_building = -> { copied.while_building = -> { }; raise IO::Error.new("half") } },
+            "the list of files cannot be read"       => -> { change.call; site.fault = ->(_folder : String) { raise IO::Error.new("no list") } },
+            "an empty folder is added or removed"    => -> { toggle.call(File.join(copied.project, "src/empty"), ->(path : String) { Dir.mkdir(path) }) },
           } of String => Proc(Nil)
           {% unless flag?(:win32) %}
             moves["a link is added or removed"] = -> { toggle.call(File.join(copied.project, "src/alias"), ->(path : String) { File.symlink("a.cr", path) }) }
           {% end %}
 
           started = Time.utc
-          row = rows_of_three(moves.size)
+          row = rows_of_three(moves.size.to_u8)
           row.each do |number|
             step += 1
             name = moves.keys[number]
             moves[name].call
             broken = File.read(File.join(copied.project, "src/a.cr")) == "broken"
-            opened = {site.answer("/").body, site.answer("/").body}
-            site.listing_fails = false # a broken build is not listed
+            fault = {"the build stops half way" => "half", "the list of files cannot be read" => "no list"}[name]?
 
-            fails_once = name.in?("the build stops half way", "the list of files cannot be read")
-            opened.each_with_index do |body, index|
-              if broken || (fails_once && index == 0)
-                fail "after #{name}: no warning" unless body.includes?(%(role="alert"))
-                fail "after #{name}: another page than the last good one" unless body.ends_with?(last_good.lchop(%(<body><div class="main-content">)))
-              elsif index == 1 || !name.ends_with?("during a build")
-                fail "after #{name}: #{body} is not #{copied.page}" unless body == copied.page
-              end
-              last_good = body unless body.includes?(%(role="alert"))
+            {broken ? ERROR : fault, broken ? ERROR : nil}.each_with_index do |error, index|
+              answer = site.answer("/")
+              site.fault = nil # a broken build is not listed
+              # An answer without a warning shows what its build read. That is
+              # the present project, except when it changed meanwhile.
+              last_good = copied.read_files unless error
+              fail "after #{name}: #{answer}" unless answer == copied.index(last_good, error)
+              next if error || (index.zero? && name.ends_with?("during a build"))
+              fail "after #{name}: #{last_good} is not the project" unless last_good == copied.present_files
             end
 
             builds = copied.builds
-            site.answer("/")
+            site.answer("/").should eq(copied.index(last_good, broken ? ERROR : nil))
             (copied.builds - builds).should eq(broken ? 1 : 0)
           end
           row.size.should eq(moves.size ** 3 + 2)
@@ -639,6 +697,25 @@ module Shards::Commands
         copied.site.close
         Dir.exists?(copied.folder).should be_false
       end
+
+      {% unless flag?(:win32) %}
+        it "names the folder when it cannot be removed" do
+          copied = CopiedSite.new
+          copied.site.answer("/")
+          css = File.join(copied.folder, "site0", "css")
+          File.chmod(css, 0o500)
+
+          ::Log.capture("shards") do |logs|
+            copied.site.close
+            logs.check(:warn, /\A#{Regex.escape(copied.folder)} could not be removed \(.*Permission denied\)\. Remove it by hand\.\z/)
+          end
+          File.chmod(css, 0o700)
+          copied.site.close
+          Dir.exists?(copied.folder).should be_false
+        ensure
+          File.chmod(css, 0o700) if css && Dir.exists?(css)
+        end
+      {% end %}
 
       it "waits for the build that is running" do
         copied = CopiedSite.new

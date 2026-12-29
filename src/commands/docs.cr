@@ -19,6 +19,18 @@ module Shards
     class Docs < Command
       alias AgentFileEntry = NamedTuple(source: String, output: String, category: String, title: String)
 
+      # The project's agent files: path from the project's folder, path below
+      # `agent-files/` of the site, and category. A folder stands for the files
+      # below it.
+      AGENT_FILES = {
+        {".claude/CLAUDE.md", "claude/CLAUDE.md", "context"},
+        {".claude/agents", "claude/agents", "agent"},
+        {".claude/skills", "claude/skills", "skill"},
+        {".claude/commands", "claude/commands", "command"},
+        {".claude/settings.json", "claude/settings.json", "settings"},
+        {".mcp.json", "mcp.json", "mcp_config"},
+      }
+
       CSS_VARIABLES = <<-CSS
       :root {
         /* Sidebar */
@@ -360,8 +372,8 @@ module Shards
         folder = File.tempname("minecart-docs", nil)
         Dir.mkdir(folder, 0o700)
         compiler = Compiler.new(File.join(folder, "messages"))
-        site = ServedSite.new(path, options.crystal_args, folder) do |output_dir|
-          compiler.run(crystal_docs(options.crystal_args + ["--output=#{Process.quote(output_dir)}"]))
+        site = ServedSite.new(path, options.watched, folder) do |output_dir|
+          compiler.run(Shards.crystal_bin, ["docs"] + options.crystal_args + ["--output=#{output_dir}"])
           finish_site(output_dir, options)
         end
         Server.new(site, compiler, options.port, output).run
@@ -371,15 +383,11 @@ module Shards
 
       private def run_crystal_docs(crystal_args : Array(String)) : Bool
         Process.run(
-          crystal_docs(crystal_args),
+          (["#{Shards.crystal_bin} docs"] + crystal_args).join(' '),
           shell: true,
           output: Process::Redirect::Inherit,
           error: Process::Redirect::Inherit
         ).success?
-      end
-
-      private def crystal_docs(crystal_args : Array(String)) : String
-        (["#{Shards.crystal_bin} docs"] + crystal_args).join(' ')
       end
 
       # Turns the output of `crystal docs` in *output_dir* into the finished site.
@@ -524,12 +532,14 @@ module Shards
         agent_output_dir = File.join(output_dir, "agent-files")
         entries = [] of AgentFileEntry
 
-        copy_agent_path(entries, File.join(path, ".claude", "CLAUDE.md"), agent_output_dir, "claude/CLAUDE.md", "context")
-        copy_agent_tree(entries, File.join(path, ".claude", "agents"), agent_output_dir, "claude/agents", "agent")
-        copy_agent_tree(entries, File.join(path, ".claude", "skills"), agent_output_dir, "claude/skills", "skill")
-        copy_agent_tree(entries, File.join(path, ".claude", "commands"), agent_output_dir, "claude/commands", "command")
-        copy_agent_path(entries, File.join(path, ".claude", "settings.json"), agent_output_dir, "claude/settings.json", "settings")
-        copy_agent_path(entries, File.join(path, ".mcp.json"), agent_output_dir, "mcp.json", "mcp_config")
+        AGENT_FILES.each do |name, destination, category|
+          source = File.join(path, name)
+          if Dir.exists?(source)
+            copy_agent_tree(entries, source, agent_output_dir, destination, category)
+          else
+            copy_agent_path(entries, source, agent_output_dir, destination, category)
+          end
+        end
 
         if entries.empty?
           Log.info { "No agent resource files found to publish" }
