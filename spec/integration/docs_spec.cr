@@ -163,6 +163,20 @@ describe "docs" do
       end
     end
 
+    it "is the same when the command is called as a method" do
+      Dir.cd(application_path) do
+        write_garage
+        write "docs-theme/style.css", ":root { --sidebar-bg: #0b1f33; }\n"
+        write ".claude/agents/clerk.md", "# Clerk\n"
+        run "shards docs --output built"
+        Shards::Commands::Docs.run(Dir.current, ["--output", "called"])
+
+        called = site_files("called")
+        called.keys.should contain("agent-files/claude/agents/clerk.md")
+        called.should eq(site_files("built"))
+      end
+    end
+
     it "prints its own help without building" do
       Dir.cd(application_path) do
         {"shards docs --help", "shards docs -h", "shards docs --serve --help"}.each do |command|
