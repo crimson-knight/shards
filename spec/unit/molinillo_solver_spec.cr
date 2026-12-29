@@ -287,7 +287,9 @@ module Shards
         spec = Shards::Spec.from_yaml("name: test\nversion: 1.0.0\n")
         spec.dependencies << Dependency.new("web", web, requirement)
         spec.development_dependencies << Dependency.new("web", web, version_req("~> 1.1"))
-        MolinilloSolver.new(spec).solve.map { |package| {package.name, package.version.value} }.sort!.should eq([{"pg", "1.0.0"}, {"web", "1.1.0"}])
+        solver = MolinilloSolver.new(spec)
+        solver.prepare(development: true)
+        solver.solve.map { |package| {package.name, package.version.value} }.sort!.should eq([{"pg", "1.0.0"}, {"web", "1.1.0"}])
         web.list_of_requests.should eq([requirement, version_req("~> 1.1"), version("1.1.0")])
         web.overlaps?.should be_false
       end

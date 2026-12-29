@@ -448,7 +448,9 @@ module Shards
         Dir.mkdir_p(File.dirname(blocked))
         File.write(blocked, "")
         begin
-          reason = "no lock on #{library.local_path}.lock: Unable to create directory: '#{blocked.inspect_unquoted}'"
+          # Each system says in its own words that a file stands there.
+          words_of_the_system = expect_raises(File::Error) { Dir.mkdir(blocked) }.message
+          reason = "no lock on #{library.local_path}.lock: #{words_of_the_system}"
           error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.1.0")) }
           error.message.should eq(%(Could not write the repository cache for "library": #{reason}))
         ensure
