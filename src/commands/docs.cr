@@ -2,6 +2,7 @@ require "json"
 require "file_utils"
 require "./command"
 require "../helpers"
+require "./docs/*"
 
 module Shards
   module Commands
@@ -194,39 +195,6 @@ module Shards
       .docs-resource-bar .resource-btn:hover {
         border-color: var(--accent-secondary, #624288);
       }
-      .ashard-story {
-        margin: 0 0 18px;
-        padding: 16px 18px;
-        border: 1px solid rgba(98, 66, 136, 0.16);
-        border-radius: 14px;
-        background:
-          linear-gradient(135deg, rgba(238, 231, 248, 0.95), rgba(248, 244, 253, 0.95)),
-          radial-gradient(circle at top right, rgba(98, 66, 136, 0.12), transparent 42%);
-        box-shadow: 0 18px 40px rgba(71, 38, 110, 0.08);
-      }
-      .ashard-story h2 {
-        margin: 0 0 10px;
-        padding: 0;
-        border: 0;
-      }
-      .ashard-story p {
-        margin: 0 0 10px;
-      }
-      .ashard-story p:last-child {
-        margin-bottom: 0;
-      }
-      .ashard-story code {
-        font-size: .95em;
-      }
-      @media (prefers-color-scheme: dark) {
-        .ashard-story {
-          border-color: rgba(176, 146, 212, 0.22);
-          background:
-            linear-gradient(135deg, rgba(42, 31, 58, 0.95), rgba(28, 24, 36, 0.96)),
-            radial-gradient(circle at top right, rgba(176, 146, 212, 0.15), transparent 42%);
-          box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-        }
-      }
       CSS
 
       AI_BUTTONS_JS = <<-'JS'
@@ -240,11 +208,19 @@ module Shards
           var text = '';
           if (title) text += '# ' + title.textContent.trim() + '\n\n';
 
-          var sections = content.querySelectorAll('h2, p, pre, dl, .entry-detail');
+          var sections = content.querySelectorAll('h2, p, pre, table, dl, .entry-detail');
           sections.forEach(function(el) {
             if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
             else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
             else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+            else if (el.tagName === 'TABLE') {
+              Array.from(el.rows).forEach(function(row, index) {
+                var cells = Array.from(row.cells).map(function(cell) { return cell.textContent.trim().replace(/\|/g, '\\|'); });
+                text += '| ' + cells.join(' | ') + ' |\n';
+                if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
+              });
+              text += '\n';
+            }
             else if (el.tagName === 'DL') {
               el.querySelectorAll('dt').forEach(function(dt) {
                 text += '- `' + dt.textContent.trim() + '`\n';
@@ -290,7 +266,7 @@ module Shards
         }
 
         function viewMarkdown() {
-          var mdPath = window.location.pathname.replace(/\.html$/, '.md');
+          var mdPath = window.location.pathname.replace(/\/$/, '/index.html').replace(/\.html$/, '.md');
           if (mdPath === window.location.pathname) mdPath += '.md';
           window.open(mdPath, '_blank');
         }
@@ -393,7 +369,7 @@ module Shards
         # Generate markdown files from HTML
         generate_markdown_files(output_dir)
         inject_resource_links(output_dir)
-        inject_brand_story(output_dir)
+        show_readme_tables(output_dir)
 
         agent_files = [] of AgentFileEntry
         agent_files = copy_agent_files(output_dir) unless skip_agent_files
@@ -412,7 +388,7 @@ module Shards
           # Prepend CSS variables
           str << CSS_VARIABLES
           str << "\n\n"
-          str << original_css
+          str << Docs.use_theme_variables(original_css)
           str << "\n\n"
           str << AI_BUTTONS_CSS
 
@@ -429,7 +405,7 @@ module Shards
       end
 
       private def inject_ai_buttons(output_dir : String)
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           content = File.read(html_path)
 
           # Inject the AI buttons JS before </body>
@@ -441,7 +417,7 @@ module Shards
       end
 
       private def inject_resource_links(output_dir : String)
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           content = File.read(html_path)
           relative_prefix = relative_root_prefix(output_dir, html_path)
           resource_bar = <<-HTML
@@ -466,30 +442,10 @@ module Shards
         end
       end
 
-      private def inject_brand_story(output_dir : String)
-        story = <<-HTML
-        <section class="minecart-story">
-          <h2>Minecart</h2>
-          <p><strong>Minecart</strong> is a drop-in compatible fork of Crystal Shards with additional supply-chain and developer tooling.</p>
-          <p>Minecart was formerly distributed as <code>shards-alpha</code>. The project keeps the upstream Shards workflow and remains compatible with stock <code>shards</code> for dependency management.</p>
-        </section>
-        HTML
-
-        %w[index.html Shards.html toplevel.html].each do |relative_path|
-          html_path = File.join(output_dir, relative_path)
-          next unless File.exists?(html_path)
-
-          content = File.read(html_path)
-          next if content.includes?(story)
-
-          if content.includes?("<div class=\"main-content\">")
-            content = content.sub("<div class=\"main-content\">", "<div class=\"main-content\">\n#{story}\n")
-          elsif content.includes?("</body>")
-            content = content.sub("</body>", "#{story}\n</body>")
-          end
-
-          File.write(html_path, content)
-        end
+      private def show_readme_tables(output_dir : String)
+        html_path = File.join(output_dir, "index.html")
+        return unless File.exists?(html_path)
+        File.write(html_path, ReadmeTables.render(File.read(html_path)))
       end
 
       private def generate_markdown_files(output_dir : String)
@@ -507,7 +463,7 @@ module Shards
         project_name = index["repository_name"]?.try(&.as_s?) || "project"
 
         # Generate markdown for each HTML file from its content
-        Dir.glob(File.join(output_dir, "**", "*.html")).each do |html_path|
+        list_of_files(output_dir, "*.html").each do |html_path|
           # Skip non-type pages
           basename = File.basename(html_path, ".html")
           next if basename == "404"
@@ -522,7 +478,7 @@ module Shards
           generate_type_markdown(program, output_dir, project_name)
         end
 
-        md_count = Dir.glob(File.join(output_dir, "**", "*.md")).size
+        md_count = list_of_files(output_dir, "*.md").size
         Log.info { "Generated #{md_count} markdown files for AI consumption" }
       end
 
@@ -550,7 +506,7 @@ module Shards
       private def copy_agent_tree(entries, source_root : String, output_dir : String, destination_root : String, category : String)
         return unless Dir.exists?(source_root)
 
-        Dir.glob(File.join(source_root, "**", "*")).sort.each do |source|
+        list_of_files(source_root, "*").sort.each do |source|
           next unless File.file?(source)
 
           relative = relative_to(source_root, source)
@@ -645,7 +601,7 @@ module Shards
 
       private def generate_llms_exports(output_dir : String, agent_files)
         project_name = read_project_name(output_dir)
-        markdown_files = Dir.glob(File.join(output_dir, "**", "*.md"))
+        markdown_files = list_of_files(output_dir, "*.md")
           .map { |path| normalize_path(relative_to(output_dir, path)) }
           .reject { |path| path.in?({"llms.txt", "llms-full.txt", "llms.json"}) }
           .sort
@@ -896,6 +852,12 @@ module Shards
         else
           normalized_target
         end
+      end
+
+      # `Dir.glob` reads a backslash as an escape, so the pattern has slashes on
+      # Windows as well.
+      private def list_of_files(folder : String, name : String) : Array(String)
+        Dir.glob(Path[folder].to_posix.join("**", name))
       end
 
       private def normalize_path(path : String) : String
