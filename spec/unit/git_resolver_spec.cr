@@ -248,6 +248,23 @@ module Shards
       end
     end
 
+    describe "a cache folder that cannot be created" do
+      it "names the library and the folder instead of blaming the server" do
+        library = resolver("library")
+        Shards::Helpers.rm_rf(File.dirname(library.local_path))
+        blocked = File.dirname(library.local_path)
+        Dir.mkdir_p(File.dirname(blocked))
+        File.write(blocked, "")
+        begin
+          expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory: '#{blocked}')) do
+            library.tree_hash_for(version("0.1.0"))
+          end
+        ensure
+          File.delete(blocked)
+        end
+      end
+    end
+
     describe "a cache that another process is adding to" do
       it "waits for shallow.lock and then fetches" do
         library = resolver("library")

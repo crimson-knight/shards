@@ -522,6 +522,8 @@ module Shards
         forget_listing
         @updated_cache = true
       end
+    rescue ex : File::Error
+      raise Error.new("Could not write the repository cache for #{name.inspect}: #{ex.message}")
     end
 
     private def step_for(ref : GitRef?) : GitFetch::Step
@@ -666,7 +668,7 @@ module Shards
 
     private def with_staging_directory(& : String ->) : Nil
       parent = File.dirname(local_path)
-      Dir.mkdir_p(parent)
+      create_folders(parent)
       staging = File.tempname("minecart-mirror", nil, dir: parent)
       Dir.mkdir(staging)
       begin
@@ -674,6 +676,19 @@ module Shards
       ensure
         Shards::Helpers.rm_rf(staging) if Dir.exists?(staging)
       end
+    end
+
+    # `Dir.mkdir_p` fails when another install creates one of the folders at the
+    # same moment, so each folder is made first and looked at second.
+    private def create_folders(path : String) : Nil
+      Dir.mkdir(path)
+    rescue ex : File::Error
+      return if Dir.exists?(path)
+
+      parent = File.dirname(path)
+      raise ex unless ex.is_a?(File::NotFoundError) && parent != path
+      create_folders(parent)
+      create_folders(path)
     end
 
     private def create_repository(path : String) : Nil

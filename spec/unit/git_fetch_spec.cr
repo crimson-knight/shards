@@ -145,7 +145,41 @@ describe Shards::GitFetch do
 
     context "just past the boundary of a whole commit id" do
       it "clones a complete mirror" do
-        Facts.new(:short_commit, :shallow, locked: false, offline: false, refused: false).step.should eq(Fetch::Step::CloneMirror)
+        step = Facts.new(:short_commit, :shallow, locked: false, offline: false, refused: false).step
+        step.should_not eq(Fetch::Step::FetchCommit)
+        step.should eq(Fetch::Step::CloneMirror)
+      end
+    end
+  end
+end
+
+describe Shards::GitFetch::Cache do
+  describe "#complete?" do
+    it "is true for a full mirror" { Fetch::Cache::Mirror.complete?.should be_true }
+
+    context "at the boundary of a mirror that holds the commit" do
+      it "is true as well" { Fetch::Cache::MirrorHolding.complete?.should be_true }
+    end
+
+    context "just past the boundary of a full mirror" do
+      it "is false, whatever a shallow cache holds" do
+        Fetch::Cache.values.reject(&.complete?).should eq([Fetch::Cache::Missing, Fetch::Cache::Shallow, Fetch::Cache::ShallowHolding])
+        Fetch::Cache::ShallowHolding.complete?.should be_false
+      end
+    end
+  end
+
+  describe "#holding?" do
+    it "is true when a mirror has the wanted commit" { Fetch::Cache::MirrorHolding.holding?.should be_true }
+
+    context "at the boundary of a cache with that one commit" do
+      it "is true as well" { Fetch::Cache::ShallowHolding.holding?.should be_true }
+    end
+
+    context "just past the boundary of the wanted commit" do
+      it "is false, for a full mirror too" do
+        Fetch::Cache.values.reject(&.holding?).should eq([Fetch::Cache::Missing, Fetch::Cache::Shallow, Fetch::Cache::Mirror])
+        Fetch::Cache::Mirror.holding?.should be_false
       end
     end
   end

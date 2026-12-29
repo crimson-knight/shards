@@ -124,11 +124,15 @@ describe "minecart without a lock", tags: %w[git] do
         File.delete("shard.lock")
         Shards::Helpers.rm_rf(install_path)
         Shards::Helpers.rm_rf(".shards")
-        {"web", "orm", "noshardyml", "c", "d", "pg", "inprogress"}.each do |shard|
-          run "git clone --quiet --mirror #{Process.quote(git_url(shard))} #{Process.quote(cache_of(shard))}"
+        list_of_sources = %w[web orm noshardyml c d inprogress].map { |shard| {shard, git_url(shard)} }
+        # orm names pg by its path.
+        list_of_sources << {"pg", git_path("pg")}
+        list_of_sources.each do |shard, source|
+          mirror = Shards::GitResolver.new(shard, source).local_path
+          run "git clone --quiet --mirror -- #{Process.quote(source)} #{Process.quote(mirror)}"
         end
         result = minecart command
-        result.list_of_transfers.all?(&.includes?("fetch --all")).should be_true
+        result.list_of_transfers.reject(&.includes?("fetch --all")).should be_empty
         File.read("shard.lock").should eq(small)
       end
     end
