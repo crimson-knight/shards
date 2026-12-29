@@ -113,6 +113,186 @@ module Shards
       end
     end
 
+    # Without a lock, on an empty cache (see also `git_fetch_spec.cr`).
+    describe "#versions_for" do
+      it "lists every matching release and leaves the cache empty" do
+        library = resolver("library")
+        library.versions_for(version_req("~> 0.1.0")).should eq(versions(["0.1.0", "0.1.1", "0.1.2"]))
+        library.spec(version("0.1.1")).original_version.should eq(version("0.1.1"))
+        Dir.exists?(library.local_path).should be_false
+      end
+
+      it "reads annotated tags, equal tags and releases without a shard.yml together" do
+        create_git_repository "mixed"
+        create_git_release "mixed", "0.1.0", false
+        create_git_version_commit "mixed", "0.2.0"
+        Dir.cd(git_path("mixed")) { run "git tag --no-sign -a -m annotated v0.2.0" }
+        create_git_tag "mixed", "v0.2.1"
+        mixed = resolver("mixed")
+        mixed.versions_for(Any).should eq(versions(["0.1.0", "0.2.0", "0.2.1"]))
+        mixed.read_spec(version("0.1.0")).should be_nil
+        mixed.spec(version("0.2.0")).original_version.should eq(version("0.2.0"))
+        mixed.spec(version("0.2.1")).original_version.should eq(version("0.2.0"))
+        Dir.exists?(mixed.local_path).should be_false
+      end
+
+      context "at the boundary of a single candidate" do
+        it "fetches that release whole when its spec is read" do
+          library = resolver("library")
+          library.versions_for(version_req("~> 0.2.0")).should eq(versions(["0.2.0"]))
+          library.spec(version("0.2.0")).original_version.should eq(version("0.2.0"))
+          File.read(File.join(library.local_path, "shallow")).strip.should eq(git_commits("library").first)
+        end
+      end
+
+      context "just past the boundary of the released versions" do
+        it "returns nothing for a version that was never released" do
+          resolver("library").versions_for(version_req("~> 0.3.0")).should be_empty
+        end
+      end
+    end
+
+    describe "#prefetch" do
+      it "fetches the only candidate whole, so that solving needs no server" do
+        library = resolver("library")
+        library.prefetch(branch("master"))
+        library.commit_sha1_at(branch("master")).should eq(git_commits("library").first)
+      end
+
+      context "at the boundary of several candidates" do
+        it "reads their specs and leaves the cache empty" do
+          library = resolver("library")
+          library.prefetch(Any)
+          File.rename(git_path("library"), git_path("gone"))
+          library.spec(version("0.0.1")).original_version.should eq(version("0.0.1"))
+          Dir.exists?(library.local_path).should be_false
+        end
+      end
+
+      context "just past the boundary of --local" do
+        it "leaves a missing cache to the step that reads it" do
+          Shards.local = true
+          begin
+            library = resolver("library")
+            library.prefetch(Any)
+            expect_raises(Error, %(Missing repository cache for "library". Please run without --local to fetch it.)) { library.available_releases }
+          ensure
+            Shards.local = false
+          end
+        end
+      end
+    end
+
+    describe "#latest_version_for_ref" do
+      it "names the version and the commit of the default branch" do
+        tip = git_commits("library").first
+        resolver("library").latest_version_for_ref(nil).should eq(version("0.2.0+git.commit.#{tip}"))
+      end
+
+      context "at the boundary of the tip of a branch" do
+        it "fetches the tip alone and follows the branch when it moves" do
+          resolver("library").latest_version_for_ref(branch("master"))
+          create_git_release "library", "0.3.0"
+          library = resolver("library")
+          tip = git_commits("library").first
+          library.latest_version_for_ref(branch("master")).should eq(version("0.3.0+git.commit.#{tip}"))
+          library.commit_sha1_at(branch("master")).should eq(tip)
+        end
+      end
+
+      context "just past the boundary of the listed refs" do
+        it "names a branch and a commit that the server lacks" do
+          source = git_url("library")
+          expect_raises(Error, %(Could not find branch gone for shard "library" in the repository #{source})) do
+            resolver("library").latest_version_for_ref(branch("gone"))
+          end
+          expect_raises(Error, %(Could not find commit #{"0" * 40} for shard "library" in the repository #{source})) do
+            resolver("library").latest_version_for_ref(commit("0" * 40))
+          end
+        end
+
+        it "names a branch that the server removed, though the cache still has it" do
+          checkout_new_git_branch "library", "short-lived"
+          resolver("library").latest_version_for_ref(branch("short-lived"))
+          checkout_git_branch "library", "master"
+          Dir.cd(git_path("library")) { run "git branch -D short-lived" }
+          expect_raises(Error, %(Could not find branch short-lived for shard "library" in the repository #{git_url("library")})) do
+            resolver("library").latest_version_for_ref(branch("short-lived"))
+          end
+        end
+      end
+    end
+
+    describe "#tree_hash_for" do
+      it "fetches the release and reads its tree" do
+        library = resolver("library")
+        expected = Dir.cd(git_path("library")) { run("git rev-parse v0.1.0^{tree}").strip }
+        library.tree_hash_for(version("0.1.0")).should eq(expected)
+      end
+
+      context "at the boundary of a second commit in the same cache" do
+        it "adds it beside the first" do
+          library = resolver("library")
+          library.tree_hash_for(version("0.1.0"))
+          library.tree_hash_for(version("0.2.0"))
+          File.read(File.join(library.local_path, "shallow")).lines.size.should eq(2)
+        end
+      end
+
+      context "just past the boundary of the released versions" do
+        it "names the missing tag" do
+          expect_raises(Error, %(Could not find tag v9.9.9 for shard "library" in the repository #{git_url("library")})) do
+            resolver("library").tree_hash_for(version("9.9.9"))
+          end
+        end
+      end
+    end
+
+    describe "a cache that another process is adding to" do
+      it "waits for shallow.lock and then fetches" do
+        library = resolver("library")
+        library.tree_hash_for(version("0.1.0"))
+        lock = File.join(library.local_path, "shallow.lock")
+        File.write(lock, "")
+        spawn do
+          sleep 600.milliseconds
+          File.delete(lock)
+        end
+        library.tree_hash_for(version("0.2.0"))
+        File.exists?(File.join(library.local_path, "shallow")).should be_true
+      end
+
+      it "takes a full mirror when the lock stays, as after a crash" do
+        library = resolver("library")
+        library.tree_hash_for(version("0.1.0"))
+        File.write(File.join(library.local_path, "shallow.lock"), "")
+        previous = GitResolver.shallow_lock_pause
+        GitResolver.shallow_lock_pause = 0.seconds
+        begin
+          library.tree_hash_for(version("0.2.0"))
+        ensure
+          GitResolver.shallow_lock_pause = previous
+        end
+        Dir.cd(library.local_path) { run("git rev-parse --is-shallow-repository").strip.should eq("false") }
+      end
+    end
+
+    describe GitCommitRef do
+      it "#full? needs exactly 40 lowercase digits" do
+        commit("a" * 40).full?.should be_true
+      end
+
+      context "at the boundary of 40 digits" do
+        it "#full? accepts them" { commit("0123456789" * 4).full?.should be_true }
+      end
+
+      context "just past the boundary of 40 digits" do
+        it "#full? refuses 39, 41 and other letters" do
+          {"a" * 39, "a" * 41, "A" * 40, "g" * 40, "#{"a" * 40}\n"}.each { |id| commit(id).full?.should be_false }
+        end
+      end
+    end
+
     it "normalizes github bitbucket gitlab sources" do
       # deal with case insensitive paths
       GitResolver.normalize_key_source("github", "repo/path").should eq({"git", "https://github.com/repo/path.git"})

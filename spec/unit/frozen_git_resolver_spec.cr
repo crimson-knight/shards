@@ -4,6 +4,13 @@ private def pin_source : Shards::GitResolver
   Shards::GitResolver.new("pin", git_url(:pin))
 end
 
+# A resolver whose cache is a complete mirror, as earlier versions left it.
+private def mirrored_source : Shards::GitResolver
+  source = pin_source
+  run "git clone --quiet --mirror #{Process.quote(git_url(:pin))} #{Process.quote(source.local_path)}"
+  source
+end
+
 private def first_pin : Shards::Version
   version("0.1.0+git.commit.#{git_commits(:pin)[1]}")
 end
@@ -187,7 +194,7 @@ describe Shards::GitResolver, tags: %w[git] do
 
   describe "#update_local_cache" do
     it "keeps a complete mirror intact for an unchanged tag and refreshes only the moved tag" do
-      source = pin_source
+      source = mirrored_source
       source.update_local_cache
       release = version("0.1.0")
       source.use_locked_version(release)
@@ -204,7 +211,7 @@ describe Shards::GitResolver, tags: %w[git] do
     end
 
     it "adds the missing pin with its history to a full mirror, which stays complete through update" do
-      source = pin_source
+      source = mirrored_source
       source.update_local_cache
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       shallow = File.join(source.local_path, "shallow")

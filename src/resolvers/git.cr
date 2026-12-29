@@ -1,5 +1,6 @@
 require "uri"
 require "./resolver"
+require "./git_fetch"
 require "../versions"
 require "../logger"
 require "../helpers"
@@ -55,6 +56,11 @@ module Shards
     def initialize(@commit : String)
     end
 
+    # Whether all 40 digits are given, so a server can be asked for the commit.
+    def full? : Bool
+      @commit.matches?(/\A[0-9a-f]{40}\z/)
+    end
+
     def =~(other : GitCommitRef)
       commit.starts_with?(other.commit) || other.commit.starts_with?(commit)
     end
@@ -98,6 +104,24 @@ module Shards
 
     @origin_url : String?
     @locked_version : Version?
+
+    # The server's refs and their object ids, once listed in this run. Until
+    # then, and with a complete mirror, the cache answers.
+    @listed_refs : Hash(String, String)?
+
+    # `shard.yml` of each candidate release that was read without its other
+    # files; nil for a release that has none.
+    @manifests_by_version = {} of Version => String?
+
+    # Whether only a full mirror will do in this run: the server turned down a
+    # small fetch, or the lock names an abbreviated commit.
+    @small_fetch_refused = false
+
+    # Another process that adds a commit to the same shallow cache holds Git's
+    # `shallow.lock` for the length of its download. A lock that stays for a
+    # minute was left by a crash; the full mirror then replaces that cache.
+    SHALLOW_LOCK_TRIES = 120_u8
+    class_property shallow_lock_pause : Time::Span = 500.milliseconds
 
     def self.key
       "git"
@@ -155,20 +179,24 @@ module Shards
     end
 
     def read_spec(version : Version) : String?
-      update_local_cache
+      return @manifests_by_version[version] if @manifests_by_version.has_key?(version)
+
       ref = git_ref(version)
+      cache_files_of(ref)
 
       if file_exists?(ref, SPEC_FILENAME)
         capture("git show --end-of-options #{Process.quote("#{ref.to_git_ref}:#{SPEC_FILENAME}")} --")
       else
-        Log.debug { "Missing \"#{SPEC_FILENAME}\" for #{name.inspect} at #{ref}" }
+        report_missing_spec(ref)
         nil
       end
     end
 
-    private def spec_at_ref(ref : GitRef, commit) : Spec
-      update_local_cache
+    private def report_missing_spec(ref : GitRef) : Nil
+      Log.debug { "Missing \"#{SPEC_FILENAME}\" for #{name.inspect} at #{ref}" }
+    end
 
+    private def spec_at_ref(ref : GitRef, commit) : Spec
       unless file_exists?(ref, SPEC_FILENAME)
         raise Error.new "No #{SPEC_FILENAME} was found for shard #{name.inspect} at commit #{commit}"
       end
@@ -192,16 +220,20 @@ module Shards
     end
 
     def latest_version_for_ref(ref : GitRef?) : Version
-      update_local_cache
       ref ||= GitHeadRef.new
+      cache_files_of(ref)
       begin
         commit = commit_sha1_at(ref)
       rescue Error
-        raise Error.new "Could not find #{ref.full_info} for shard #{name.inspect} in the repository #{source}"
+        raise ref_not_found(ref)
       end
 
       spec = spec_at_ref(ref, commit)
       Version.new "#{spec.version.value}+git.commit.#{commit}"
+    end
+
+    private def ref_not_found(ref : GitRef) : Error
+      Error.new "Could not find #{ref.full_info} for shard #{name.inspect} in the repository #{source}"
     end
 
     def matches_ref?(ref : GitRef, version : Version)
@@ -218,9 +250,13 @@ module Shards
     end
 
     protected def versions_from_tags
-      capture("git tag --list #{GitResolver.git_column_never}")
-        .lines
-        .compact_map { |tag| Version.new($1) if tag =~ VERSION_TAG }
+      list_of_tags =
+        if listed = @listed_refs
+          listed.keys.compact_map(&.lchop?("refs/tags/"))
+        else
+          capture("git tag --list #{GitResolver.git_column_never}").lines
+        end
+      list_of_tags.compact_map { |tag| Version.new($1) if tag =~ VERSION_TAG }
     end
 
     # Writes *version*'s files to *install_path* from the tree store: as one
@@ -316,7 +352,7 @@ module Shards
     end
 
     def tree_hash_for(version : Version) : String
-      update_local_cache
+      cache_files_of(git_ref(version))
       git_version = parse_git_version(version)
       commit = git_version.commit || commit_sha1_at(git_ref(version))
       capture("git rev-parse --verify --end-of-options #{Process.quote("#{commit}^{tree}")} --").strip
@@ -393,7 +429,11 @@ module Shards
       if version.value.matches?(VERSION_REFERENCE)
         @locked_version = version
       elsif match = version.value.match(VERSION_AT_GIT_COMMIT)
-        @locked_version = version if match[2].bytesize == 40
+        if match[2].bytesize == 40
+          @locked_version = version
+        else
+          @small_fetch_refused = true
+        end
       end
 
       Proc(Nil).new do
@@ -406,96 +446,327 @@ module Shards
     private def invalidate_cache_state : Nil
       @origin_url = nil
       @updated_cache = false
+      @small_fetch_refused = false
+      forget_listing
+    end
+
+    private def forget_listing : Nil
+      @listed_refs = nil
+      @manifests_by_version.clear
     end
 
     # Returns the locked candidate without looking up a branch tip or tags
-    # that a single-commit cache intentionally lacks.
+    # that a single-commit cache intentionally lacks. Without a lock, the
+    # `shard.yml` files of several candidate releases are fetched together; a
+    # single candidate is fetched whole once its `shard.yml` is read.
     def versions_for(req : Requirement) : Array(Version)
-      return super unless locked = @locked_version
-
-      unless Dependency.new(name, self, req).matches?(locked)
-        raise LockConflict.new("#{name} requirements changed")
+      if locked = @locked_version
+        unless Dependency.new(name, self, req).matches?(locked)
+          raise LockConflict.new("#{name} requirements changed")
+        end
+        return [locked]
       end
-      [locked]
+
+      list_of_versions = super
+      if @listed_refs && list_of_versions.size > 1
+        fetch_manifests(list_of_versions.reject { |version| @manifests_by_version.has_key?(version) })
+      end
+      list_of_versions
     end
 
+    # Fetches what choosing a version for *req* reads, so the solver can do it
+    # for several libraries at the same time.
+    def prefetch(req : Requirement) : Nil
+      return update_local_cache if @locked_version || Shards.local?
+
+      list_of_versions = versions_for(req)
+      read_spec(list_of_versions.first) if list_of_versions.size == 1
+    end
+
+    # Makes sure that the versions to choose from are known: the locked one,
+    # those of a complete mirror, or else those the server lists.
     def update_local_cache
       if locked = @locked_version
-        return if @updated_cache
-        cache_locked_commit(locked)
+        prepare_cache(git_ref(locked))
         @updated_cache = true
-        return
-      end
-
-      if cloned_repository? && origin_changed?
-        delete_repository
-        @updated_cache = false
-      end
-
-      return if Shards.local? || @updated_cache
-      Log.info { "Fetching #{git_url}" }
-
-      if cloned_repository?
-        refresh_mirror
       else
-        mirror_repository
+        prepare_cache(nil)
       end
-
-      @updated_cache = true
     end
 
-    private def cache_locked_commit(version : Version) : Nil
-      ref = git_ref(version)
-      target = ref.to_git_ref
-      cached = false
-      if cloned_repository?
-        if locked_origin_matches?
-          cached = Process.run("git", ["cat-file", "-e", "--", "#{target}^{commit}"], chdir: local_path).success?
-          return if cached && (Shards.local? || ref.is_a?(GitCommitRef))
-        elsif !Shards.local?
-          delete_repository
-        end
-      end
+    # Makes sure that the cache holds the files of *ref*, or those of the
+    # locked version.
+    private def cache_files_of(ref : GitRef) : Nil
+      @locked_version ? update_local_cache : prepare_cache(ref)
+    end
 
-      if Shards.local?
+    # Carries out the step `GitFetch` decides on for *ref*, or for the list of
+    # refs when *ref* is nil.
+    private def prepare_cache(ref : GitRef?) : Nil
+      return if @updated_cache
+
+      step = step_for(ref)
+      case step
+      in .use_cache?
+      in .report_missing_cache?
         @origin_url = nil
         raise Error.new("Missing repository cache for #{name.inspect}. Please run without --local to fetch it.")
+      in .list_refs?
+        listed_refs
+      in .compare_tag?, .fetch_commit?, .fetch_commit_with_history?
+        # `GitFetch` decides on these steps only for a ref.
+        fetch_files_of(ref, step) if ref
+      in .refresh_mirror?, .clone_mirror?
+        Log.info { "Fetching #{git_url}" }
+        step.refresh_mirror? ? fetch_repository : replace_with_mirror
+        forget_listing
+        @updated_cache = true
       end
-
-      Log.info { "Fetching #{git_url}" }
-      unless cloned_repository?
-        run_in_folder "git init --bare --quiet --template= -- #{Process.quote(local_path)}"
-        run "git config core.askPass true"
-        run "git config -- remote.origin.url #{Process.quote(git_url)}"
-      end
-
-      fetch_locked_ref(target, ref.is_a?(GitTagRef), cached)
     end
 
-    private def fetch_locked_ref(target : String, tag : Bool, cached : Bool) : Nil
-      # A complete mirror stays complete: a pin missing from it is fetched with
-      # its history, so a later `update` or lockless install still refreshes it
-      # in place instead of cloning it again. Any other cache fetches the pin
-      # alone.
-      depth = valid_repository? ? "" : "--depth 1 "
-      if tag
-        # Repeating a depth-one fetch can resend an annotated tag and turn
-        # a complete mirror shallow. Compare the tag objects before fetching.
-        if cached
-          current = capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp
-          remote = capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp
-          return if remote == "#{current}\t#{target}"
-        end
-        run "git fetch --quiet --no-tags #{depth}--force -- origin #{Process.quote("#{target}:#{target}")}"
-      else
-        # Keep every pin reachable across lock changes and Git garbage collection.
-        run "git fetch --quiet --no-tags #{depth}-- origin #{Process.quote("#{target}:refs/minecart/#{target}")}"
+    private def step_for(ref : GitRef?) : GitFetch::Step
+      locked = !@locked_version.nil?
+      if cloned_repository?
+        usable = locked ? locked_origin_matches? : !origin_changed?
+        delete_repository unless usable || (locked && Shards.local?)
       end
-    rescue ex : Error
+
+      cache = GitFetch::Cache::Missing
+      if usable
+        complete = valid_repository?
+        # A mirror without a lock is refreshed first, whatever it holds.
+        if ref && (locked || !(complete || Shards.local? || @small_fetch_refused)) && cached?(ref)
+          cache = complete ? GitFetch::Cache::MirrorHolding : GitFetch::Cache::ShallowHolding
+        else
+          cache = complete ? GitFetch::Cache::Mirror : GitFetch::Cache::Shallow
+        end
+      end
+      GitFetch.new(wanted_by(ref), cache, locked: locked, offline: Shards.local?, refused: @small_fetch_refused).step
+    end
+
+    private def wanted_by(ref : GitRef?) : GitFetch::Wanted
+      case ref
+      when Nil          then GitFetch::Wanted::Refs
+      when GitTagRef    then GitFetch::Wanted::Tag
+      when GitCommitRef then ref.full? ? GitFetch::Wanted::FullCommit : GitFetch::Wanted::ShortCommit
+      else                   GitFetch::Wanted::Branch
+      end
+    end
+
+    # Whether the cache holds the commit of *ref*. Without a lock, a tag or
+    # branch counts only while it is the one the server lists.
+    private def cached?(ref : GitRef) : Bool
+      target = ref.to_git_ref
+      if @locked_version || ref.is_a?(GitCommitRef)
+        return Process.run("git", ["cat-file", "-e", "--", "#{target}^{commit}"], chdir: local_path).success?
+      end
+
+      listed_object = listed_object_of(ref)
+      begin
+        capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp == listed_object
+      rescue Error
+        false
+      end
+    end
+
+    # The server's refs with their object ids. An annotated tag has a second
+    # entry, `refs/tags/NAME^{}`, with the commit it points to.
+    private def listed_refs : Hash(String, String)
+      @listed_refs ||= begin
+        Log.info { "Fetching #{git_url}" }
+        output = nil
+        git_retry(err: "Failed to clone #{git_url}") do
+          output = run_in_folder "git -c core.askPass=true ls-remote -- #{Process.quote(git_url)}", capture: true
+        end
+        output.to_s.lines.to_h do |line|
+          object, _, ref = line.partition('\t')
+          {ref, object}
+        end
+      end
+    end
+
+    private def listed_object_of(ref : GitRef) : String
+      listed_refs[ref.to_git_ref]? || raise ref_not_found(ref)
+    end
+
+    private def fetch_files_of(ref : GitRef, step : GitFetch::Step) : Nil
+      list_of_refspecs = refspecs_of(ref)
+      Log.info { @listed_refs ? "Fetching #{name} #{ref}" : "Fetching #{git_url}" }
+      begin
+        return if step.compare_tag? && !tag_moved?(ref)
+
+        # A complete mirror stays complete: a pin missing from it is fetched
+        # with its history, so a later `update` or lockless install still
+        # refreshes it in place instead of cloning it again. Any other cache
+        # fetches the pin alone.
+        with_history = step.fetch_commit_with_history? || (step.compare_tag? && valid_repository?)
+        list_of_options = ["--quiet", "--no-tags"]
+        list_of_options << "--depth 1" unless with_history
+        list_of_options << "--force" unless ref.is_a?(GitCommitRef)
+        fetch = "git fetch #{list_of_options.join(' ')} -- origin #{list_of_refspecs.map { |refspec| Process.quote(refspec) }.join(' ')}"
+        published = cloned_repository? ? fetch_into(local_path, fetch, ref) : fetch_into_new_cache(fetch, ref)
+      rescue ex : Error
+        return fall_back_to_mirror(ex)
+      end
+      # Another process published this library's cache first.
+      prepare_cache(ref) unless published
+    end
+
+    # Keeps every commit reachable across lock changes and Git garbage
+    # collection, and records the name it was asked for by.
+    private def refspecs_of(ref : GitRef) : Array(String)
+      target = ref.to_git_ref
+      return ["#{target}:refs/minecart/#{target}"] if ref.is_a?(GitCommitRef)
+      return ["#{target}:#{target}"] if @locked_version
+
+      object = listed_object_of(ref)
+      list_of_refspecs = ["#{object}:refs/minecart/#{object}"]
+      list_of_refspecs << "#{object}:#{target}" unless ref.is_a?(GitHeadRef)
+      list_of_refspecs
+    end
+
+    # Repeating a depth-one fetch can resend an annotated tag and turn a
+    # complete mirror shallow, so the tag objects are compared first.
+    private def tag_moved?(ref : GitRef) : Bool
+      target = ref.to_git_ref
+      current = capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp
+      capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp != "#{current}\t#{target}"
+    end
+
+    private def fetch_into(path : String, fetch : String, ref : GitRef) : Bool
+      tries = 0_u8
+      loop do
+        run fetch, path: path
+        break
+      rescue ex : Error
+        tries += 1
+        raise ex unless tries < SHALLOW_LOCK_TRIES && ex.message.to_s.includes?("shallow.lock")
+        sleep GitResolver.shallow_lock_pause
+      end
+      run "git update-ref --no-deref HEAD #{listed_object_of(ref)}", path: path if ref.is_a?(GitHeadRef)
+      true
+    end
+
+    # Builds the cache beside its place and moves it there only once it holds
+    # the commit, so other installs never see it half made. Returns false when
+    # another process put its cache there first.
+    private def fetch_into_new_cache(fetch : String, ref : GitRef) : Bool
+      with_staging_directory do |staging|
+        create_repository(staging)
+        fetch_into(staging, fetch, ref)
+        begin
+          File.rename(staging, local_path)
+        rescue ex : File::Error
+          raise ex unless cloned_repository?
+          return false
+        end
+      end
+      true
+    end
+
+    private def with_staging_directory(& : String ->) : Nil
+      parent = File.dirname(local_path)
+      Dir.mkdir_p(parent)
+      staging = File.tempname("minecart-mirror", nil, dir: parent)
+      Dir.mkdir(staging)
+      begin
+        yield staging
+      ensure
+        Shards::Helpers.rm_rf(staging) if Dir.exists?(staging)
+      end
+    end
+
+    private def create_repository(path : String) : Nil
+      run "git init --bare --quiet --template=", path: path
+      run "git config core.askPass true", path: path
+      run "git config -- remote.origin.url #{Process.quote(git_url)}", path: path
+    end
+
+    private def fall_back_to_mirror(ex : Error) : Nil
       Log.debug { ex }
       host = parse_uri(git_url).host || "localhost"
-      Log.warn { "Could not fetch the locked commit for #{name} from #{host}. Falling back to a full mirror." }
-      refresh_mirror
+      wanted = @locked_version ? "the locked commit" : "only the chosen commit"
+      Log.warn { "Could not fetch #{wanted} for #{name} from #{host}. Falling back to a full mirror." }
+      @small_fetch_refused = true
+      prepare_cache(nil)
+    end
+
+    # Reads `shard.yml` of every version in one go: the commits without any
+    # file, then those files alone. The repository for it is temporary, so the
+    # cache never holds a commit with files missing.
+    private def fetch_manifests(list_of_versions : Array(Version)) : Nil
+      return if list_of_versions.empty?
+
+      directory = File.tempname("minecart-manifests")
+      Dir.mkdir(directory)
+      begin
+        create_repository(directory)
+        read_manifests(list_of_versions, directory)
+      rescue ex : Error
+        fall_back_to_mirror(ex)
+      ensure
+        Shards::Helpers.rm_rf(directory)
+      end
+    end
+
+    private def read_manifests(list_of_versions : Array(Version), directory : String) : Nil
+      list_of_objects = list_of_versions.map { |version| listed_object_of(git_ref(version)) }.uniq!
+      fetch = "fetch --quiet --no-tags --filter=blob:none --stdin"
+      run "git #{fetch} --depth 1 -- origin", path: directory,
+        input: lines_of(list_of_objects.map { |object| "#{object}:refs/minecart/#{object}" })
+
+      commits_by_version = list_of_versions.to_h do |version|
+        ref = git_ref(version)
+        {version, listed_refs["#{ref.to_git_ref}^{}"]? || listed_object_of(ref)}
+      end
+      blobs_by_commit = manifest_blobs(commits_by_version.values.uniq!, directory)
+      list_of_blobs = blobs_by_commit.values.uniq!
+      unless list_of_blobs.empty?
+        # Without negotiation: it would offer the commits whose files are missing.
+        run "git -c fetch.negotiationAlgorithm=noop #{fetch} --no-write-fetch-head --recurse-submodules=no -- origin",
+          path: directory, input: lines_of(list_of_blobs)
+      end
+
+      texts_by_blob = blob_texts(list_of_blobs, directory)
+      commits_by_version.each do |version, commit|
+        blob = blobs_by_commit[commit]?
+        report_missing_spec(git_ref(version)) unless blob
+        @manifests_by_version[version] = blob ? texts_by_blob[blob] : nil
+      end
+    end
+
+    private def lines_of(list_of_lines : Array(String)) : IO::Memory
+      IO::Memory.new(list_of_lines.join { |line| "#{line}\n" })
+    end
+
+    # The object id of `shard.yml` in each commit that has one.
+    private def manifest_blobs(list_of_commits : Array(String), directory : String) : Hash(String, String)
+      blobs_by_commit = {} of String => String
+      commit = ""
+      listing = run("git diff-tree --stdin --root -r --raw --no-abbrev -- #{SPEC_FILENAME}",
+        path: directory, capture: true, input: lines_of(list_of_commits))
+      listing.to_s.each_line do |line|
+        # A commit id, then `:000000 MODE 000... BLOB A<tab>shard.yml` for it.
+        if line.starts_with?(':')
+          facts, _, file = line.partition('\t')
+          blobs_by_commit[commit] = facts.split(' ')[3] if file == SPEC_FILENAME
+        else
+          commit = line
+        end
+      end
+      blobs_by_commit
+    end
+
+    private def blob_texts(list_of_blobs : Array(String), directory : String) : Hash(String, String)
+      batch = IO::Memory.new(run("git cat-file --batch", path: directory, capture: true, input: lines_of(list_of_blobs)).to_s)
+      list_of_blobs.to_h do |blob|
+        # `BLOB blob SIZE`, the text, and a line end.
+        size = batch.gets.to_s.lchop?("#{blob} blob ").try(&.to_u32?)
+        raise Error.new("Failed to read #{SPEC_FILENAME} of #{name.inspect}") unless size
+        text = batch.read_string(size)
+        batch.skip(1)
+        {blob, text}
+      end
     end
 
     # Git applies url.*.insteadOf to ls-remote. A seeded cache must match
@@ -508,30 +779,27 @@ module Shards
       false
     end
 
-    private def refresh_mirror : Nil
-      return fetch_repository if valid_repository?
-
-      # A shallow cache can still serve offline installs while the clone runs.
-      staging = File.tempname("minecart-mirror", nil, dir: File.dirname(local_path))
-      previous = "#{staging}.previous"
-      Dir.mkdir(staging)
-      begin
+    # Clones a complete mirror beside the cache and swaps it in. A shallow
+    # cache can still serve offline installs while the clone runs.
+    private def replace_with_mirror : Nil
+      with_staging_directory do |staging|
+        previous = "#{staging}.previous"
         mirror_repository(staging)
-        File.rename(local_path, previous)
+        File.rename(local_path, previous) if cloned_repository?
         begin
           File.rename(staging, local_path)
         rescue ex : File::Error
-          File.rename(previous, local_path)
-          raise ex
+          File.rename(previous, local_path) if Dir.exists?(previous) && !cloned_repository?
+          raise ex unless cloned_repository? && valid_repository?
+          # Another process put its complete mirror there first.
+        ensure
+          Shards::Helpers.rm_rf(previous) if Dir.exists?(previous) && cloned_repository?
         end
         @origin_url = nil
-        Shards::Helpers.rm_rf(previous)
-      ensure
-        Shards::Helpers.rm_rf(staging) if Dir.exists?(staging)
       end
     end
 
-    private def mirror_repository(destination : String = local_path) : Nil
+    private def mirror_repository(destination : String) : Nil
       # The git-config option core.askPass is set to a command that is to be
       # called when git needs to ask for credentials (for example on a 401
       # response over HTTP). Setting the command to `true` effectively
@@ -638,17 +906,17 @@ module Shards
       run(command, capture: true, path: path) || raise Error.new("Failed to capture Git output")
     end
 
-    private def run(command, path = local_path, capture = false, env : Process::Env = nil)
+    private def run(command, path = local_path, capture = false, env : Process::Env = nil, input : Process::Stdio = Process::Redirect::Close)
       if Shards.local? && !Dir.exists?(path)
         dependency_name = File.basename(path, ".git")
         raise Error.new("Missing repository cache for #{dependency_name.inspect}. Please run without --local to fetch it.")
       end
-      run_in_folder(command, path, capture, env)
+      run_in_folder(command, path, capture, env, input)
     end
 
     # Chdir to a folder and run command.
     # Runs in current folder if `path` is nil.
-    private def run_in_folder(command, path : String? = nil, capture = false, env : Process::Env = nil)
+    private def run_in_folder(command, path : String? = nil, capture = false, env : Process::Env = nil, input : Process::Stdio = Process::Redirect::Close)
       unless GitResolver.has_git_command?
         raise Error.new("Error missing git command line tool. Please install Git first!")
       end
@@ -657,7 +925,7 @@ module Shards
 
       output = capture ? IO::Memory.new : Process::Redirect::Close
       error = IO::Memory.new
-      status = Process.run(command, shell: true, env: env, output: output, error: error, chdir: path)
+      status = Process.run(command, shell: true, env: env, input: input, output: output, error: error, chdir: path)
 
       if status.success?
         output.to_s if capture

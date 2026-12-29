@@ -1,0 +1,228 @@
+require "./spec_helper"
+
+private def cache_of(shard : String) : String
+  Shards::GitResolver.new(shard, git_url(shard)).local_path
+end
+
+private def cached_git(command : String, shard : String) : String
+  run("git -C #{Process.quote(cache_of(shard))} #{command}").strip
+end
+
+private def cached_commits(shard : String) : Array(String)
+  cached_git("cat-file --batch-all-objects --batch-check=#{Process.quote("%(objecttype) %(objectname)")}", shard)
+    .lines.compact_map(&.lchop?("commit ")).sort!
+end
+
+private record Run, output : String, list_of_transfers : Array(String) do
+  # The refspecs that brought a whole commit into the cache.
+  def content_fetches : Array(String)
+    list_of_transfers.select { |line| line.includes?("git fetch") && !line.includes?("--filter") }
+  end
+
+  def fallbacks : Array(String)
+    output.lines.select(&.includes?("full mirror"))
+  end
+end
+
+private def minecart(command : String, env : Hash(String, String) = {} of String => String) : Run
+  trace = File.expand_path("git.trace")
+  File.write(trace, "")
+  output = run "minecart #{command} --no-color", env: env.merge({"GIT_TRACE" => trace})
+  transfers = File.read(trace).lines.select { |line| /built-in: git (-c \S+ )?(clone|fetch|ls-remote) (?!--get-url)/.matches?(line) }
+  Run.new(output, transfers)
+end
+
+# Git's first protocol serves only what the server lists: neither a commit
+# behind a tip nor a single file.
+private REFUSING_SERVER = {
+  "GIT_CONFIG_COUNT"   => "1",
+  "GIT_CONFIG_KEY_0"   => "protocol.version",
+  "GIT_CONFIG_VALUE_0" => "0",
+}
+
+describe "minecart without a lock", tags: %w[git] do
+  it "fetches only the chosen commit of a release, and names the library" do
+    with_shard({dependencies: {web: "~> 1.1"}}) do
+      result = minecart "install"
+      result.output.should contain("I: Fetching #{git_url(:web)}\n")
+      result.output.should contain("I: Fetching web tag v1.2.0\n")
+      result.list_of_transfers.count(&.includes?("ls-remote")).should eq(1)
+      result.content_fetches.size.should eq(1)
+      result.fallbacks.should be_empty
+      cached_commits("web").should eq([git_commits(:web)[2]])
+      assert_installed "web", "1.2.0"
+      assert_locked "web", "1.2.0"
+
+      Shards::Helpers.rm_rf(install_path)
+      File.delete("shard.lock")
+      again = minecart "install"
+      again.content_fetches.should be_empty
+      assert_installed "web", "1.2.0"
+    end
+  end
+
+  it "fetches a whole commit id without listing the server" do
+    chosen = git_commits(:web)[3]
+    with_shard({dependencies: {web: {git: git_url(:web), commit: chosen}}}) do
+      result = minecart "install"
+      result.list_of_transfers.size.should eq(1)
+      result.output.should contain("I: Fetching #{git_url(:web)}\n")
+      cached_commits("web").should eq([chosen])
+      assert_installed "web", "1.1.2", git: chosen
+    end
+  end
+
+  it "fetches one commit for a branch, a tag and the default branch, and repeats it with --local" do
+    create_git_repository "tipped"
+    create_git_version_commit "tipped", "0.1.0"
+    create_git_version_commit "tipped", "0.2.0"
+    chosen = git_commits(:web)[5]
+    dependencies = {
+      pg:     {git: git_url(:pg), branch: "master"},
+      web:    {git: git_url(:web), tag: "v1.1.0"},
+      tipped: {git: git_url(:tipped)},
+    }
+    with_shard({dependencies: dependencies}) do
+      result = minecart "install"
+      result.output.should contain("I: Fetching pg branch master\n")
+      result.output.should contain("I: Fetching web tag v1.1.0\n")
+      result.output.should contain("I: Fetching tipped HEAD\n")
+      result.content_fetches.size.should eq(3)
+      cached_commits("pg").should eq([git_commits(:pg).first])
+      cached_commits("web").should eq([chosen])
+      cached_commits("tipped").should eq([git_commits(:tipped).first])
+      lock = File.read("shard.lock")
+
+      File.delete("shard.lock")
+      Shards::Helpers.rm_rf(install_path)
+      minecart("install --local").list_of_transfers.should be_empty
+      File.read("shard.lock").should eq(lock)
+    end
+  end
+
+  it "applies shard.override.yml and fetches transitive libraries the same way" do
+    override = {dependencies: {awesome: {git: git_url(:forked_awesome), branch: "feature/super"}}}
+    with_shard({dependencies: {awesome: "*"}}, nil, override) do
+      minecart "install"
+      cached_commits("forked_awesome").should eq([git_commits(:forked_awesome, "feature/super").first])
+      cached_commits("d").size.should eq(1)
+      Dir.exists?(cache_of("awesome")).should be_false
+      assert_locked "d"
+    end
+  end
+
+  {"install", "update", "lock"}.each do |command|
+    it "writes the same lock on #{command} as from a full mirror" do
+      manifest = {dependencies: {web: "*", orm: "*", noshardyml: "*", c: "*", inprogress: "*"}}
+      with_shard(manifest) do
+        minecart command
+        cached_git("rev-parse --is-shallow-repository", "web").should eq("true") unless command == "lock"
+        small = File.read("shard.lock")
+
+        File.delete("shard.lock")
+        Shards::Helpers.rm_rf(install_path)
+        Shards::Helpers.rm_rf(".shards")
+        {"web", "orm", "noshardyml", "c", "d", "pg", "inprogress"}.each do |shard|
+          run "git clone --quiet --mirror #{Process.quote(git_url(shard))} #{Process.quote(cache_of(shard))}"
+        end
+        result = minecart command
+        result.list_of_transfers.all?(&.includes?("fetch --all")).should be_true
+        File.read("shard.lock").should eq(small)
+      end
+    end
+  end
+
+  it "fetches a release tag again after the server moved it" do
+    create_git_repository "retagged", "0.1.0"
+    with_shard({dependencies: {retagged: "*"}}) do
+      minecart "install"
+      before = git_commits(:retagged).first
+      create_file "retagged", "src/added.cr", "# added"
+      create_git_commit "retagged", "moved"
+      Dir.cd(git_path(:retagged)) { run "git tag --no-sign --force v0.1.0" }
+      File.delete("shard.lock")
+      Shards::Helpers.rm_rf(install_path)
+
+      minecart("install").content_fetches.size.should eq(1)
+      cached_git("rev-parse v0.1.0", "retagged").should_not eq(before)
+      File.exists?(install_path("retagged", "src", "added.cr")).should be_true
+    end
+  end
+
+  it "warns once and uses a full mirror when the server refuses a commit" do
+    create_git_repository "strict"
+    create_git_version_commit "strict", "0.1.0"
+    create_git_version_commit "strict", "0.2.0"
+    chosen = git_commits(:strict)[1]
+    with_shard({dependencies: {strict: {git: git_url(:strict), commit: chosen}}}) do
+      result = minecart "install", REFUSING_SERVER
+      result.fallbacks.should eq(["W: Could not fetch only the chosen commit for strict from localhost. Falling back to a full mirror."])
+      cached_git("config remote.origin.mirror", "strict").should eq("true")
+      cached_commits("strict").size.should eq(git_commits(:strict).size)
+      assert_installed "strict", "0.1.0", git: chosen
+    end
+  end
+
+  it "warns once and uses a full mirror when the server refuses the shard.yml files" do
+    create_git_repository "filtering", "0.1.0", "0.2.0"
+    Dir.cd(git_path(:filtering)) { run "git config uploadpack.allowFilter true" }
+    with_shard({dependencies: {filtering: "*"}}) do
+      result = minecart "install", REFUSING_SERVER
+      result.fallbacks.should eq(["W: Could not fetch only the chosen commit for filtering from localhost. Falling back to a full mirror."])
+      cached_git("config remote.origin.mirror", "filtering").should eq("true")
+      assert_installed "filtering", "0.2.0"
+    end
+  end
+
+  it "reports an unreachable server without calling it a refusal" do
+    with_shard({dependencies: {web: "*"}}) do
+      ex = expect_raises(FailedCommand) { run "minecart install --no-color", env: {"GIT_ALLOW_PROTOCOL" => "https"} }
+      ex.stdout.should contain("Failed to clone #{git_url(:web)}")
+      ex.stdout.should_not contain("Falling back")
+      Dir.exists?(cache_of("web")).should be_false
+    end
+  end
+
+  it "lets two installs start together on an empty cache" do
+    with_shard({dependencies: {web: "~> 1.1", c: "*"}}) do
+      cache = File.expand_path(".shards")
+      list_of_projects = {"first", "second"}.map do |project|
+        Dir.mkdir(project)
+        File.copy("shard.yml", File.join(project, "shard.yml"))
+        File.expand_path(project)
+      end
+      list_of_installs = list_of_projects.map do |project|
+        output = IO::Memory.new
+        {output, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: {"SHARDS_CACHE_PATH" => cache})}
+      end
+      list_of_installs.each do |output, process|
+        process.wait.success?.should be_true, output.to_s
+        output.to_s.should_not contain("Falling back")
+      end
+      cached_commits("web").should eq([git_commits(:web)[2]])
+      Dir.children(File.dirname(cache_of("web"))).select(&.starts_with?("minecart-mirror")).should be_empty
+    end
+  end
+
+  context "at the boundary of a whole commit id" do
+    it "fetches 40 digits alone" do
+      chosen = git_commits(:web).first
+      with_shard({dependencies: {web: {git: git_url(:web), commit: chosen}}}) do
+        minecart "install"
+        cached_commits("web").should eq([chosen])
+      end
+    end
+  end
+
+  context "just past the boundary of a whole commit id" do
+    it "uses a full mirror for 39 digits" do
+      chosen = git_commits(:web).first
+      with_shard({dependencies: {web: {git: git_url(:web), commit: chosen[0...39]}}}) do
+        result = minecart "install"
+        result.fallbacks.should be_empty
+        cached_git("config remote.origin.mirror", "web").should eq("true")
+        assert_installed "web", "2.1.0", git: chosen
+      end
+    end
+  end
+end

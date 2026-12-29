@@ -376,16 +376,15 @@ describe "Shards::Commands::Install", tags: %w[git] do
   end
 
   {"update", "install"}.each do |command|
-    it "resolves versions with a full mirror on #{command} after a frozen install" do
+    it "adds only the newly chosen commit on #{command} after a frozen install" do
       commit = git_commits(:web)[2]
       with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
         frozen_transfers
         cached_commits.should eq(["commit #{commit}"])
         File.delete("shard.lock") if command == "install"
         run "minecart #{command} --no-color"
-        cached_git("config remote.origin.mirror").should eq("true")
-        cached_git("rev-parse --is-shallow-repository").should eq("false")
-        cached_commits.size.should eq(git_commits(:web).size)
+        cached_git("rev-parse --is-shallow-repository").should eq("true")
+        cached_commits.should eq(["commit #{commit}", "commit #{git_commits(:web).first}"].sort)
         assert_installed "web", "2.1.0"
       end
     end

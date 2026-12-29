@@ -98,7 +98,7 @@ module Shards
       # version (`--frozen`, or a lock that satisfies `shard.yml`), each Git
       # resolver fetches only its locked tag or commit. When that lock turns
       # out not to decide a transitive version, a plain install restores the
-      # resolvers and resolves again with full fetches, as it did before.
+      # resolvers and resolves again without that lock deciding the fetches.
       private def resolve_packages(list_of_restorations : Array(Proc(Nil))) : Array(Package)
         uses_locked_fetch = lockfile? && (Shards.frozen? || lock_satisfies_manifest?)
         begin
@@ -107,7 +107,7 @@ module Shards
           raise ex if Shards.frozen? || !uses_locked_fetch
 
           Log.debug { ex.message }
-          Log.info { "#{LOCK_FILENAME} holds versions that no longer fit together; fetching full history to resolve them again" }
+          Log.info { "#{LOCK_FILENAME} holds versions that no longer fit together; resolving them again" }
           list_of_restorations.reverse_each(&.call)
           list_of_restorations.clear
           solve(list_of_restorations, uses_locked_fetch: false)

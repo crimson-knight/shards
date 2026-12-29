@@ -108,18 +108,36 @@ Existing full mirrors work without migration. Both the configured origin
 (`git config --get remote.origin.url`) and the effective URL
 (`git ls-remote --get-url origin`) must name the locked host and path.
 SSH and credential rewrites for that repository work. A local file URL cannot
-replace a network origin. Abbreviated IDs, `minecart update` and installs
-without a lock still use full mirrors. After a frozen install, a shared resolver
-rechecks the repository before reusing an earlier pin or restoring full history.
+replace a network origin. Abbreviated commit IDs still use full mirrors. After a
+frozen install, a shared resolver rechecks the repository before reusing an
+earlier pin.
 
 The lock satisfies `shard.yml` when every dependency (development ones too,
 unless `--without-development`), with any override in its place, has a lock
 entry from the same source whose version meets the requirement. Otherwise a
-plain install fetches full history and resolves as before. So does one whose
-lock turns out to hold transitive versions that no longer fit together; it says
-so in one line, and `--frozen` refuses that lock as before. A cache that is
-already a complete mirror gets a missing locked revision with its history, so it
-stays complete for the next `minecart update`.
+plain install chooses the versions again. So does one whose lock turns out to
+hold transitive versions that no longer fit together; it says so in one line,
+and `--frozen` refuses that lock as before. A cache that is already a complete
+mirror gets a missing locked revision with its history, so it stays complete for
+the next `minecart update`.
+
+### Installs without a lock
+
+`minecart install` without a lock, `update`, `lock` and `outdated` list the tags
+and branches of each Git server, choose the versions, and fetch only the chosen
+commit of each library. A full 40-digit `commit:` needs no listing. When several
+releases match, Minecart first fetches their `shard.yml` files together, without
+the other files (Git 2.29 or newer; older versions of Git use a full mirror).
+Each library is named when its download starts:
+
+```
+I: Fetching https://github.com/amberframework/beryl.git
+I: Fetching beryl tag v0.2.10
+```
+
+If the server refuses, Minecart warns once and clones a full mirror. A cache that
+is already a complete mirror is updated in place. `--local` chooses from the
+versions the cache holds, which after such an install are the chosen ones.
 
 ## What it adds to shards
 

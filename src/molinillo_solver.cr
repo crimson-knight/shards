@@ -63,7 +63,8 @@ module Shards
           begin
             Log.with_context do
               Log.context.set package: dep.name
-              dep.resolver.update_local_cache if dep.resolver.is_a? GitResolver
+              resolver = dep.resolver
+              resolver.prefetch(dep.requirement) if resolver.is_a?(GitResolver)
             end
             ch.send(nil)
           rescue ex : Exception

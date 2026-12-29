@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- An install without a lock, and `minecart update`, `lock` and `outdated`, download only the chosen commit of each Git library instead of its whole history, and name each library when its download starts. The chosen versions, `shard.lock` and its checksums stay the same. Upgrade: nothing to do; caches that are complete mirrors stay so and are updated in place. A server that refuses to send a single commit gets one warning and a full mirror, as locked installs already did. With `--local` and no lock, only versions already in the cache can be chosen.
+- A new cache is moved into its place only when it is complete, so two installs that start together on an empty cache both succeed, and an interrupted first install leaves the place empty.
+
 ## Minecart 2025.11.25.15 (2026-12-28)
 
 - The Apple Silicon release archive supports macOS 15.0 and newer. Its final link, package checks and first startup of both commands run on macOS 15.
