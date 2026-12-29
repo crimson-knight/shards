@@ -16,6 +16,14 @@ module Shards
     end
   end
 
+  # The server moved a branch or tag of a library between two reads, so the
+  # versions must be chosen again. `MolinilloSolver#solve` does that by itself.
+  class RepositoryChanged < Error
+    def initialize(library_name : String, source : String)
+      super "The repository of #{library_name.inspect} at #{source} changed while Minecart was reading it. Please run the command again."
+    end
+  end
+
   class InvalidLock < Error
     def initialize
       super "Unsupported #{LOCK_FILENAME}. It was likely generated from a newer version of Shards."

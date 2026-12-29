@@ -149,6 +149,40 @@ describe "outdated" do
     end
   end
 
+  describe "#run" do
+    it "compares versions without fetching the files of a newer one" do
+      with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+        run "shards install"
+        stdout = run "shards outdated --no-color"
+        stdout.should contain("  * web (installed: 1.2.0, available: 2.1.0)")
+        stdout.should contain("I: Fetching web HEAD")
+        stdout.should_not contain("Fetching web tag")
+      end
+    end
+
+    context "at the boundary of the newest release" do
+      it "reports nothing and fetches no files of a release either" do
+        with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+          run "shards install"
+          stdout = run "shards outdated --no-color"
+          stdout.should contain("I: Dependencies are up to date!")
+          stdout.should_not contain("Fetching web tag")
+        end
+      end
+    end
+
+    context "just past the boundary of the locked requirement" do
+      it "stops with an outdated lock" do
+        with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+          run "shards install"
+          File.write "shard.yml", to_shard_yaml({dependencies: {web: "~> 2.0"}})
+          ex = expect_raises(FailedCommand) { run "shards outdated --no-color" }
+          ex.stdout.should contain("E: Outdated shard.lock (web requirements changed)")
+        end
+      end
+    end
+  end
+
   describe "non-release" do
     describe "without releases" do
       it "latest any" do

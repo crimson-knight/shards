@@ -126,8 +126,11 @@ the next `minecart update`.
 `minecart install` without a lock, `update`, `lock` and `outdated` list the tags
 and branches of each Git server, choose the versions, and fetch only the chosen
 commit of each library. A full 40-digit `commit:` needs no listing. When several
-releases match, Minecart first fetches their `shard.yml` files together, without
-the other files (Git 2.29 or newer; older versions of Git use a full mirror).
+releases match, Minecart first fetches their `shard.yml` files together (Git 2.29
+or newer; older versions of Git use a full mirror). GitHub sends those files
+alone. A server without support for Git's object filter
+(`uploadpack.allowFilter`) sends all files of the matching releases, one commit
+each; they go to a temporary folder and the result is the same.
 Each library is named when its download starts:
 
 ```
@@ -135,8 +138,16 @@ I: Fetching https://github.com/amberframework/beryl.git
 I: Fetching beryl tag v0.2.10
 ```
 
-If the server refuses, Minecart warns once and clones a full mirror. A cache that
-is already a complete mirror is updated in place. `--local` chooses from the
+If the server refuses, Minecart warns once and clones a full mirror. The versions,
+their files and their checksums come from one listing. When a server moves a tag
+meanwhile and the listed commit is gone, Minecart chooses the versions again, once
+for each library.
+
+One install at a time changes the cache of a library. Another one says that it is
+waiting and then uses what it finds. The lock is the file `<library>.git.lock`
+beside the cache; the system frees it when an install ends or is stopped.
+
+A cache that is already a complete mirror is updated in place. `--local` chooses from the
 versions the cache holds, which after such an install are the chosen ones.
 
 ## What it adds to shards

@@ -239,6 +239,20 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
   end
 
+  it "leaves no cache when the first fetch and the mirror both fail, and --local names the library" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+      env = {"GIT_ALLOW_PROTOCOL" => "https"}
+      ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color", env: env }
+      ex.stdout.should contain("Failed to clone #{git_url(:web)}")
+      Dir.exists?(frozen_cache).should be_false
+
+      File.delete("shard.lock")
+      ex = expect_raises(FailedCommand) { run "minecart install --local --no-color" }
+      ex.stdout.lines.should contain(%(E: Missing repository cache for "web". Please run without --local to fetch it.))
+      Dir.exists?(frozen_cache).should be_false
+    end
+  end
+
   it "warns once and clones a mirror when the server refuses a single commit" do
     commit = git_commits(:web)[2]
     with_shard({dependencies: {web: "*"}}, {web: "1.1.1+git.commit.#{git_commits(:web)[4]}"}) do

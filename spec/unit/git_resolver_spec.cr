@@ -11,12 +11,82 @@ private class InvalidTreeResolver < Shards::GitResolver
   end
 end
 
-# While it builds its cache, another install publishes one with release 0.1.0.
+private def with_a_complete_mirror(library : Shards::GitResolver) : Nil
+  run "git clone --quiet --mirror -- #{Process.quote(library.source)} #{Process.quote(library.local_path)}"
+  File.write(File.join(library.local_path, "published-first"), "")
+end
+
+private def published_first?(library : Shards::GitResolver) : Bool
+  File.exists?(File.join(library.local_path, "published-first"))
+end
+
+private def shallow?(library : Shards::GitResolver) : Bool
+  Dir.cd(library.local_path) { run("git rev-parse --is-shallow-repository") }.strip == "true"
+end
+
+# Holds the lock of the library's cache, as another install does.
+private def with_held_cache(library : Shards::GitResolver, & : File ->) : Nil
+  Dir.mkdir_p(File.dirname(library.local_path))
+  File.open("#{library.local_path}.lock", "a") do |held|
+    held.flock_exclusive
+    yield held
+  end
+end
+
+# Another install publishes the cache while this one builds its own, as on a
+# file system without locks.
 private class OvertakenResolver < Shards::GitResolver
+  # Whether the other one publishes a complete mirror, or release 0.1.0 alone.
+  property? complete : Bool = false
+
   private def create_repository(path : String) : Nil
     super
-    resolver(name).tree_hash_for(Shards::Version.new("0.1.0")) unless Dir.exists?(local_path)
+    return if Dir.exists?(local_path)
+    return with_a_complete_mirror(self) if complete?
+
+    other = resolver(name)
+    other.wait = -> { }
+    other.tree_hash_for(Shards::Version.new("0.1.0"))
   end
+
+  private def mirror_repository(destination : String) : Nil
+    super
+    with_a_complete_mirror(self) unless Dir.exists?(local_path)
+  end
+end
+
+# Another install publishes a complete mirror after this one looked at the
+# empty cache, and before it holds the cache's lock.
+private class LateResolver < Shards::GitResolver
+  private def take_cache_lock : File?
+    with_a_complete_mirror(self) unless Dir.exists?(local_path)
+    super
+  end
+end
+
+# Counts the files that arrive with the candidates' commits.
+private class CountingResolver < Shards::GitResolver
+  getter files : UInt32 = 0_u32
+
+  private def blob_texts(list_of_blobs : Array(String), directory : String) : Hash(String, String)
+    list_of_objects = Dir.cd(directory) { ::run "git cat-file --batch-all-objects --batch-check" }
+    @files = list_of_objects.lines.count(&.includes?(" blob ")).to_u32
+    super
+  end
+end
+
+private def run_in_library(command : String) : Nil
+  Dir.cd(git_path("library")) { run command }
+end
+
+# Lists the refs of "library", runs *command* on the server, and lets another
+# program make a mirror of what the server has then.
+private def list_change_and_mirror(command : String, & : Shards::GitResolver ->) : Nil
+  library = resolver("library")
+  library.available_releases
+  run_in_library(command)
+  resolver("library").update_local_cache
+  yield library
 end
 
 module Shards
@@ -172,6 +242,14 @@ module Shards
         library.tree_hash_for(version("0.2.0")).size.should eq(40)
       end
 
+      it "fetches the files of a chosen version whose spec was read before" do
+        library = resolver("library")
+        library.prefetch(Any)
+        library.prefetch(version("0.2.0"))
+        File.rename(git_path("library"), git_path("gone"))
+        library.tree_hash_for(version("0.2.0")).size.should eq(40)
+      end
+
       context "at the boundary of several candidates" do
         it "reads their specs and leaves the cache empty" do
           library = resolver("library")
@@ -285,31 +363,240 @@ module Shards
         File.read_lines(File.join(library.local_path, "shallow")).size.should eq(2)
       end
 
-      it "waits for shallow.lock and then fetches" do
-        library = resolver("library")
-        library.tree_hash_for(version("0.1.0"))
-        lock = File.join(library.local_path, "shallow.lock")
-        File.write(lock, "")
-        spawn do
-          sleep 600.milliseconds
-          File.delete(lock)
-        end
-        library.tree_hash_for(version("0.2.0"))
-        File.exists?(File.join(library.local_path, "shallow")).should be_true
+      it "keeps the complete mirror that another install published first" do
+        library = OvertakenResolver.new("library", git_url("library"))
+        library.complete = true
+        library.tree_hash_for(version("0.2.0")).size.should eq(40)
+        published_first?(library).should be_true
+        shallow?(library).should be_false
+
+        Helpers.rm_rf(library.local_path)
+        library = OvertakenResolver.new("library", git_url("library"))
+        library.update_local_cache
+        published_first?(library).should be_true
+        place = File.basename(library.local_path)
+        Dir.children(File.dirname(library.local_path)).sort!.should eq([place, "#{place}.lock"])
       end
 
-      it "takes a full mirror when the lock stays, as after a crash" do
-        library = resolver("library")
-        library.tree_hash_for(version("0.1.0"))
-        File.write(File.join(library.local_path, "shallow.lock"), "")
-        previous = GitResolver.shallow_lock_pause
-        GitResolver.shallow_lock_pause = 0.seconds
-        begin
-          library.tree_hash_for(version("0.2.0"))
-        ensure
-          GitResolver.shallow_lock_pause = previous
+      it "looks again once it holds the lock, and refreshes the mirror it finds" do
+        chosen = git_commits("library")[2]
+        {chosen, chosen[0...39]}.each do |digits|
+          library = LateResolver.new("library", git_url("library"))
+          Helpers.rm_rf(library.local_path)
+          library.latest_version_for_ref(commit(digits)).should eq(version("0.1.1+git.commit.#{chosen}"))
+          published_first?(library).should be_true, digits
+          shallow?(library).should be_false, digits
         end
-        Dir.cd(library.local_path) { run("git rev-parse --is-shallow-repository").strip.should eq("false") }
+      end
+
+      it "takes the lock file of a stopped install without waiting" do
+        library = resolver("library")
+        library.wait = -> { raise "nobody holds the lock" }
+        with_held_cache(library) { }
+        library.tree_hash_for(version("0.2.0")).size.should eq(40)
+      end
+    end
+
+    describe "#wait=" do
+      it "is called between two tries while another install holds the cache" do
+        library = resolver("library")
+        with_held_cache(library) do |held|
+          waits = 0_u16
+          library.wait = -> do
+            waits += 1
+            Dir.exists?(library.local_path).should be_false
+            held.flock_unlock if waits == 3
+          end
+          library.tree_hash_for(version("0.2.0")).size.should eq(40)
+          waits.should eq(3)
+        end
+      end
+
+      context "at the boundary of the last try" do
+        it "takes the lock of the cache on try 1200" do
+          library = resolver("library")
+          with_held_cache(library) do |held|
+            waits = 0_u16
+            library.wait = -> do
+              waits += 1
+              held.flock_unlock if waits == 1199
+            end
+            warnings_of { library.tree_hash_for(version("0.2.0")) }.should be_empty
+            waits.should eq(1199)
+          end
+        end
+
+        it "adds the commit on try 120 for shallow.lock" do
+          library = resolver("library")
+          library.tree_hash_for(version("0.1.0"))
+          lock = File.join(library.local_path, "shallow.lock")
+          File.write(lock, "")
+          waits = 0_u8
+          library.wait = -> do
+            waits += 1
+            File.delete(lock) if waits == 119
+          end
+          warnings_of { library.tree_hash_for(version("0.2.0")) }.should be_empty
+          waits.should eq(119)
+          File.read_lines(File.join(library.local_path, "shallow")).size.should eq(2)
+        end
+      end
+
+      context "just past the boundary of the last try" do
+        it "goes on without the lock of the cache and says so once" do
+          library = resolver("library")
+          with_held_cache(library) do
+            waits = 0_u16
+            library.wait = -> { waits += 1; nil }
+            warnings_of { library.tree_hash_for(version("0.2.0")) }.should eq([
+              "Another Minecart still holds #{library.local_path}.lock. Fetching library without waiting for it.",
+            ])
+            waits.should eq(1199)
+          end
+        end
+
+        it "blames no other Minecart when the file system cannot lock" do
+          library = resolver("library")
+          with_held_cache(library) do
+            library.wait = Proc(Nil).new { raise IO::Error.new("Operation not supported") }
+            warnings_of { library.tree_hash_for(version("0.2.0")) }.should be_empty
+            library.wait = Proc(Nil).new { }
+          end
+          Dir.exists?(library.local_path).should be_true
+        end
+
+        it "takes a full mirror when shallow.lock stays, as after a crash" do
+          library = resolver("library")
+          library.tree_hash_for(version("0.1.0"))
+          File.write(File.join(library.local_path, "shallow.lock"), "")
+          waits = 0_u8
+          library.wait = -> { waits += 1; nil }
+          warnings_of { library.tree_hash_for(version("0.2.0")) }.should eq([
+            "Could not fetch only the chosen commit for library from localhost. Falling back to a full mirror.",
+          ])
+          waits.should eq(119)
+          shallow?(library).should be_false
+        end
+      end
+    end
+
+    describe "#update_local_cache" do
+      it "brings every commit without a lock, so that any tag can be read" do
+        library = resolver("library")
+        library.update_local_cache
+        shallow?(library).should be_false
+        library.commit_sha1_at(GitTagRef.new("v0.0.1")).should eq(git_commits("library")[4])
+      end
+
+      context "at the boundary of a cache with one commit" do
+        it "replaces it by a complete mirror" do
+          library = resolver("library")
+          library.tree_hash_for(version("0.2.0"))
+          shallow?(library).should be_true
+          library.update_local_cache
+          shallow?(library).should be_false
+        end
+      end
+
+      context "just past the boundary of the first call" do
+        it "asks the server once in a run" do
+          library = resolver("library")
+          library.update_local_cache
+          File.rename(git_path("library"), git_path("gone"))
+          library.update_local_cache
+          library.tree_hash_for(version("0.1.0")).size.should eq(40)
+          expect_raises(Shards::Error, "Failed to update #{git_url("library")}: Failed git fetch --all --quiet --force") do
+            resolver("library").tap(&.wait=(-> { })).update_local_cache
+          end
+        end
+      end
+    end
+
+    describe "a release that the server moved after it was listed, with a mirror of another program" do
+      it "asks for a new choice the first time, and stops the second time" do
+        create_git_release "library", "0.3.0"
+        library = resolver("library")
+
+        errors = Array.new(2) do |move|
+          Helpers.rm_rf(library.local_path)
+          library.available_releases.should contain(version("0.3.0"))
+          Dir.cd(git_path("library")) do
+            run "git commit --quiet --no-gpg-sign --amend -m moved-#{move}"
+            run "git tag --no-sign --force v0.3.0"
+          end
+          resolver("library").update_local_cache
+          expect_raises(Shards::Error) { library.read_spec(version("0.3.0")) }
+        end
+
+        errors.map(&.class).should eq([Shards::RepositoryChanged, Shards::Error])
+        errors.map(&.message).should eq([
+          "The repository of \"library\" at #{git_url("library")} changed while Minecart was reading it. Please run the command again.",
+          "The repository of \"library\" at #{git_url("library")} changed twice while Minecart was reading it. Please run the command again.",
+        ])
+      end
+    end
+
+    describe "a ref that the server changed after it was listed, with a mirror of another program" do
+      it "asks for a new choice when a branch lost the listed commit" do
+        create_git_commit "library", "tip"
+        list_change_and_mirror("git commit --quiet --no-gpg-sign --allow-empty --amend -m moved") do |library|
+          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }
+        end
+      end
+
+      it "asks for a new choice when a tag beside every branch lost the listed commit" do
+        run_in_library("git tag --no-sign v0.3.0 $(git commit-tree -m aside HEAD^{tree})")
+        list_change_and_mirror("git tag --no-sign --force v0.3.0 HEAD") do |library|
+          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }
+        end
+      end
+
+      it "goes on when a closed pull request lost its commit" do
+        run_in_library("git update-ref refs/pull/1/head $(git commit-tree -m proposal HEAD^{tree})")
+        list_change_and_mirror("git update-ref -d refs/pull/1/head") do |library|
+          library.read_spec(version("0.2.0")).to_s.should contain("version: 0.2.0")
+        end
+      end
+    end
+
+    describe "a lock that is set, or given back," do
+      it "reads a moved release again once the lock is given back" do
+        library = resolver("library")
+        library.versions_for(Any).size.should eq(5)
+        create_shard "library", "0.2.0", {description: "moved"}
+        create_git_commit "library", "moved"
+        run_in_library("git tag --no-sign --force v0.2.0")
+        library.use_locked_version(version("0.1.0")).call
+        library.versions_for(Any)
+        library.read_spec(version("0.2.0")).to_s.should contain("description: moved")
+      end
+
+      it "lists a tag that another install adds to the cache" do
+        library = resolver("library")
+        library.update_local_cache
+        library.use_locked_version(version("0.1.0"))
+        library.available_releases.should_not contain(version("0.3.0"))
+        run "git -C #{Process.quote(library.local_path)} tag --no-sign v0.3.0 v0.2.0"
+        library.available_releases.should contain(version("0.3.0"))
+      end
+    end
+
+    describe "the files that arrive while versions are compared" do
+      it "are the shard.yml files alone when the server leaves the others out" do
+        Dir.cd(git_path("library")) { run "git config uploadpack.allowFilter true" }
+        library = CountingResolver.new("library", git_url("library"))
+        library.versions_for(Any).size.should eq(5)
+        library.files.should eq(5)
+      end
+
+      it "are all files of every candidate when the server ignores the filter, with the same answer" do
+        create_file "library", "src/large.cr", "# not a shard.yml"
+        create_git_release "library", "0.3.0"
+        library = CountingResolver.new("library", git_url("library"))
+        library.versions_for(Any).size.should eq(6)
+        library.files.should be > 6
+        library.read_spec(version("0.1.1")).to_s.should contain("version: 0.1.1")
+        Dir.exists?(library.local_path).should be_false
       end
     end
 

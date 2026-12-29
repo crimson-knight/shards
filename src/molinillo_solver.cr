@@ -30,6 +30,8 @@ module Shards
 
         spec = begin
           dep.resolver.spec(lock.version)
+        rescue ex : RepositoryChanged
+          raise ex
         rescue ex : Shards::Error
           # If the locked version is not available in the changed source,
           # `minecart update` should be used instead of `minecart install`.
@@ -48,8 +50,12 @@ module Shards
     end
 
     private def prefetch_local_caches(deps)
-      return unless Shards.jobs > 1
+      fetch_at_once(deps) if Shards.jobs > 1
+    end
 
+    # Fetches what each dependency's requirement reads, up to `Shards.jobs` of
+    # them at the same time.
+    private def fetch_at_once(deps : Array(Dependency)) : Nil
       count = 0
       active = Atomic.new(0)
       ch = Channel(Exception?).new(deps.size + 1)
@@ -75,10 +81,17 @@ module Shards
         end
       end
 
+      changed = nil
       count.times do
         obj = ch.receive
-        raise obj if obj.is_a? Exception
+        if obj.is_a?(RepositoryChanged)
+          # The versions are chosen again, once no other fetch uses a resolver.
+          changed = obj
+        elsif obj.is_a?(Exception)
+          raise obj
+        end
       end
+      raise changed if changed
     end
 
     private def add_lock(base, lock_index, deps : Array(Dependency))
@@ -95,7 +108,28 @@ module Shards
       end
     end
 
-    def solve : Array(Package)
+    # Chooses the versions and, unless *fetches_files* is false, brings the files
+    # of each into the cache. When a server moved a branch or tag meanwhile, so
+    # that a commit it listed is gone, the versions are chosen again from what it
+    # has now.
+    def solve(*, fetches_files : Bool = true) : Array(Package)
+      loop do
+        packages = choose_versions
+        if fetches_files
+          fetch_at_once(packages.map { |package| Dependency.new(package.name, package.resolver, package.version) })
+        end
+        return packages
+      rescue ex : RepositoryChanged
+        # Each resolver asks for this once at most.
+        Log.debug { ex }
+        Log.info { "A repository changed meanwhile; choosing the versions again" }
+        @search_results.clear
+        @specs.clear
+        @used_resolvers.clear
+      end
+    end
+
+    private def choose_versions : Array(Package)
       deps = if @development
                @spec.dependencies + @spec.development_dependencies
              else

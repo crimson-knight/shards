@@ -3,7 +3,8 @@
 ## Unreleased
 
 - An install without a lock, and `minecart update`, `lock` and `outdated`, download only the chosen commit of each Git library instead of its whole history, and name each library when its download starts. The chosen versions, `shard.lock` and its checksums stay the same. Upgrade: nothing to do; caches that are complete mirrors stay so and are updated in place. A server that refuses to send a single commit gets one warning and a full mirror, as locked installs already did. With `--local` and no lock, only versions already in the cache can be chosen.
-- A new cache is moved into its place only when it is complete, so two installs that start together on an empty cache both succeed, and an interrupted first install leaves the place empty.
+- A new cache is moved into its place only when it is complete, and one install at a time changes it, so two installs that start together on an empty cache both succeed, the second reuses the cache of the first, and an interrupted first install leaves the place empty.
+- When a server moves a tag while an install without a lock reads it, the versions, files and checksums still come from one listing, or the versions are chosen again.
 
 ## Minecart 2025.11.25.15 (2026-12-28)
 

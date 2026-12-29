@@ -29,3 +29,15 @@ end
 def install_path(project, *path_names)
   File.join(Shards.install_path, project, *path_names)
 end
+
+# The messages of warnings written while the block runs.
+def warnings_of(& : ->) : Array(String)
+  backend = Log::MemoryBackend.new
+  Log.builder.bind("shards.*", :warn, backend)
+  begin
+    yield
+  ensure
+    Log.builder.unbind("shards.*", :warn, backend)
+  end
+  backend.entries.map(&.message)
+end

@@ -13,6 +13,14 @@ private def cached_commits(shard : String) : Array(String)
     .lines.compact_map(&.lchop?("commit ")).sort!
 end
 
+# Holds the lock of the library's cache until the file is closed.
+private def held_cache(shard : String) : File
+  Dir.mkdir_p(File.dirname(cache_of(shard)))
+  held = File.new("#{cache_of(shard)}.lock", "a")
+  held.flock_exclusive
+  held
+end
+
 private record Run, output : String, list_of_transfers : Array(String) do
   # The refspecs that brought a whole commit into the cache.
   def content_fetches : Array(String)
@@ -231,24 +239,57 @@ describe "minecart without a lock", tags: %w[git] do
     end
   end
 
-  it "lets two installs start together on an empty cache" do
-    with_shard({dependencies: {web: "~> 1.1", c: "*"}}) do
-      cache = File.expand_path(".shards")
-      list_of_projects = {"first", "second"}.map do |project|
-        Dir.mkdir(project)
-        File.copy("shard.yml", File.join(project, "shard.yml"))
-        File.expand_path(project)
+  # The place of web's cache is locked until both installs saw it empty and
+  # wait, so that either may be the first.
+  {
+    "of one release"                    => {"release", "release"},
+    "of 39 digits"                      => {"39 digits", "39 digits"},
+    "of a release and one of 39 digits" => {"release", "39 digits"},
+  }.each do |pair, list_of_kinds|
+    it "gives two installs #{pair} on an empty cache the lock of an install on its own" do
+      chosen = git_commits(:web)[2]
+      requirements = {
+        "release"   => {git: git_url(:web), version: "~> 1.1"},
+        "39 digits" => {git: git_url(:web), commit: chosen[0...39]},
+      }
+      with_shard({name: "first"}) do
+        cache = File.expand_path(".shards")
+        list_of_locks = list_of_kinds.map do |kind|
+          File.write("shard.yml", to_shard_yaml({dependencies: {web: requirements[kind], c: "*"}}))
+          run "minecart install --no-color"
+          lock = File.read("shard.lock")
+          {".shards", install_path}.each { |path| Shards::Helpers.rm_rf(path) }
+          File.delete("shard.lock")
+          lock
+        end
+
+        held = held_cache("web")
+        list_of_installs = list_of_kinds.map_with_index do |kind, index|
+          project = File.expand_path("project#{index}")
+          Dir.mkdir(project)
+          File.write(File.join(project, "shard.yml"), to_shard_yaml({dependencies: {web: requirements[kind], c: "*"}}))
+          output = File.open(File.join(project, "output"), "w")
+          {project, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: {"SHARDS_CACHE_PATH" => cache})}
+        end
+        list_of_outputs = list_of_installs.map { |project, _| File.join(project, "output") }
+        120.times do
+          break if list_of_outputs.all? { |path| File.read(path).includes?("I: Waiting for another Minecart that is fetching web\n") }
+          sleep 250.milliseconds
+        end
+        Dir.exists?(cache_of("web")).should be_false
+        held.close
+
+        list_of_installs.each_with_index do |(project, process), index|
+          process.wait.success?.should be_true, File.read(list_of_outputs[index])
+          File.read(list_of_outputs[index]).should contain("I: Waiting for another Minecart that is fetching web\n")
+          File.read(list_of_outputs[index]).should_not contain("Falling back to a full mirror")
+          File.read(list_of_outputs[index]).should_not contain("without waiting for it")
+          File.read(File.join(project, "shard.lock")).should eq(list_of_locks[index])
+        end
+        complete = list_of_kinds.includes?("39 digits")
+        cached_git("rev-parse --is-shallow-repository", "web").should eq((!complete).to_s)
+        Dir.children(File.dirname(cache_of("web"))).select(&.starts_with?("minecart-mirror")).should be_empty
       end
-      list_of_installs = list_of_projects.map do |project|
-        output = IO::Memory.new
-        {output, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: {"SHARDS_CACHE_PATH" => cache})}
-      end
-      list_of_installs.each do |output, process|
-        process.wait.success?.should be_true, output.to_s
-        output.to_s.should_not contain("Falling back")
-      end
-      cached_commits("web").should eq([git_commits(:web)[2]])
-      Dir.children(File.dirname(cache_of("web"))).select(&.starts_with?("minecart-mirror")).should be_empty
     end
   end
 
