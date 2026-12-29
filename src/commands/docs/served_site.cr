@@ -49,6 +49,9 @@ module Shards
         @builds = 0_u64 # finished ones, failed ones too
         @lock = Mutex.new
 
+        # Full paths of what the site is made of.
+        @watched : Array(String)
+
         # The folders of earlier builds that could not be removed yet.
         @remaining_folders = [] of String
 
