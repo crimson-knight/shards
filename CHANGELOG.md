@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `minecart docs --serve` shows the project's documentation at `http://127.0.0.1:8808/` (`--port N` chooses another port) until it is stopped. Opening or refreshing a page builds the site again first when a file in `src` or `docs-theme`, the README, `shard.yml`, `shard.lock`, a published agent file, or a source or prelude file named on the command line has changed. When the build fails, or is still running after ten minutes, the page shows the error above the last good documentation. `--serve` shows html in a temporary folder, so it refuses `--output` and `--format=json`. Upgrade: nothing to do.
+- `minecart docs --help` prints the options of `docs` instead of the general help. `--output` and `-o` refuse a separate value that starts with a dash, such as `--output --serve`. Upgrade: for a folder with such a name write `--output=-name`.
+
 ## Minecart 2025.11.25.15 (2026-12-28)
 
 - The Apple Silicon release archive supports macOS 15.0 and newer. Its final link, package checks and first startup of both commands run on macOS 15.

@@ -131,7 +131,7 @@ stays complete for the next `minecart update`.
 | AI context | `ai-docs`, `mcp`, `assistant` | Installs the `CLAUDE.md`, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
 | Scripts | `run-script` | Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass. |
 | Cache | `cache` | Shows the size of the source trees kept in the cache; `cache clear` removes those not in use. Installs remove trees unused for 30 days, and the least recently used ones above 5 GB ([settings](docs/shards.adoc#environment-variables)). |
-| Docs | `docs` | Generates themed Crystal API documentation. |
+| Docs | `docs` | Generates themed Crystal API documentation, or serves it and shows your changes at each refresh. |
 
 ```mermaid
 flowchart LR
@@ -273,11 +273,21 @@ minecart sbom --format=cyclonedx   # CycloneDX 1.6 JSON
 
 ### Documentation Generation
 
-Generate Crystal API documentation with optional theming:
+Read your project's documentation while you write it:
+
+```sh
+minecart docs --serve              # http://127.0.0.1:8808/, or choose --port N
+```
+
+Change the code, its comments, the README, `shard.yml` or a file in `docs-theme/`, then refresh the page: it shows the new text. When the code does not compile, the page shows the first compile error above the last good documentation. A build that takes longer than ten minutes is stopped and shown as an error too. The site is kept in a temporary folder and removed when you stop the command with Ctrl+C. Start the command again after a change of `lib`, of the Git state, or of a file that your code reads from outside `src`. A file that is changed and put back, with its old modification time, while a build runs is noticed at its next change.
+
+Generate the same site into `docs/` to publish it:
 
 ```sh
 minecart docs
 ```
+
+Put your own CSS for the site in `docs-theme/style.css`; `minecart docs --help` lists the options.
 
 ### For Shard Authors
 

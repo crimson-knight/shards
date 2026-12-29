@@ -2,6 +2,7 @@ require "json"
 require "file_utils"
 require "./command"
 require "../helpers"
+require "./docs/*"
 
 module Shards
   module Commands
@@ -12,8 +13,23 @@ module Shards
     # - Apply project-local theme overrides from `docs-theme/`
     # - Add "Open in AI" buttons (Claude, ChatGPT, Gemini) to each page
     # - Generate parallel Markdown files for AI consumption
+    #
+    # `--serve` shows the same site at a local address and builds it again when
+    # a page is opened after the project changed (see `ServedSite`).
     class Docs < Command
       alias AgentFileEntry = NamedTuple(source: String, output: String, category: String, title: String)
+
+      # The project's agent files: path from the project's folder, path below
+      # `agent-files/` of the site, and category. A folder stands for the files
+      # below it.
+      AGENT_FILES = {
+        {".claude/CLAUDE.md", "claude/CLAUDE.md", "context"},
+        {".claude/agents", "claude/agents", "agent"},
+        {".claude/skills", "claude/skills", "skill"},
+        {".claude/commands", "claude/commands", "command"},
+        {".claude/settings.json", "claude/settings.json", "settings"},
+        {".mcp.json", "mcp.json", "mcp_config"},
+      }
 
       CSS_VARIABLES = <<-CSS
       :root {
@@ -336,70 +352,56 @@ module Shards
       </script>
       JS
 
-      def run(args : Array(String))
-        output_dir = "docs"
-        skip_ai_buttons = false
-        skip_agent_files = false
-        skip_llms = false
-        crystal_args = [] of String
-
-        args.each do |arg|
-          case arg
-          when "--output", "-o"
-            # handled by next arg via crystal docs passthrough
-            crystal_args << arg
-          when .starts_with?("--output=")
-            output_dir = arg.lchop("--output=")
-            crystal_args << arg
-          when .starts_with?("-o")
-            output_dir = arg.lchop("-o")
-            crystal_args << arg
-          when "--skip-ai-buttons"
-            skip_ai_buttons = true
-          when "--skip-agent-files"
-            skip_agent_files = true
-          when "--skip-llms"
-            skip_llms = true
-          else
-            if crystal_args.last? == "--output" || crystal_args.last? == "-o"
-              output_dir = arg
-            end
-            crystal_args << arg
-          end
+      # Runs the command with the words that follow `docs`. The help and the
+      # address of `--serve` go to *output*.
+      def run(args : Array(String), output : IO = STDOUT) : Nil
+        options = Options.new(args)
+        if options.help?
+          output.puts HELP
+        elsif options.serve?
+          serve(options, output)
+        else
+          Log.info { "Generating documentation..." }
+          raise Error.new("crystal docs failed") unless run_crystal_docs(options.crystal_args)
+          finish_site(options.output_dir, options)
+          Log.info { "Documentation generated in #{options.output_dir}/" }
         end
+      end
 
-        # Run crystal docs
-        Log.info { "Generating documentation..." }
-        crystal_args_str = crystal_args.empty? ? "" : " " + crystal_args.join(" ")
-        status = Process.run(
-          "#{Shards.crystal_bin} docs#{crystal_args_str}",
+      private def serve(options : Options, output : IO) : Nil
+        folder = File.tempname("minecart-docs", nil)
+        Dir.mkdir(folder, 0o700)
+        compiler = Compiler.new(File.join(folder, "messages"))
+        site = ServedSite.new(path, options.watched, folder) do |output_dir|
+          compiler.run(Shards.crystal_bin, ["docs"] + options.crystal_args + ["--output=#{output_dir}"])
+          finish_site(output_dir, options)
+        end
+        Server.new(site, compiler, options.port, output).run
+      ensure
+        site.try(&.close)
+      end
+
+      private def run_crystal_docs(crystal_args : Array(String)) : Bool
+        Process.run(
+          (["#{Shards.crystal_bin} docs"] + crystal_args).join(' '),
           shell: true,
           output: Process::Redirect::Inherit,
           error: Process::Redirect::Inherit
-        )
+        ).success?
+      end
 
-        unless status.success?
-          raise Error.new("crystal docs failed")
-        end
-
-        # Post-process: inject CSS variables and theme
+      # Turns the output of `crystal docs` in *output_dir* into the finished site.
+      private def finish_site(output_dir : String, options : Options) : Nil
         inject_theme(output_dir)
+        inject_ai_buttons(output_dir) unless options.skip_ai_buttons?
 
-        # Post-process: inject AI buttons
-        unless skip_ai_buttons
-          inject_ai_buttons(output_dir)
-        end
-
-        # Generate markdown files from HTML
         generate_markdown_files(output_dir)
         inject_resource_links(output_dir)
         inject_brand_story(output_dir)
 
         agent_files = [] of AgentFileEntry
-        agent_files = copy_agent_files(output_dir) unless skip_agent_files
-        generate_llms_exports(output_dir, agent_files) unless skip_llms
-
-        Log.info { "Documentation generated in #{output_dir}/" }
+        agent_files = copy_agent_files(output_dir) unless options.skip_agent_files?
+        generate_llms_exports(output_dir, agent_files) unless options.skip_llms?
       end
 
       private def inject_theme(output_dir : String)
@@ -530,12 +532,14 @@ module Shards
         agent_output_dir = File.join(output_dir, "agent-files")
         entries = [] of AgentFileEntry
 
-        copy_agent_path(entries, File.join(path, ".claude", "CLAUDE.md"), agent_output_dir, "claude/CLAUDE.md", "context")
-        copy_agent_tree(entries, File.join(path, ".claude", "agents"), agent_output_dir, "claude/agents", "agent")
-        copy_agent_tree(entries, File.join(path, ".claude", "skills"), agent_output_dir, "claude/skills", "skill")
-        copy_agent_tree(entries, File.join(path, ".claude", "commands"), agent_output_dir, "claude/commands", "command")
-        copy_agent_path(entries, File.join(path, ".claude", "settings.json"), agent_output_dir, "claude/settings.json", "settings")
-        copy_agent_path(entries, File.join(path, ".mcp.json"), agent_output_dir, "mcp.json", "mcp_config")
+        AGENT_FILES.each do |name, destination, category|
+          source = File.join(path, name)
+          if Dir.exists?(source)
+            copy_agent_tree(entries, source, agent_output_dir, destination, category)
+          else
+            copy_agent_path(entries, source, agent_output_dir, destination, category)
+          end
+        end
 
         if entries.empty?
           Log.info { "No agent resource files found to publish" }

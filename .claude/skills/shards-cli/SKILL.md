@@ -62,6 +62,8 @@ shards run-script <shard>       # Run postinstall for a specific shard
 shards docs                     # Generate themed docs with AI buttons
 shards docs --skip-ai-buttons   # Without AI assistant buttons
 shards docs -o my_docs          # Custom output directory
+shards docs --serve             # Serve at http://127.0.0.1:8808/; a refresh shows the present code
+shards docs --serve --port 9000 # Another port
 ```
 
 Theme your docs by creating `docs-theme/style.css` with CSS variable overrides.
