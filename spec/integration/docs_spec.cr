@@ -103,7 +103,7 @@ describe "docs" do
 
     it "knows every option of the compiler that takes a value" do
       help = run("#{ENV.fetch("CRYSTAL", "crystal")} docs --help")
-      options = help.scan(/(?<=[ ,])(--?[a-zA-Z][\w-]*)[= ](?=[A-Z]|<|all\|)/).map(&.[1])
+      options = help.scan(/[ ,](--?[a-zA-Z][\w-]*)[= ](?:[A-Z]|<|all\|)/).map(&.[1])
 
       options.should contain("--define")
       options.should contain("--exclude-warnings")

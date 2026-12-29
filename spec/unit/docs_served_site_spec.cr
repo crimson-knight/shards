@@ -671,11 +671,14 @@ module Shards::Commands
             first_error ||= "no list" if name == "the list of files cannot be read"
 
             {first_error, broken ? ERROR : nil}.each_with_index do |error, index|
+              builds = copied.builds
               answer = site.answer("/")
               site.fault = nil # a broken build is not listed
               # An answer without a warning shows what its build read. That is
-              # the present project, except when it changed meanwhile.
-              last_good = copied.read_files unless error
+              # the present project, except when it changed meanwhile. Code
+              # that is broken and repaired within one tick of the Windows
+              # clock is as it was: the last good site is right without a build.
+              last_good = copied.read_files unless error || copied.builds == builds
               fail "after #{name}: #{answer}" unless answer == copied.index(last_good, error)
               next if error || (index.zero? && name.ends_with?("during a build"))
               fail "after #{name}: #{last_good} is not the project" unless last_good == copied.present_files
