@@ -107,9 +107,26 @@ end
 
 # A project whose files disappear after they were listed.
 private class VanishingSite < Shards::Commands::Docs::ServedSite
+  private def folder?(path : String) : Bool
+    return false unless super
+    Dir.delete(path) if File.basename(path) == "gone"
+    true
+  end
+
   protected def digest(file : String) : String
     File.delete(file) if file.ends_with?("gone.cr")
     super
+  end
+end
+
+# The first attempt to remove the old site finds it in use.
+private class BusySite < Shards::Commands::Docs::ServedSite
+  @busy = true
+
+  private def removal_error(folder : String) : File::Error?
+    return super unless @busy
+    @busy = false
+    File::Error.new("In use", file: folder)
   end
 end
 
@@ -230,6 +247,16 @@ module Shards::Commands
 
         state[File.join(copied.project, "src", "a.cr")].should start_with("file ")
         state[File.join(copied.project, "src", "gone.cr")].should eq("File::NotFoundError")
+      end
+
+      it "continues with the next input when a folder disappears before it is opened" do
+        copied = CopiedSite.new
+        Dir.mkdir_p(File.join(copied.project, "src", "gone"))
+        copied.set("shard.yml", "garage")
+        site = copied.new_site(VanishingSite)
+
+        copied.found(site).should eq(["shard.yml", "src", "src/gone"])
+        copied.found(site).should eq(["shard.yml", "src"])
       end
 
       it "tells an empty folder from a missing one" do
@@ -356,7 +383,7 @@ module Shards::Commands
       it "reports a build that wrote no index page, and an error of the file system, in the terminal too" do
         {
           "crystal docs wrote no index.html" => ->(folder : String) { Dir.mkdir_p(folder); nil },
-          "disk full"                        => ->(_folder : String) { raise IO::Error.new("disk full"); nil },
+          "disk full"                        => Proc(String, Nil).new { raise IO::Error.new("disk full") },
         }.each do |message, build|
           site = Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served"), &build)
 
@@ -434,6 +461,25 @@ module Shards::Commands
         end
       end
 
+      it "reports a missing entry while listing the finished site" do
+        copied = CopiedSite.new
+        site = copied.new_site(UnlistedSite)
+        folder = File.join(copied.folder, "site0")
+        css = File.join(folder, "css")
+        other = File.join(folder, "more-css")
+        copied.before_reading = -> { Dir.mkdir_p(other) }
+        # Whichever folder is entered first, the other goes before its turn.
+        message = ""
+        site.fault = ->(path : String) do
+          gone = path == css ? other : css
+          FileUtils.rm_r(gone)
+          error = expect_raises(File::NotFoundError) { File.info(gone) }
+          message = HTML.escape(error.message || "")
+        end
+
+        without_log { site.answer("/") }.should eq(error_alone(message))
+      end
+
       it "builds for what the command line makes part of the site, and for nothing else" do
         copied = CopiedSite.new
         names = [".claude/agents/a.md", "docs/old.html", "extra/pre.cr", "lib/a/src/a.cr"]
@@ -484,6 +530,29 @@ module Shards::Commands
         end
       {% end %}
 
+      it "leaves a reused folder alone after a successful retry" do
+        copied = CopiedSite.new
+        site = copied.new_site(BusySite)
+        site.answer("/")
+        copied.set("README.md", "second")
+        old = File.join(copied.folder, "site0")
+        ::Log.capture("shards") do |logs|
+          site.answer("/")
+          logs.next(:warn, "#{old} could not be removed (In use). It is tried again before the next build.")
+          logs.empty
+        end
+        Dir.children(copied.folder).sort!.should eq(["site0", "site1"])
+
+        copied.set("README.md", "third")
+        site.answer("/")
+        Dir.children(copied.folder).should eq(["site2"])
+
+        Dir.mkdir(old)
+        copied.set("README.md", "fourth")
+        site.answer("/")
+        Dir.children(copied.folder).sort!.should eq(["site0", "site3"])
+      end
+
       it "keeps nothing of a build that failed" do
         without_log do
           failing = true
@@ -508,6 +577,16 @@ module Shards::Commands
 
         copied.site.answer("/").body.should eq(copied.page([{"README.md", "before"}]))
         copied.site.answer("/").body.should eq(copied.page([{"README.md", "saved"}]))
+        copied.builds.should eq(2)
+      end
+
+      it "builds again when a file added during the build is gone by the next refresh" do
+        copied = CopiedSite.new
+        copied.before_reading = -> { copied.set(".mcp.json", "{}"); copied.before_reading = -> { } }
+        copied.site.answer("/").should eq(copied.index([{".mcp.json", "{}"}]))
+
+        copied.set(".mcp.json", nil)
+        copied.site.answer("/").should eq(copied.index([] of {String, String}))
         copied.builds.should eq(2)
       end
 
@@ -695,6 +774,18 @@ module Shards::Commands
     end
 
     describe "#close" do
+      it "closes quietly when the site folder is already gone" do
+        copied = CopiedSite.new
+        copied.site.answer("/")
+        copied.site.close
+        Dir.exists?(copied.folder).should be_false
+
+        ::Log.capture("shards") do |logs|
+          copied.site.close
+          logs.empty
+        end
+      end
+
       it "removes the site" do
         copied = CopiedSite.new
         copied.site.answer("/")

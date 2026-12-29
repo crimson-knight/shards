@@ -163,6 +163,14 @@ module Shards::Commands
         end
       end
 
+      it "lists every option that takes a value in the next word" do
+        Docs::Options::VALUE_OPTIONS.should eq({
+          "--port", "--output", "-o", "--format", "-f", "--prelude", "--define", "-D", "--project-name", "--project-version",
+          "--source-refname", "--source-url-pattern", "--json-config-url", "--canonical-base-url", "--base-path",
+          "--sitemap-base-url", "-b", "--sitemap-priority", "--sitemap-changefreq", "--warnings", "--exclude-warnings",
+        })
+      end
+
       it "leaves out the value of every other option, in each form" do
         fixed = Docs::Options.new([] of String).watched
         (Docs::Options::VALUE_OPTIONS.to_a - ["--port", "--prelude", "--format", "-f"]).each do |option|
