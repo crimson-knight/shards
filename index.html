@@ -1368,6 +1368,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/Commands/Docs/ReadmeTables" data-name="shards::commands::docs::readmetables">
+      <a href="Shards/Commands/Docs/ReadmeTables.html">ReadmeTables</a>
+      
+    </li>
+  
 </ul>
 
       
@@ -2335,12 +2340,6 @@
 
 
 <div class="main-content">
-<section class="minecart-story">
-  <h2>Minecart</h2>
-  <p><strong>Minecart</strong> is a drop-in compatible fork of Crystal Shards with additional supply-chain and developer tooling.</p>
-  <p>Minecart was formerly distributed as <code>shards-alpha</code>. The project keeps the upstream Shards workflow and remains compatible with stock <code>shards</code> for dependency management.</p>
-</section>
-
 <div class="docs-resource-bar">
   <span class="ai-label">Docs exports:</span>
   <a class="ai-btn resource-btn" href="index.json">JSON</a>
@@ -2465,15 +2464,20 @@ stays complete for the next <code>minecart update</code>.</p>
     <use href="#octicon-link"/>
   </svg>
 </a>What it adds to shards</h2>
-<p>| Area | Commands | What it does |
-|---|---|---|
-| Integrity | <code>install</code>, <code>lock --update-checksums</code> | Newly fetched dependencies get a <code>sha256-v2:</code> checksum in <code>shard.lock</code>. Path policy applies to local sources. Frozen installs also verify recorded path checksums. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts. |
-| Supply chain | <code>audit</code>, <code>licenses</code>, <code>policy</code>, <code>diff</code> | Scans locked dependencies against <a href="https://osv.dev/">OSV</a>, lists and checks licenses, enforces a <code>.minecart-policy.yml</code>, compares lockfile states. |
-| Reports | <code>sbom</code>, <code>compliance-report</code> | SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors. |
-| AI context | <code>ai-docs</code>, <code>mcp</code>, <code>assistant</code> | Installs the <code>CLAUDE.md</code>, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project. |
-| Scripts | <code>run-script</code> | Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass. |
-| Cache | <code>cache</code> | Shows the size of the source trees kept in the cache; <code>cache clear</code> removes those not in use. Installs remove trees unused for 30 days, and the least recently used ones above 5 GB (<a href="docs/shards.adoc#environment-variables">settings</a>). |
-| Docs | <code>docs</code> | Generates themed Crystal API documentation. |</p>
+<table>
+<thead>
+<tr><th>Area</th><th>Commands</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td>Integrity</td><td><code>install</code>, <code>lock --update-checksums</code></td><td>Newly fetched dependencies get a <code>sha256-v2:</code> checksum in <code>shard.lock</code>. Path policy applies to local sources. Frozen installs also verify recorded path checksums. Legacy checksums remain valid until upgraded. Verification precedes postinstall scripts.</td></tr>
+<tr><td>Supply chain</td><td><code>audit</code>, <code>licenses</code>, <code>policy</code>, <code>diff</code></td><td>Scans locked dependencies against <a href="https://osv.dev/">OSV</a>, lists and checks licenses, enforces a <code>.minecart-policy.yml</code>, compares lockfile states.</td></tr>
+<tr><td>Reports</td><td><code>sbom</code>, <code>compliance-report</code></td><td>SPDX 2.3 or CycloneDX 1.6 JSON; one HTML, Markdown or JSON report for auditors.</td></tr>
+<tr><td>AI context</td><td><code>ai-docs</code>, <code>mcp</code>, <code>assistant</code></td><td>Installs the <code>CLAUDE.md</code>, skills and MCP servers that dependencies ship, with update safety; sets up Claude Code skills and agents for a project.</td></tr>
+<tr><td>Scripts</td><td><code>run-script</code></td><td>Minecart tracks the postinstall command string. If it differs from a command recorded as run for that shard in this installation, Minecart warns and skips it on that pass.</td></tr>
+<tr><td>Cache</td><td><code>cache</code></td><td>Shows the size of the source trees kept in the cache; <code>cache clear</code> removes those not in use. Installs remove trees unused for 30 days, and the least recently used ones above 5 GB (<a href="docs/shards.adoc#environment-variables">settings</a>).</td></tr>
+<tr><td>Docs</td><td><code>docs</code></td><td>Generates themed Crystal API documentation.</td></tr>
+</tbody>
+</table>
 <pre><code class="language-mermaid">flowchart LR
     yml[&quot;shard.yml&quot;] --&gt; resolve[&quot;Resolve versions&quot;]
     resolve --&gt; policy[&quot;Check policy and required lock checksums&quot;]
@@ -2526,14 +2530,19 @@ directory with shard-namespaced paths.</p>
 <pre><code class="language-sh">minecart install          # AI docs are installed alongside dependencies
 minecart ai-docs          # Check status of installed AI documentation</code></pre>
 <p>Auto-detected locations in each dependency:</p>
-<p>| Shard path | Installed as |
-|---|---|
-| <code>.claude/skills/&lt;name&gt;/</code> | <code>.claude/skills/&lt;shard&gt;--&lt;name&gt;/</code> |
-| <code>.claude/agents/&lt;name&gt;.md</code> | <code>.claude/agents/&lt;shard&gt;--&lt;name&gt;.md</code> |
-| <code>.claude/commands/&lt;name&gt;.md</code> | <code>.claude/commands/&lt;shard&gt;:&lt;name&gt;.md</code> |
-| <code>CLAUDE.md</code> | <code>.claude/skills/&lt;shard&gt;--docs/SKILL.md</code> |
-| <code>AGENTS.md</code> | <code>.claude/skills/&lt;shard&gt;--docs/reference/AGENTS.md</code> |
-| <code>.mcp.json</code> | Merged into <code>.mcp-shards.json</code> |</p>
+<table>
+<thead>
+<tr><th>Shard path</th><th>Installed as</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.claude/skills/&lt;name&gt;/</code></td><td><code>.claude/skills/&lt;shard&gt;--&lt;name&gt;/</code></td></tr>
+<tr><td><code>.claude/agents/&lt;name&gt;.md</code></td><td><code>.claude/agents/&lt;shard&gt;--&lt;name&gt;.md</code></td></tr>
+<tr><td><code>.claude/commands/&lt;name&gt;.md</code></td><td><code>.claude/commands/&lt;shard&gt;:&lt;name&gt;.md</code></td></tr>
+<tr><td><code>CLAUDE.md</code></td><td><code>.claude/skills/&lt;shard&gt;--docs/SKILL.md</code></td></tr>
+<tr><td><code>AGENTS.md</code></td><td><code>.claude/skills/&lt;shard&gt;--docs/reference/AGENTS.md</code></td></tr>
+<tr><td><code>.mcp.json</code></td><td>Merged into <code>.mcp-shards.json</code></td></tr>
+</tbody>
+</table>
 <h4><a id="version-tracking-and-update-safety" class="anchor" href="#version-tracking-and-update-safety">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -2617,6 +2626,7 @@ minecart sbom --format=cyclonedx   # CycloneDX 1.6 JSON</code></pre>
 </a>Documentation Generation</h3>
 <p>Generate Crystal API documentation with optional theming:</p>
 <pre><code class="language-sh">minecart docs</code></pre>
+<p>Colors and fonts are variables such as <code>--sidebar-bg</code>. Set the ones you want in <code>docs-theme/style.css</code>, for example <code>:root { --sidebar-bg: #0b1f33; }</code>. Rules with selectors work there too.</p>
 <h3><a id="for-shard-authors" class="anchor" href="#for-shard-authors">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -2640,13 +2650,18 @@ demo project.</p>
 project in one command:</p>
 <pre><code class="language-sh">minecart assistant init       # Install skills, agents, settings, and MCP config</code></pre>
 <p>This creates:</p>
-<p>| What | Files |
-|------|-------|
-| <strong>Skills</strong> (6) | <code>/audit</code>, <code>/licenses</code>, <code>/policy-check</code>, <code>/diff-deps</code>, <code>/compliance-report</code>, <code>/sbom</code> |
-| <strong>Agents</strong> (2) | <code>compliance-checker</code>, <code>security-reviewer</code> |
-| <strong>Settings</strong> | <code>.claude/settings.json</code> (pre-approved compliance commands) |
-| <strong>Context</strong> | <code>.claude/CLAUDE.md</code> (project overview for Claude) |
-| <strong>MCP server</strong> | <code>.mcp.json</code> entry for the compliance MCP server |</p>
+<table>
+<thead>
+<tr><th>What</th><th>Files</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Skills</strong> (6)</td><td><code>/audit</code>, <code>/licenses</code>, <code>/policy-check</code>, <code>/diff-deps</code>, <code>/compliance-report</code>, <code>/sbom</code></td></tr>
+<tr><td><strong>Agents</strong> (2)</td><td><code>compliance-checker</code>, <code>security-reviewer</code></td></tr>
+<tr><td><strong>Settings</strong></td><td><code>.claude/settings.json</code> (pre-approved compliance commands)</td></tr>
+<tr><td><strong>Context</strong></td><td><code>.claude/CLAUDE.md</code> (project overview for Claude)</td></tr>
+<tr><td><strong>MCP server</strong></td><td><code>.mcp.json</code> entry for the compliance MCP server</td></tr>
+</tbody>
+</table>
 <p>A tracking file (<code>.claude/.assistant-config.yml</code>) records the installed
 version, enabled components, and per-file checksums so upgrades can
 detect and preserve your local modifications.</p>
@@ -2938,22 +2953,39 @@ details.</p>
 </div>
 <script>
 (function() {
+  // The text of an element, with a line break for each <br>.
+  function textOf(el) {
+    var copy = el.cloneNode(true);
+    copy.querySelectorAll('br').forEach(function(br) { br.replaceWith('\n'); });
+    return copy.textContent.trim();
+  }
+
   function getPageMarkdown() {
     var title = document.querySelector('h1.type-name');
     var content = document.querySelector('.main-content');
     if (!content) return '';
 
     var text = '';
-    if (title) text += '# ' + title.textContent.trim() + '\n\n';
+    if (title) text += '# ' + textOf(title) + '\n\n';
 
-    var sections = content.querySelectorAll('h2, p, pre, dl, .entry-detail');
+    var sections = content.querySelectorAll('h2, p, pre, table, dl, .entry-detail');
     sections.forEach(function(el) {
-      if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
-      else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
-      else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+      if (el.tagName === 'H2') text += '## ' + textOf(el) + '\n\n';
+      else if (el.tagName === 'P') text += textOf(el) + '\n\n';
+      else if (el.tagName === 'PRE') text += '```\n' + textOf(el) + '\n```\n\n';
+      else if (el.tagName === 'TABLE') {
+        Array.from(el.rows).forEach(function(row, index) {
+          var cells = Array.from(row.cells).map(function(cell) {
+            return textOf(cell).replace(/\s+/g, ' ').replace(/\|/g, '\\|');
+          });
+          text += '| ' + cells.join(' | ') + ' |\n';
+          if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
+        });
+        text += '\n';
+      }
       else if (el.tagName === 'DL') {
         el.querySelectorAll('dt').forEach(function(dt) {
-          text += '- `' + dt.textContent.trim() + '`\n';
+          text += '- `' + textOf(dt) + '`\n';
         });
         text += '\n';
       }
@@ -2996,7 +3028,7 @@ details.</p>
   }
 
   function viewMarkdown() {
-    var mdPath = window.location.pathname.replace(/\.html$/, '.md');
+    var mdPath = window.location.pathname.replace(/\/$/, '/index.html').replace(/\.html$/, '.md');
     if (mdPath === window.location.pathname) mdPath += '.md';
     window.open(mdPath, '_blank');
   }

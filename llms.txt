@@ -244,6 +244,7 @@ Additional markdown pages:
 - /Shards/Commands/Diff.md
 - /Shards/Commands/Docs.md
 - /Shards/Commands/Docs/AgentFileEntry.md
+- /Shards/Commands/Docs/ReadmeTables.md
 - /Shards/Commands/Init.md
 - /Shards/Commands/Install.md
 - /Shards/Commands/Licenses.md

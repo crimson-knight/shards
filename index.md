@@ -331,6 +331,8 @@ Generate Crystal API documentation with optional theming:
 minecart docs
 ```
 
+Colors and fonts are variables such as `--sidebar-bg`. Set the ones you want in `docs-theme/style.css`, for example `:root { --sidebar-bg: #0b1f33; }`. Rules with selectors work there too.
+
 ### 
   
     

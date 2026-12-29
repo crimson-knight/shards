@@ -1368,6 +1368,11 @@
       
     </li>
   
+  <li class=" " data-id="Ashard/Shards/Commands/Docs/ReadmeTables" data-name="shards::commands::docs::readmetables">
+      <a href="../../Shards/Commands/Docs/ReadmeTables.html">ReadmeTables</a>
+      
+    </li>
+  
 </ul>
 
       
@@ -2400,8 +2405,22 @@
   </h2>
   
     
-      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L15" target="_blank">
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L16" target="_blank">
         commands/docs.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs/readme_tables.cr#L3" target="_blank">
+        commands/docs/readme_tables.cr
+      </a>
+    
+    <br/>
+  
+    
+      <a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs/theme_colors.cr#L3" target="_blank">
+        commands/docs/theme_colors.cr
       </a>
     
     <br/>
@@ -2422,12 +2441,12 @@
   <dl>
     
       <dt class="entry-const" id="AI_BUTTONS_CSS">
-        <strong>AI_BUTTONS_CSS</strong> = <code><span class="s">&quot;.ai-assistant-bar {\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  margin: 15px 0;\n  padding: 10px 0;\n  border-top: 1px solid var(--h2-border, #E6E6E6);\n  flex-wrap: wrap;\n}\n.ai-assistant-bar .ai-label {\n  font-size: 13px;\n  color: var(--ai-btn-text, #555);\n  margin-right: 4px;\n}\n.ai-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 5px 12px;\n  border: 1px solid var(--ai-btn-border, #ddd);\n  border-radius: 6px;\n  background: var(--ai-btn-bg, #f0f0f0);\n  color: var(--ai-btn-text, #555);\n  text-decoration: none;\n  font-size: 13px;\n  cursor: pointer;\n  transition: background .15s, border-color .15s;\n}\n.ai-btn:hover {\n  background: var(--ai-btn-hover-bg, #e0e0e0);\n  border-color: var(--ai-btn-border, #ccc);\n}\n.ai-btn:visited {\n  color: var(--ai-btn-text, #555);\n}\n.ai-btn svg {\n  width: 16px;\n  height: 16px;\n  flex-shrink: 0;\n}\n.ai-btn.claude-btn:hover { border-color: #D97706; }\n.ai-btn.chatgpt-btn:hover { border-color: #10A37F; }\n.ai-btn.gemini-btn:hover { border-color: #4285F4; }\n.ai-btn.md-btn:hover { border-color: var(--accent-secondary, #624288); }\n.docs-resource-bar {\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  margin: 0 0 16px;\n  flex-wrap: wrap;\n}\n.docs-resource-bar .resource-btn:hover {\n  border-color: var(--accent-secondary, #624288);\n}\n.ashard-story {\n  margin: 0 0 18px;\n  padding: 16px 18px;\n  border: 1px solid rgba(98, 66, 136, 0.16);\n  border-radius: 14px;\n  background:\n    linear-gradient(135deg, rgba(238, 231, 248, 0.95), rgba(248, 244, 253, 0.95)),\n    radial-gradient(circle at top right, rgba(98, 66, 136, 0.12), transparent 42%);\n  box-shadow: 0 18px 40px rgba(71, 38, 110, 0.08);\n}\n.ashard-story h2 {\n  margin: 0 0 10px;\n  padding: 0;\n  border: 0;\n}\n.ashard-story p {\n  margin: 0 0 10px;\n}\n.ashard-story p:last-child {\n  margin-bottom: 0;\n}\n.ashard-story code {\n  font-size: .95em;\n}\n@media (prefers-color-scheme: dark) {\n  .ashard-story {\n    border-color: rgba(176, 146, 212, 0.22);\n    background:\n      linear-gradient(135deg, rgba(42, 31, 58, 0.95), rgba(28, 24, 36, 0.96)),\n      radial-gradient(circle at top right, rgba(176, 146, 212, 0.15), transparent 42%);\n    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);\n  }\n}&quot;</span></code>
+        <strong>AI_BUTTONS_CSS</strong> = <code><span class="s">&quot;.ai-assistant-bar {\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  margin: 15px 0;\n  padding: 10px 0;\n  border-top: 1px solid var(--h2-border, #E6E6E6);\n  flex-wrap: wrap;\n}\n.ai-assistant-bar .ai-label {\n  font-size: 13px;\n  color: var(--ai-btn-text, #555);\n  margin-right: 4px;\n}\n.ai-btn {\n  display: inline-flex;\n  align-items: center;\n  gap: 6px;\n  padding: 5px 12px;\n  border: 1px solid var(--ai-btn-border, #ddd);\n  border-radius: 6px;\n  background: var(--ai-btn-bg, #f0f0f0);\n  color: var(--ai-btn-text, #555);\n  text-decoration: none;\n  font-size: 13px;\n  cursor: pointer;\n  transition: background .15s, border-color .15s;\n}\n.ai-btn:hover {\n  background: var(--ai-btn-hover-bg, #e0e0e0);\n  border-color: var(--ai-btn-border, #ccc);\n}\n.ai-btn:visited {\n  color: var(--ai-btn-text, #555);\n}\n.ai-btn svg {\n  width: 16px;\n  height: 16px;\n  flex-shrink: 0;\n}\n.ai-btn.claude-btn:hover { border-color: #D97706; }\n.ai-btn.chatgpt-btn:hover { border-color: #10A37F; }\n.ai-btn.gemini-btn:hover { border-color: #4285F4; }\n.ai-btn.md-btn:hover { border-color: var(--accent-secondary, #624288); }\n.docs-resource-bar {\n  display: flex;\n  gap: 8px;\n  align-items: center;\n  margin: 0 0 16px;\n  flex-wrap: wrap;\n}\n.docs-resource-bar .resource-btn:hover {\n  border-color: var(--accent-secondary, #624288);\n}&quot;</span></code>
       </dt>
       
     
       <dt class="entry-const" id="AI_BUTTONS_JS">
-        <strong>AI_BUTTONS_JS</strong> = <code><span class="s">&quot;&lt;script&gt;\n(function() {\n  function getPageMarkdown() {\n    var title = document.querySelector(&#39;h1.type-name&#39;);\n    var content = document.querySelector(&#39;.main-content&#39;);\n    if (!content) return &#39;&#39;;\n\n    var text = &#39;&#39;;\n    if (title) text += &#39;# &#39; + title.textContent.trim() + &#39;\\n\\n&#39;;\n\n    var sections = content.querySelectorAll(&#39;h2, p, pre, dl, .entry-detail&#39;);\n    sections.forEach(function(el) {\n      if (el.tagName === &#39;H2&#39;) text += &#39;## &#39; + el.textContent.trim() + &#39;\\n\\n&#39;;\n      else if (el.tagName === &#39;P&#39;) text += el.textContent.trim() + &#39;\\n\\n&#39;;\n      else if (el.tagName === &#39;PRE&#39;) text += &#39;```\\n&#39; + el.textContent.trim() + &#39;\\n```\\n\\n&#39;;\n      else if (el.tagName === &#39;DL&#39;) {\n        el.querySelectorAll(&#39;dt&#39;).forEach(function(dt) {\n          text += &#39;- `&#39; + dt.textContent.trim() + &#39;`\\n&#39;;\n        });\n        text += &#39;\\n&#39;;\n      }\n    });\n    return text;\n  }\n\n  function buildPrompt(typeName, projectName) {\n    return &#39;I\\&#39;m working with the &#39; + projectName + &#39; Crystal library. &#39; +\n           &#39;Help me understand and use `&#39; + typeName + &#39;`. &#39; +\n           &#39;Here is the API documentation:\\n\\n&#39;;\n  }\n\n  function getTypeName() {\n    var el = document.querySelector(&#39;h1.type-name&#39;);\n    return el ? el.textContent.trim() : document.title;\n  }\n\n  function getProjectName() {\n    var el = document.querySelector(&#39;.project-name&#39;);\n    return el ? el.textContent.trim() : &#39;this project&#39;;\n  }\n\n  function openInClaude() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://claude.ai/new?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function openInChatGPT() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://chatgpt.com/?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function openInGemini() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://gemini.google.com/app?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function viewMarkdown() {\n    var mdPath = window.location.pathname.replace(/\\.html$/, &#39;.md&#39;);\n    if (mdPath === window.location.pathname) mdPath += &#39;.md&#39;;\n    window.open(mdPath, &#39;_blank&#39;);\n  }\n\n  document.addEventListener(&#39;DOMContentLoaded&#39;, function() {\n    var h1 = document.querySelector(&#39;h1.type-name&#39;);\n    var mainContent = document.querySelector(&#39;.main-content&#39;);\n    if (!mainContent) return;\n\n    var bar = document.createElement(&#39;div&#39;);\n    bar.className = &#39;ai-assistant-bar&#39;;\n    bar.innerHTML =\n      &#39;&lt;span class=\&quot;ai-label\&quot;&gt;Discuss with AI:&lt;/span&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn claude-btn\&quot; onclick=\&quot;window.__openInClaude()\&quot; title=\&quot;Open in Claude\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h-2v-2h2v2zm2.07-7.75l-.9.92C11.45 10.9 11 11.5 11 13H9v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H6c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Claude&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn chatgpt-btn\&quot; onclick=\&quot;window.__openInChatGPT()\&quot; title=\&quot;Open in ChatGPT\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;ChatGPT&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn gemini-btn\&quot; onclick=\&quot;window.__openInGemini()\&quot; title=\&quot;Open in Gemini\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.18 8 12 11.82 4.82 8 12 4.18zM4 9.12l7 3.5V19.5l-7-3.5V9.12zm9 10.38v-6.88l7-3.5v6.88l-7 3.5z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Gemini&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn md-btn\&quot; onclick=\&quot;window.__viewMarkdown()\&quot; title=\&quot;View as Markdown\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M20.56 18H3.44C2.65 18 2 17.37 2 16.59V7.41C2 6.63 2.65 6 3.44 6h17.12c.79 0 1.44.63 1.44 1.41v9.18c0 .78-.65 1.41-1.44 1.41zM6.81 15.19v-3.68l1.83 2.29 1.83-2.29v3.68h1.83V8.81h-1.83l-1.83 2.29-1.83-2.29H5v6.38h1.81zm10.99-3.19h-1.83V8.81h-1.83V12h-1.84l2.75 3.19L17.8 12z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Markdown&#39; +\n      &#39;&lt;/button&gt;&#39;;\n\n    if (h1 &amp;&amp; h1.nextSibling) {\n      mainContent.insertBefore(bar, h1.nextSibling);\n    } else {\n      mainContent.insertBefore(bar, mainContent.firstChild);\n    }\n  });\n\n  window.__openInClaude = openInClaude;\n  window.__openInChatGPT = openInChatGPT;\n  window.__openInGemini = openInGemini;\n  window.__viewMarkdown = viewMarkdown;\n})();\n&lt;/script&gt;&quot;</span></code>
+        <strong>AI_BUTTONS_JS</strong> = <code><span class="s">&quot;&lt;script&gt;\n(function() {\n  // The text of an element, with a line break for each &lt;br&gt;.\n  function textOf(el) {\n    var copy = el.cloneNode(true);\n    copy.querySelectorAll(&#39;br&#39;).forEach(function(br) { br.replaceWith(&#39;\\n&#39;); });\n    return copy.textContent.trim();\n  }\n\n  function getPageMarkdown() {\n    var title = document.querySelector(&#39;h1.type-name&#39;);\n    var content = document.querySelector(&#39;.main-content&#39;);\n    if (!content) return &#39;&#39;;\n\n    var text = &#39;&#39;;\n    if (title) text += &#39;# &#39; + textOf(title) + &#39;\\n\\n&#39;;\n\n    var sections = content.querySelectorAll(&#39;h2, p, pre, table, dl, .entry-detail&#39;);\n    sections.forEach(function(el) {\n      if (el.tagName === &#39;H2&#39;) text += &#39;## &#39; + textOf(el) + &#39;\\n\\n&#39;;\n      else if (el.tagName === &#39;P&#39;) text += textOf(el) + &#39;\\n\\n&#39;;\n      else if (el.tagName === &#39;PRE&#39;) text += &#39;```\\n&#39; + textOf(el) + &#39;\\n```\\n\\n&#39;;\n      else if (el.tagName === &#39;TABLE&#39;) {\n        Array.from(el.rows).forEach(function(row, index) {\n          var cells = Array.from(row.cells).map(function(cell) {\n            return textOf(cell).replace(/\\s+/g, &#39; &#39;).replace(/\\|/g, &#39;\\\\|&#39;);\n          });\n          text += &#39;| &#39; + cells.join(&#39; | &#39;) + &#39; |\\n&#39;;\n          if (index === 0) text += &#39;|&#39; + cells.map(function() { return &#39;---|&#39;; }).join(&#39;&#39;) + &#39;\\n&#39;;\n        });\n        text += &#39;\\n&#39;;\n      }\n      else if (el.tagName === &#39;DL&#39;) {\n        el.querySelectorAll(&#39;dt&#39;).forEach(function(dt) {\n          text += &#39;- `&#39; + textOf(dt) + &#39;`\\n&#39;;\n        });\n        text += &#39;\\n&#39;;\n      }\n    });\n    return text;\n  }\n\n  function buildPrompt(typeName, projectName) {\n    return &#39;I\\&#39;m working with the &#39; + projectName + &#39; Crystal library. &#39; +\n           &#39;Help me understand and use `&#39; + typeName + &#39;`. &#39; +\n           &#39;Here is the API documentation:\\n\\n&#39;;\n  }\n\n  function getTypeName() {\n    var el = document.querySelector(&#39;h1.type-name&#39;);\n    return el ? el.textContent.trim() : document.title;\n  }\n\n  function getProjectName() {\n    var el = document.querySelector(&#39;.project-name&#39;);\n    return el ? el.textContent.trim() : &#39;this project&#39;;\n  }\n\n  function openInClaude() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://claude.ai/new?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function openInChatGPT() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://chatgpt.com/?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function openInGemini() {\n    var prompt = buildPrompt(getTypeName(), getProjectName()) + getPageMarkdown();\n    var url = &#39;https://gemini.google.com/app?q=&#39; + encodeURIComponent(prompt);\n    window.open(url, &#39;_blank&#39;);\n  }\n\n  function viewMarkdown() {\n    var mdPath = window.location.pathname.replace(/\\/$/, &#39;/index.html&#39;).replace(/\\.html$/, &#39;.md&#39;);\n    if (mdPath === window.location.pathname) mdPath += &#39;.md&#39;;\n    window.open(mdPath, &#39;_blank&#39;);\n  }\n\n  document.addEventListener(&#39;DOMContentLoaded&#39;, function() {\n    var h1 = document.querySelector(&#39;h1.type-name&#39;);\n    var mainContent = document.querySelector(&#39;.main-content&#39;);\n    if (!mainContent) return;\n\n    var bar = document.createElement(&#39;div&#39;);\n    bar.className = &#39;ai-assistant-bar&#39;;\n    bar.innerHTML =\n      &#39;&lt;span class=\&quot;ai-label\&quot;&gt;Discuss with AI:&lt;/span&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn claude-btn\&quot; onclick=\&quot;window.__openInClaude()\&quot; title=\&quot;Open in Claude\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h-2v-2h2v2zm2.07-7.75l-.9.92C11.45 10.9 11 11.5 11 13H9v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H6c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Claude&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn chatgpt-btn\&quot; onclick=\&quot;window.__openInChatGPT()\&quot; title=\&quot;Open in ChatGPT\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;ChatGPT&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn gemini-btn\&quot; onclick=\&quot;window.__openInGemini()\&quot; title=\&quot;Open in Gemini\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18L19.18 8 12 11.82 4.82 8 12 4.18zM4 9.12l7 3.5V19.5l-7-3.5V9.12zm9 10.38v-6.88l7-3.5v6.88l-7 3.5z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Gemini&#39; +\n      &#39;&lt;/button&gt;&#39; +\n      &#39;&lt;button class=\&quot;ai-btn md-btn\&quot; onclick=\&quot;window.__viewMarkdown()\&quot; title=\&quot;View as Markdown\&quot;&gt;&#39; +\n        &#39;&lt;svg viewBox=\&quot;0 0 24 24\&quot; fill=\&quot;none\&quot;&gt;&lt;path d=\&quot;M20.56 18H3.44C2.65 18 2 17.37 2 16.59V7.41C2 6.63 2.65 6 3.44 6h17.12c.79 0 1.44.63 1.44 1.41v9.18c0 .78-.65 1.41-1.44 1.41zM6.81 15.19v-3.68l1.83 2.29 1.83-2.29v3.68h1.83V8.81h-1.83l-1.83 2.29-1.83-2.29H5v6.38h1.81zm10.99-3.19h-1.83V8.81h-1.83V12h-1.84l2.75 3.19L17.8 12z\&quot; fill=\&quot;currentColor\&quot;/&gt;&lt;/svg&gt;&#39; +\n        &#39;Markdown&#39; +\n      &#39;&lt;/button&gt;&#39;;\n\n    if (h1 &amp;&amp; h1.nextSibling) {\n      mainContent.insertBefore(bar, h1.nextSibling);\n    } else {\n      mainContent.insertBefore(bar, mainContent.firstChild);\n    }\n  });\n\n  window.__openInClaude = openInClaude;\n  window.__openInChatGPT = openInChatGPT;\n  window.__openInGemini = openInGemini;\n  window.__viewMarkdown = viewMarkdown;\n})();\n&lt;/script&gt;&quot;</span></code>
       </dt>
       
     
@@ -2446,6 +2465,18 @@ gives the level. Each level closes its own tag because Mica, the
 <code>-Duse_mica</code> Regex engine, has no backreferences (<code>&lt;\/h&gt;</code>). Only the
 alternative for the digit at a position can match there, so a single
 pass finds exactly the matches the backreference form found.</p>
+      </dd>
+      
+    
+      <dt class="entry-const" id="THEMED_DECLARATIONS">
+        <strong>THEMED_DECLARATIONS</strong> = <code>{<span class="s">&quot;html, body&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--body-bg)&quot;</span>}, <span class="s">&quot;body&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;font-family&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--body-font)&quot;</span>, <span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--body-text)&quot;</span>}, <span class="s">&quot;a&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--link-color)&quot;</span>}, <span class="s">&quot;a:visited&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--link-visited)&quot;</span>}, <span class="s">&quot;.main-content a:visited&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--link-visited)&quot;</span>}, <span class="s">&quot;h1, h2, h3, h4, h5, h6&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--heading-color)&quot;</span>}, <span class="s">&quot;h2&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;border-bottom&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--h2-border)&quot;</span>}, <span class="s">&quot;h1.type-name&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--type-name-color)&quot;</span>, <span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--type-name-bg)&quot;</span>, <span class="s">&quot;border&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--type-name-border)&quot;</span>}, <span class="s">&quot;.sidebar&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;width&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-width)&quot;</span>, <span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-text)&quot;</span>, <span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-bg)&quot;</span>, <span class="s">&quot;box-shadow&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;inset -3px 0 4px var(--sidebar-shadow)&quot;</span>}, <span class="s">&quot;.sidebar input&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;box-shadow&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;0px 3px 5px var(--sidebar-input-shadow)&quot;</span>}, <span class="s">&quot;.sidebar input:focus&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;box-shadow&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;0px 5px 6px var(--sidebar-input-focus-shadow)&quot;</span>}, <span class="s">&quot;.sidebar a:focus&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;outline&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--sidebar-focus-outline)&quot;</span>}, <span class="s">&quot;.sidebar .current &gt; a, .sidebar a:hover&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-link-hover)&quot;</span>}, <span class="s">&quot;.project-name&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--project-name-color)&quot;</span>}, <span class="s">&quot;.kind&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--kind-color)&quot;</span>}, <span class="s">&quot;.entry-const&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;font-family&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--code-font)&quot;</span>}, <span class="s">&quot;.superclass-hierarchy .superclass a, .other-type a, .entry-summary .signature&quot;</span> <span class="o">=&gt;</span> <span class="t">SIGNATURE</span>, <span class="s">&quot;.superclass-hierarchy .superclass a, .superclass-hierarchy .superclass a:visited, .other-type a, .other-type a:visited, .entry-summary .signature, .entry-summary a:visited&quot;</span> <span class="o">=&gt;</span> <span class="t">SIGNATURE</span>, <span class="s">&quot;.entry-detail .signature&quot;</span> <span class="o">=&gt;</span> <span class="t">SIGNATURE</span>, <span class="s">&quot;.superclass-hierarchy .superclass a:hover, .other-type a:hover, .entry-summary .signature:hover&quot;</span> <span class="o">=&gt;</span> <span class="t">SIGNATURE_HOVER</span>, <span class="s">&quot;.entry-detail:target .signature&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--accent-highlight)&quot;</span>, <span class="s">&quot;border&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--signature-hover-border)&quot;</span>}, <span class="s">&quot;.entry-detail .signature .method-permalink&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--permalink-color)&quot;</span>}, <span class="s">&quot;.methods-inherited a&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--inherited-link)&quot;</span>}, <span class="s">&quot;.methods-inherited a, .methods-inherited a:visited&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--inherited-link)&quot;</span>}, <span class="s">&quot;.methods-inherited a:hover&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--inherited-link-hover)&quot;</span>}, <span class="s">&quot;.methods-inherited .tooltip&gt;span&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--inherited-tooltip-bg)&quot;</span>}, <span class="s">&quot;.methods-inherited .tooltip *&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--accent-primary)&quot;</span>}, <span class="s">&quot;pre&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--pre-text)&quot;</span>, <span class="s">&quot;background&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--pre-bg)&quot;</span>, <span class="s">&quot;border&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--pre-border)&quot;</span>}, <span class="s">&quot;table&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--pre-bg)&quot;</span>, <span class="s">&quot;border&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--table-border)&quot;</span>}, <span class="s">&quot;pre, table&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--pre-text)&quot;</span>, <span class="s">&quot;background&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--pre-bg)&quot;</span>, <span class="s">&quot;border&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;&quot;</span>}, <span class="s">&quot;table th&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;border-bottom&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;1px solid var(--table-border)&quot;</span>}, <span class="s">&quot;code&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;font-family&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--code-font)&quot;</span>}, <span class="s">&quot;:not(pre) &gt; code&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--code-bg)&quot;</span>}, <span class="s">&quot;:not(pre)&gt;code&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--code-bg)&quot;</span>}, <span class="s">&quot;.c&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-comment)&quot;</span>}, <span class="s">&quot;.n&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-number)&quot;</span>}, <span class="s">&quot;.t&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-type)&quot;</span>}, <span class="s">&quot;.s&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-string)&quot;</span>}, <span class="s">&quot;.i&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-interpolation)&quot;</span>}, <span class="s">&quot;.k&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-keyword)&quot;</span>}, <span class="s">&quot;.o&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-operator)&quot;</span>}, <span class="s">&quot;.m&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--syntax-method)&quot;</span>}, <span class="s">&quot;.search-result.current&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;border-left-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--search-current-border)&quot;</span>, <span class="s">&quot;background-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--search-current-bg)&quot;</span>}, <span class="s">&quot;.search-result.current:hover, .search-result.current:focus&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;border-left-color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-link-hover)&quot;</span>}, <span class="s">&quot;.search-result:not(.current):hover .search-result__title &gt; a, .search-result:not(.current):focus .search-result__title &gt; a, .search-result__title &gt; a:focus&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--sidebar-link-hover)&quot;</span>}, <span class="s">&quot;.search-result__title &gt; a &gt; .args&quot;</span> <span class="o">=&gt;</span> {<span class="s">&quot;color&quot;</span> <span class="o">=&gt;</span> <span class="s">&quot;var(--search-args-color)&quot;</span>}}</code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>The declarations of Crystal's stylesheet that take their value from a
+variable of <code><a href="../../Shards/Commands/Docs.html#CSS_VARIABLES">CSS_VARIABLES</a></code>: selector, property, new value. An empty
+value removes the declaration. Selectors are written on one line, as
+<code><a href="../../Shards/Commands/Docs.html#use_theme_variables%28stylesheet%3AString%29%3AString-class-method">.use_theme_variables</a></code> compares them.</p>
       </dd>
       
     
@@ -2475,6 +2506,13 @@ pass finds exactly the matches the backreference form found.</p>
     
       <li class="entry-summary">
         <a href="#strip_tags%28html%3AString%29%3AString-class-method" class="signature"><strong>.strip_tags</strong>(html : String) : String</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#use_theme_variables%28stylesheet%3AString%29%3AString-class-method" class="signature"><strong>.use_theme_variables</strong>(stylesheet : String) : String</a>
+        
+          <div class="summary"><p>Returns <em>stylesheet</em> (Crystal's own <code>css/style.css</code>) with the values in <code><a href="../../Shards/Commands/Docs.html#THEMED_DECLARATIONS">THEMED_DECLARATIONS</a></code> read from theme variables.</p></div>
         
       </li>
     
@@ -2667,7 +2705,7 @@ followed by a blank line, with the tags inside the heading stripped.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L858" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L823" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2683,7 +2721,32 @@ followed by a blank line, with the tags inside the heading stripped.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L865" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L830" target="_blank">View source</a>]
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="use_theme_variables(stylesheet:String):String-class-method">
+      <div class="signature">
+        
+        def self.<strong>use_theme_variables</strong>(stylesheet : String) : String
+
+        <a class="method-permalink" href="#use_theme_variables%28stylesheet%3AString%29%3AString-class-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>Returns <em>stylesheet</em> (Crystal's own <code>css/style.css</code>) with the values
+in <code><a href="../../Shards/Commands/Docs.html#THEMED_DECLARATIONS">THEMED_DECLARATIONS</a></code> read from theme variables. Every rule keeps
+its place, so a <code>docs-theme/style.css</code> with selectors overrides the
+same rules as before.</p>
+<pre><code class="language-crystal"><span class="t">Docs</span>.use_theme_variables(<span class="s">&quot;a {\n  color: #263F6C;\n}&quot;</span>) <span class="c"># =&gt; &quot;a {\n  color: var(--link-color);\n}&quot;</span></code></pre>
+        </div>
+      
+      <br/>
+      <div>
+        
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs/theme_colors.cr#L122" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2713,7 +2776,7 @@ followed by a blank line, with the tags inside the heading stripped.</p>
       <br/>
       <div>
         
-          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L339" target="_blank">View source</a>]
+          [<a href="https://github.com/crimson-knight/shards/blob/alpha/src/commands/docs.cr#L324" target="_blank">View source</a>]
         
       </div>
     </div>
@@ -2725,22 +2788,39 @@ followed by a blank line, with the tags inside the heading stripped.</p>
 
 <script>
 (function() {
+  // The text of an element, with a line break for each <br>.
+  function textOf(el) {
+    var copy = el.cloneNode(true);
+    copy.querySelectorAll('br').forEach(function(br) { br.replaceWith('\n'); });
+    return copy.textContent.trim();
+  }
+
   function getPageMarkdown() {
     var title = document.querySelector('h1.type-name');
     var content = document.querySelector('.main-content');
     if (!content) return '';
 
     var text = '';
-    if (title) text += '# ' + title.textContent.trim() + '\n\n';
+    if (title) text += '# ' + textOf(title) + '\n\n';
 
-    var sections = content.querySelectorAll('h2, p, pre, dl, .entry-detail');
+    var sections = content.querySelectorAll('h2, p, pre, table, dl, .entry-detail');
     sections.forEach(function(el) {
-      if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
-      else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
-      else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+      if (el.tagName === 'H2') text += '## ' + textOf(el) + '\n\n';
+      else if (el.tagName === 'P') text += textOf(el) + '\n\n';
+      else if (el.tagName === 'PRE') text += '```\n' + textOf(el) + '\n```\n\n';
+      else if (el.tagName === 'TABLE') {
+        Array.from(el.rows).forEach(function(row, index) {
+          var cells = Array.from(row.cells).map(function(cell) {
+            return textOf(cell).replace(/\s+/g, ' ').replace(/\|/g, '\\|');
+          });
+          text += '| ' + cells.join(' | ') + ' |\n';
+          if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
+        });
+        text += '\n';
+      }
       else if (el.tagName === 'DL') {
         el.querySelectorAll('dt').forEach(function(dt) {
-          text += '- `' + dt.textContent.trim() + '`\n';
+          text += '- `' + textOf(dt) + '`\n';
         });
         text += '\n';
       }
@@ -2783,7 +2863,7 @@ followed by a blank line, with the tags inside the heading stripped.</p>
   }
 
   function viewMarkdown() {
-    var mdPath = window.location.pathname.replace(/\.html$/, '.md');
+    var mdPath = window.location.pathname.replace(/\/$/, '/index.html').replace(/\.html$/, '.md');
     if (mdPath === window.location.pathname) mdPath += '.md';
     window.open(mdPath, '_blank');
   }
