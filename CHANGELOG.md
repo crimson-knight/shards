@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Run `minecart docs` again to regenerate the site. The index page now shows only the project's own text. On Windows, pages now include Markdown copies, buttons and export links. "View Markdown" also works at a folder address.
+- README tables require outer pipes on every line, a delimiter row such as `|---|---|` immediately after the header, and the same number of cells in every row. A pipe or line end inside an HTML tag, and an HTML comment, leave the paragraph unchanged. In plain text, Crystal removes the backslash from `\|`. If those pipes make up exactly the missing cells in a short row, they count as separators. For example, `| a \| b |` under a two-column header displays as two cells.
+- The AI buttons send tables with each row on one line. Each run of line breaks inside a cell, `<br>` included, becomes a space, and pipes are escaped as `\|`. Elsewhere a `<br>` starts a new line.
+- The theme variables color the site. Until now a `docs-theme/style.css` that set `--sidebar-bg` or another variable of Crystal's own styles had no effect; only its rules with selectors did. Upgrade: if your theme sets variables, look at the site after generating it again, because they now apply. Rules with selectors work as before. Without a theme the site keeps its colors, except that the lines under headings are dark gray in dark mode.
+
 ## Minecart 2025.11.25.15 (2026-12-28)
 
 - The Apple Silicon release archive supports macOS 15.0 and newer. Its final link, package checks and first startup of both commands run on macOS 15.
