@@ -267,15 +267,26 @@ module Shards
       end
 
       context "just past the boundary of --local" do
-        it "leaves a missing cache to the step that reads it" do
+        it "names the library that has no cache" do
           Shards.local = true
           begin
-            library = resolver("library")
-            library.prefetch(Any)
-            expect_raises(Error, %(Missing repository cache for "library". Please run without --local to fetch it.)) { library.available_releases }
+            expect_raises(Error, %(Missing repository cache for "library". Please run without --local to fetch it.)) { resolver("library").prefetch(Any) }
           ensure
             Shards.local = false
           end
+        end
+
+        it "reads nothing from the cache of another repository, and leaves it there" do
+          library = resolver("library")
+          library.update_local_cache
+          Dir.cd(library.local_path) { run "git remote set-url origin https://example.com/other" }
+          Shards.local = true
+          begin
+            expect_raises(Error, %(Missing repository cache for "library". Please run without --local to fetch it.)) { resolver("library").prefetch(Any) }
+          ensure
+            Shards.local = false
+          end
+          Dir.exists?(library.local_path).should be_true
         end
       end
     end
@@ -415,6 +426,22 @@ module Shards
           end
           library.tree_hash_for(version("0.2.0")).size.should eq(40)
           waits.should eq(3)
+        end
+      end
+
+      it "says on the second try, and only once, that another install holds the cache" do
+        {1_u8, 5_u8}.each do |last_wait|
+          library = resolver("library")
+          with_held_cache(library) do |held|
+            waits = 0_u8
+            library.wait = -> do
+              waits += 1
+              held.flock_unlock if waits == last_wait
+            end
+            infos = messages_of(:info) { library.latest_version_for_ref(branch("master")) }
+            infos.count("Waiting for another Minecart that is fetching library").should eq(1)
+          end
+          Helpers.rm_rf(library.local_path)
         end
       end
 

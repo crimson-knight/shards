@@ -553,7 +553,6 @@ module Shards
           forget_listing
           raise RepositoryChanged.new(name, source)
         in .give_up?
-          forget_listing
           raise Error.new("The repository of #{name.inspect} at #{source} changed twice while Minecart was reading it. Please run the command again.")
         end
       end
@@ -590,7 +589,6 @@ module Shards
       list_of_objects = listed.compact_map do |ref, object|
         object if ref == "HEAD" || ref.starts_with?("refs/heads/") || ref.starts_with?("refs/tags/")
       end
-      return false if list_of_objects.empty?
 
       report = run("git cat-file --batch-check", capture: true, input: lines_of(list_of_objects.uniq!))
       report.to_s.each_line.any?(&.ends_with?(" missing"))
@@ -604,18 +602,14 @@ module Shards
       usable = false
       if cloned_repository?
         usable = locked ? locked_origin_matches? : !origin_changed?
-        if !usable && clears_foreign_cache
-          delete_repository
-        elsif !usable && Shards.local? && !locked
-          with_cache_lock { delete_repository }
-        end
+        delete_repository if !usable && clears_foreign_cache
       end
 
       cache = GitFetch::Cache::Missing
       if usable
         complete = valid_repository?
         # A mirror without a lock is refreshed first, whatever it holds.
-        if ref && (locked || !(complete || Shards.local? || @progress.refused)) && cached?(ref)
+        if ref && (locked || !complete) && cached?(ref)
           cache = complete ? GitFetch::Cache::MirrorHolding : GitFetch::Cache::ShallowHolding
         else
           cache = complete ? GitFetch::Cache::Mirror : GitFetch::Cache::Shallow
@@ -737,9 +731,9 @@ module Shards
     end
 
     # What to ask the cache for to read *ref*: its commit or tag in the listing
-    # of this run. With a lock, its own name.
+    # of this run, which with a lock is the cache's own.
     private def object_of(ref : GitRef) : String
-      @locked_version || ref.is_a?(GitCommitRef) ? ref.to_git_ref : listed_object_of(ref)
+      ref.is_a?(GitCommitRef) ? ref.to_git_ref : listed_object_of(ref)
     end
 
     private def fetch_files_of(ref : GitRef, facts : GitFetch) : GitFetch::Outcome

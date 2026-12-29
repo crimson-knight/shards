@@ -47,11 +47,11 @@ private RULES      = [
   Rule.new("--local never reaches the server",
     ->(facts : Facts) { facts.offline },
     [Fetch::Step::UseCache, Fetch::Step::ReportMissingCache]),
-  Rule.new("--local reports a locked commit that the cache lacks, and only that",
-    ->(facts : Facts) { facts.offline && facts.locked && !facts.cache.holding? },
+  Rule.new("--local reports a missing cache and a locked commit that the cache lacks",
+    ->(facts : Facts) { facts.offline && (facts.cache.missing? || (facts.locked && !facts.cache.holding?)) },
     [Fetch::Step::ReportMissingCache]),
   Rule.new("--local reads whatever else the cache has",
-    ->(facts : Facts) { facts.offline && (!facts.locked || facts.cache.holding?) },
+    ->(facts : Facts) { facts.offline && !facts.cache.missing? && (!facts.locked || facts.cache.holding?) },
     [Fetch::Step::UseCache]),
   Rule.new("a complete mirror is never cloned again and never cut down",
     ->(facts : Facts) { facts.cache.complete? },
@@ -347,7 +347,8 @@ describe Shards::GitFetch do
           ending.complete.should be_true, facts.to_s if facts.cache.complete?
           ending.warnings.should eq(0), facts.to_s if server_accepts || facts.offline
           unless ending.answered
-            {facts.locked, facts.offline, facts.cache.holding?}.should eq({true, true, false})
+            facts.offline.should be_true, facts.to_s
+            (facts.cache.missing? || (facts.locked && !facts.cache.holding?)).should be_true, facts.to_s
           end
         end
       end

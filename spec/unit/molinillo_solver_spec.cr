@@ -18,7 +18,7 @@ private def solve(requirement : String) : Array(Shards::Package)
   Shards::MolinilloSolver.new(spec).solve.sort_by(&.name)
 end
 
-# The server moves tag v1.1.0 of "site" right after it listed its refs, and
+# The server moves a tag of "site" right after it listed its refs, and
 # refuses the commit it listed.
 private class MovingResolver < Shards::GitResolver
   # How the tag moves, one entry for each listing.
@@ -26,6 +26,9 @@ private class MovingResolver < Shards::GitResolver
 
   # Whether the server still sends the tip of a branch.
   property? sends_branch_tips : Bool = false
+
+  # Whether the server still sends the shard.yml files of what it listed.
+  property? sends_manifests : Bool = false
 
   private def refs_on_server : Hash(String, String)
     refs = super
@@ -40,25 +43,45 @@ private class MovingResolver < Shards::GitResolver
   end
 
   private def read_manifests(list_of_versions : Array(Shards::Version), directory : String) : Nil
+    return super if sends_manifests?
+
     raise Shards::Error.new("not our ref")
   end
 end
 
-# Makes v1.1.0 name a new commit, which needs the library "extra" too. With
-# *forgets*, no branch or tag leads to the earlier commit.
-private def move_release(*, forgets : Bool) : Nil
-  extra = {git: git_url("extra"), version: "0.1.0"}
-  create_shard "site", "1.1.0", {dependencies: {extra: extra}}
-  Dir.cd(git_path("site")) do
-    run "git add ."
-    run "git commit --quiet --no-gpg-sign #{"--amend " if forgets}-m moved"
-    run "git tag --no-sign --force v1.1.0"
+# Remembers what the solver asks it to fetch at once with the others.
+private class RecordingResolver < Shards::GitResolver
+  getter list_of_requests : Array(Shards::Requirement) = [] of Shards::Requirement
+
+  # Whether a fetch is under way, which takes *delay* longer than usual.
+  getter? busy : Bool = false
+  property delay : Time::Span = Time::Span.zero
+
+  def prefetch(req : Shards::Requirement) : Nil
+    @busy = true
+    list_of_requests << req
+    super
+    sleep delay
+    @busy = false
   end
 end
 
-private def solve_site(site : Shards::GitResolver, requirement : Shards::Requirement = version_req("~> 1.0"), locks : Array(Shards::Package)? = nil) : Array(Shards::Package)
+# Makes the tag of *release* name a new commit, which needs the library "extra" too. With
+# *forgets*, no branch or tag leads to the earlier commit.
+private def move_release(*, forgets : Bool, release : String = "1.1.0") : Nil
+  extra = {git: git_url("extra"), version: "0.1.0"}
+  create_shard "site", release, {dependencies: {extra: extra}}
+  Dir.cd(git_path("site")) do
+    run "git add ."
+    run "git commit --quiet --no-gpg-sign #{"--amend " if forgets}-m moved"
+    run "git tag --no-sign --force v#{release}"
+  end
+end
+
+private def solve_site(site : Shards::GitResolver, requirement : Shards::Requirement = version_req("~> 1.0"), locks : Array(Shards::Package)? = nil, *, others : Array(Shards::Dependency) = [] of Shards::Dependency) : Array(Shards::Package)
   spec = Shards::Spec.from_yaml("name: test\nversion: 1.0.0\n")
-  spec.dependencies << Shards::Dependency.new("site", site, requirement)
+  spec.dependencies << Shards::Dependency.new(site.name, site, requirement)
+  spec.dependencies.concat(others)
   solver = Shards::MolinilloSolver.new(spec)
   solver.locks = locks
   solver.solve
@@ -122,6 +145,29 @@ module Shards
           lock_of(solve_site(GitResolver.new("site", git_url("site")))).should eq(chosen)
         end
 
+        it "forgets every earlier choice when the commit is gone only once its files are fetched" do
+          site = MovingResolver.new("site", git_url("site"))
+          site.sends_manifests = true
+          create_git_release "site", "1.2.0", {dependencies: {extra: {path: git_path("extra")}}}
+          site.list_of_moves << -> { move_release(forgets: true, release: "1.2.0") }
+          packages = [] of Package
+          warnings_of { packages = solve_site(site) }.size.should eq(1)
+          packages.map { |package| {package.name, package.version.value, package.resolver.class} }.sort_by!(&.first).should eq([
+            {"extra", "0.1.0", GitResolver}, {"site", "1.2.0", MovingResolver},
+          ])
+        end
+
+        it "lets the other fetches end before it chooses again" do
+          tool = RecordingResolver.new("tool", git_url("tool"))
+          tool.delay = 500.milliseconds
+          list_of_answers = [] of Bool
+          site = MovingResolver.new("site", git_url("site"))
+          site.list_of_moves << -> { move_release(forgets: true) }
+          site.list_of_moves << -> { list_of_answers << tool.busy?; nil }
+          warnings_of { solve_site(site, others: [Dependency.new("tool", tool, Any)]) }.size.should eq(1)
+          list_of_answers.should eq([false])
+        end
+
         it "keeps a locked commit when only the tip of its branch is gone" do
           locked = version("1.0.0+git.commit.#{git_commits("site")[1]}")
           site = MovingResolver.new("site", git_url("site"))
@@ -131,6 +177,25 @@ module Shards
           warnings_of { packages = solve_site(site, GitBranchRef.new("master"), [Package.new("site", site, locked)]) }.size.should eq(1)
           packages.map { |package| {package.name, package.version} }.should eq([{"site", locked}])
         end
+      end
+
+      it "fetches at once what the requirements read, then the chosen files" do
+        web = RecordingResolver.new("web", git_url("web"))
+        requirement = version_req("~> 1.0")
+        solve_site(RecordingResolver.new("tool", git_url("tool")), Any, others: [Dependency.new("web", web, requirement)])
+        web.list_of_requests.should eq([requirement, version("1.1.0")])
+      end
+
+      it "fetches at once only the chosen files with a single job" do
+        web = RecordingResolver.new("web", git_url("web"))
+        jobs = Shards.jobs
+        Shards.jobs = 1
+        begin
+          solve_site(RecordingResolver.new("tool", git_url("tool")), Any, others: [Dependency.new("web", web, version_req("~> 1.0"))])
+        ensure
+          Shards.jobs = jobs
+        end
+        web.list_of_requests.should eq([version("1.1.0")])
       end
 
       context "just past the boundary of the released versions" do

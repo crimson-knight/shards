@@ -32,12 +32,17 @@ end
 
 # The messages of warnings written while the block runs.
 def warnings_of(& : ->) : Array(String)
+  messages_of(:warn) { yield }
+end
+
+# The messages of *level* or above written while the block runs.
+def messages_of(level : Log::Severity, & : ->) : Array(String)
   backend = Log::MemoryBackend.new
-  Log.builder.bind("shards.*", :warn, backend)
+  Log.builder.bind("shards.*", level, backend)
   begin
     yield
   ensure
-    Log.builder.unbind("shards.*", :warn, backend)
+    Log.builder.unbind("shards.*", level, backend)
   end
   backend.entries.map(&.message)
 end

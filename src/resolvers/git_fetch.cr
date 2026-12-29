@@ -48,7 +48,8 @@ module Shards
     enum Step : UInt8
       # Read the cache as it is.
       UseCache
-      # Stop: the cache lacks the locked commit and `--local` forbids fetching.
+      # Stop: there is no cache, or it lacks the locked commit, and `--local`
+      # forbids fetching.
       ReportMissingCache
       # Ask the server for its refs, without any commit.
       ListRefs
@@ -97,7 +98,7 @@ module Shards
       LookAgain
       # Forget the listing and choose the versions again.
       StartOver
-      # Forget the listing and stop with an error that names the library.
+      # Stop with an error that names the library.
       GiveUp
     end
 
@@ -148,7 +149,7 @@ module Shards
     end
 
     private def offline_step : Step
-      @locked && !@cache.holding? ? Step::ReportMissingCache : Step::UseCache
+      @cache.missing? || (@locked && !@cache.holding?) ? Step::ReportMissingCache : Step::UseCache
     end
 
     private def mirror_step : Step
