@@ -35,7 +35,7 @@ module Shards
           "--sitemap-base-url", "-b", "--sitemap-priority", "--sitemap-changefreq", "--warnings", "--exclude-warnings",
         }
 
-        getter output_dir = "docs"
+        getter output_dir : String = "docs"
         getter port : UInt16 = DEFAULT_PORT
         getter crystal_args = [] of String
         getter? skip_ai_buttons = false
