@@ -268,8 +268,9 @@ describe "docs" do
             end
             compiler = File.read("pid").to_i64
             started = Time.utc
-            preview.stop
+            preview.stop.try(&.exit_code).should eq(0)
 
+            preview.output.to_s.should_not contain("Documentation: ")
             (Time.utc - started).should be < 20.seconds
             Process.exists?(compiler).should be_false
             Dir.children(preview.tmp).should be_empty

@@ -183,6 +183,9 @@ module Shards::Commands
 
         copied.found(copied.new_site(Docs::ServedSite, arguments)).should eq(
           ["docs", "docs/old.html", "extra/named.cr", "extra/plain.cr", "extra/pre.cr"])
+
+        copied.set("gone.cr", "back")
+        copied.found(copied.new_site(Docs::ServedSite, ["gone"])).should contain("gone.cr")
       end
 
       it "looks only at the folder itself when an argument names the project or a folder above it" do

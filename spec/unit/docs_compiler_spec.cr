@@ -48,15 +48,33 @@ module Shards::Commands
           error.message.should eq("crystal docs failed")
         end
 
+        it "gives a compiler that was asked to end the time to do so" do
+          cleaned = File.join(tmp_path, "cleaned")
+          command = "trap 'sleep 0.3; echo > #{cleaned}; exit 1' TERM; while :; do sleep 0.05; done"
+
+          expect_raises(Error, "still running after") { compiler(300.milliseconds).run(command) }
+          File.exists?(cleaned).should be_true
+        end
+
+        it "ends the programs of a compiler that ends when asked" do
+          helper = File.join(tmp_path, "helper")
+          command = "sh -c 'echo $$ > #{helper}; sleep 60; true' & trap 'exit 1' TERM; while :; do sleep 0.05; done"
+
+          expect_raises(Error, "still running after") { compiler(500.milliseconds).run(command) }
+          pid = File.read(helper).to_i64
+          soon? { !Process.exists?(pid) }.should be_true
+        end
+
         it "ends a compiler that does not listen, and the programs it started" do
           first, second = File.join(tmp_path, "first"), File.join(tmp_path, "second")
           helpers = [first, second].map { |file| "sh -c 'echo $$ > #{file}; sleep 60; true'" }
-          command = "trap '' TERM; #{helpers.join("; ")}; while :; do sleep 0.05; done"
+          own = File.join(tmp_path, "own")
+          command = "trap '' TERM; echo $$ > #{own}; #{helpers.join("; ")}; while :; do sleep 0.05; done"
 
           seconds do
             expect_raises(Error, "still running after") { compiler(500.milliseconds, 500.milliseconds).run(command) }
           end.should be < 5
-          [first, second].each do |file|
+          [own, first, second].each do |file|
             pid = File.read(file).to_i64
             soon? { !Process.exists?(pid) }.should be_true
           end

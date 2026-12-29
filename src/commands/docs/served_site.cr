@@ -87,13 +87,14 @@ module Shards
           state
         end
 
-        # The fixed list, and every argument that names a path: whole
-        # (`src/a.cr`), after `=` (`--prelude=./a.cr`), and without the `.cr`
-        # that the compiler adds.
+        # The fixed list, and every argument read as a path: whole
+        # (`src/a.cr`), after `=` (`--prelude=./a.cr`), and with the `.cr`
+        # that the compiler adds. A path that is absent is noticed when it
+        # appears.
         private def watched_paths : Array(String)
           named = @arguments.flat_map { |argument| [argument, argument.partition('=').last] }.reject(&.empty?)
           named = (named + named.map { |name| "#{name}.cr" }).map { |name| File.expand_path(name, @project) }
-          WATCHED.map { |name| File.expand_path(name, @project) }.to_a + named.select { |path| File.exists?(path) }
+          WATCHED.map { |name| File.expand_path(name, @project) }.to_a + named
         end
 
         # Returns whether *path* is the project's folder or one above it, as in
