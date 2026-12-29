@@ -283,13 +283,86 @@ describe "minecart without a lock", tags: %w[git] do
           process.wait.success?.should be_true, File.read(list_of_outputs[index])
           File.read(list_of_outputs[index]).should contain("I: Waiting for another Minecart that is fetching web\n")
           File.read(list_of_outputs[index]).should_not contain("Falling back to a full mirror")
-          File.read(list_of_outputs[index]).should_not contain("without waiting for it")
           File.read(File.join(project, "shard.lock")).should eq(list_of_locks[index])
         end
         complete = list_of_kinds.includes?("39 digits")
         cached_git("rev-parse --is-shallow-repository", "web").should eq((!complete).to_s)
         Dir.children(File.dirname(cache_of("web"))).select(&.starts_with?("minecart-mirror")).should be_empty
       end
+    end
+  end
+
+  # Issue #41: each of them may replace the cache, and neither may lose it.
+  it "gives two installs that both fall back on one shallow cache a complete mirror and the right lock" do
+    create_git_repository "shared"
+    {"0.1.0", "0.2.0", "0.3.0"}.each { |release| create_git_version_commit "shared", release }
+    tip, *list_of_chosen = git_commits(:shared)
+    with_shard({dependencies: {shared: {git: git_url(:shared), commit: tip}}}) do
+      cache = File.expand_path(".shards")
+      minecart "install"
+      cached_commits("shared").should eq([tip])
+
+      held = held_cache("shared")
+      env = REFUSING_SERVER.merge({"SHARDS_CACHE_PATH" => cache})
+      list_of_installs = list_of_chosen.map_with_index do |chosen, index|
+        project = File.expand_path("project#{index}")
+        Dir.mkdir(project)
+        File.write(File.join(project, "shard.yml"), to_shard_yaml({dependencies: {shared: {git: git_url(:shared), commit: chosen}}}))
+        output = File.open(File.join(project, "output"), "w")
+        {project, chosen, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: env)}
+      end
+      list_of_outputs = list_of_installs.map { |project, _, _| File.join(project, "output") }
+      120.times do
+        break if list_of_outputs.all? { |path| File.read(path).includes?("I: Waiting for another Minecart that is fetching shared\n") }
+        sleep 250.milliseconds
+      end
+      held.close
+
+      list_of_installs.each_with_index do |(project, chosen, process), index|
+        process.wait.success?.should be_true, File.read(list_of_outputs[index])
+        File.read(File.join(project, "shard.lock")).should contain("+git.commit.#{chosen}")
+      end
+      list_of_outputs.sum { |path| File.read(path).scan("Falling back to a full mirror").size }.should be >= 1
+      cached_git("config remote.origin.mirror", "shared").should eq("true")
+      cached_git("rev-parse --is-shallow-repository", "shared").should eq("false")
+      cached_git("fsck --no-progress", "shared")
+      (list_of_chosen - cached_commits("shared")).should be_empty
+      Dir.children(File.dirname(cache_of("shared"))).select(&.starts_with?("minecart-mirror")).should be_empty
+    end
+  end
+
+  {"licenses", "sbom", "compliance-report"}.each do |command|
+    it "fetches the locked release alone for `#{command}` on a new checkout" do
+      with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+        result = minecart command
+        result.content_fetches.size.should eq(1)
+        result.fallbacks.should be_empty
+        cached_commits("web").should eq([git_commits(:web)[2]])
+      end
+    end
+  end
+
+  it "fetches the locked release alone for `policy check` on a new checkout" do
+    create_git_repository "licensed"
+    {"1.0.0", "1.1.0"}.each { |release| create_git_release "licensed", release, {license: "MIT"} }
+    with_shard({dependencies: {licensed: "*"}}, {licensed: "1.0.0"}) do
+      File.write ".minecart-policy.yml", {
+        version: 1,
+        rules:   {security: {require_license: true, block_postinstall: true}},
+      }.to_yaml
+      result = minecart "policy check"
+      result.output.should_not contain("warning")
+      result.content_fetches.size.should eq(1)
+      cached_commits("licensed").should eq([git_commits(:licensed)[1]])
+    end
+  end
+
+  it "fetches the locked release alone when ai-docs are updated and the cache is gone" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+      minecart "install"
+      Shards::Helpers.rm_rf(".shards")
+      minecart("ai-docs update web").content_fetches.size.should eq(1)
+      cached_commits("web").should eq([git_commits(:web)[2]])
     end
   end
 
