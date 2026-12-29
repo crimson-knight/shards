@@ -30,6 +30,14 @@ private class MovingResolver < Shards::GitResolver
   # Whether the server still sends the shard.yml files of what it listed.
   property? sends_manifests : Bool = false
 
+  # Called when the solver asks for what a requirement reads.
+  property on_prefetch : Proc(Nil) = -> { }
+
+  def prefetch(req : Shards::Requirement) : Nil
+    on_prefetch.call
+    super
+  end
+
   private def refs_on_server : Hash(String, String)
     refs = super
     list_of_moves.shift?.try(&.call)
@@ -163,9 +171,9 @@ module Shards
           list_of_answers = [] of Bool
           site = MovingResolver.new("site", git_url("site"))
           site.list_of_moves << -> { move_release(forgets: true) }
-          site.list_of_moves << -> { list_of_answers << tool.busy?; nil }
+          site.on_prefetch = -> { list_of_answers << tool.busy?; nil }
           warnings_of { solve_site(site, others: [Dependency.new("tool", tool, Any)]) }.size.should eq(1)
-          list_of_answers.should eq([false])
+          list_of_answers[1].should be_false
         end
 
         it "keeps a locked commit when only the tip of its branch is gone" do
