@@ -50,6 +50,8 @@ describe "minecart without a lock", tags: %w[git] do
       result.output.should contain("I: Fetching web tag v1.2.0\n")
       result.list_of_transfers.count(&.includes?("ls-remote")).should eq(1)
       result.content_fetches.size.should eq(1)
+      # The listing, the candidates' commits, their shard.yml files, the commit.
+      result.list_of_transfers.size.should eq(4)
       result.fallbacks.should be_empty
       cached_commits("web").should eq([git_commits(:web)[2]])
       assert_installed "web", "1.2.0"
@@ -60,6 +62,24 @@ describe "minecart without a lock", tags: %w[git] do
       again = minecart "install"
       again.content_fetches.should be_empty
       assert_installed "web", "1.2.0"
+    end
+  end
+
+  it "never lets Git ask for a password" do
+    with_shard({dependencies: {web: "~> 1.1"}}) do
+      minecart("install -v").output.should contain("git -c core.askPass=true ls-remote ")
+      cached_git("config core.askPass", "web").should eq("true")
+    end
+  end
+
+  it "asks for no file when no candidate has a shard.yml" do
+    create_git_repository "plain"
+    create_git_release "plain", "0.1.0", false
+    create_git_release "plain", "0.2.0", false
+    with_shard({dependencies: {plain: "*"}}) do
+      # The listing, the candidates' commits, the chosen commit.
+      minecart("install").list_of_transfers.size.should eq(3)
+      assert_installed "plain", "0.2.0"
     end
   end
 
@@ -93,6 +113,8 @@ describe "minecart without a lock", tags: %w[git] do
       cached_commits("pg").should eq([git_commits(:pg).first])
       cached_commits("web").should eq([chosen])
       cached_commits("tipped").should eq([git_commits(:tipped).first])
+      # Its own ref keeps a locked commit after the branch moves on.
+      cached_git("for-each-ref refs/minecart", "pg").should contain("refs/minecart/#{git_commits(:pg).first}")
       lock = File.read("shard.lock")
 
       File.delete("shard.lock")
@@ -115,7 +137,10 @@ describe "minecart without a lock", tags: %w[git] do
 
   {"install", "update", "lock"}.each do |command|
     it "writes the same lock on #{command} as from a full mirror" do
-      manifest = {dependencies: {web: "*", orm: "*", noshardyml: "*", c: "*", inprogress: "*"}}
+      manifest = {dependencies: {
+        web: "*", orm: "*", noshardyml: "*", c: "*", inprogress: "*",
+        awesome: {git: git_url(:awesome), branch: "master"},
+      }}
       with_shard(manifest) do
         minecart command
         cached_git("rev-parse --is-shallow-repository", "web").should eq("true") unless command == "lock"
@@ -124,7 +149,7 @@ describe "minecart without a lock", tags: %w[git] do
         File.delete("shard.lock")
         Shards::Helpers.rm_rf(install_path)
         Shards::Helpers.rm_rf(".shards")
-        list_of_sources = %w[web orm noshardyml c d inprogress].map { |shard| {shard, git_url(shard)} }
+        list_of_sources = %w[web orm noshardyml c d inprogress awesome].map { |shard| {shard, git_url(shard)} }
         # orm names pg by its path.
         list_of_sources << {"pg", git_path("pg")}
         list_of_sources.each do |shard, source|

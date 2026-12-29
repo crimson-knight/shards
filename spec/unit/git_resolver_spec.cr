@@ -11,6 +11,14 @@ private class InvalidTreeResolver < Shards::GitResolver
   end
 end
 
+# While it builds its cache, another install publishes one with release 0.1.0.
+private class OvertakenResolver < Shards::GitResolver
+  private def create_repository(path : String) : Nil
+    super
+    resolver(name).tree_hash_for(Shards::Version.new("0.1.0")) unless Dir.exists?(local_path)
+  end
+end
+
 module Shards
   # Allow overriding `source` for the specs
   class GitResolver
@@ -121,7 +129,7 @@ module Shards
         library.spec(version("0.1.1")).original_version.should eq(version("0.1.1"))
         Dir.exists?(library.local_path).should be_false
         own_folders = Dir.children(Dir.tempdir).select do |file|
-          file.starts_with?("minecart-manifests") && file.includes?("-#{Process.pid}-")
+          file.includes?("-#{Process.pid}-") && file.ends_with?("minecart-manifests")
         end
         own_folders.should be_empty
       end
@@ -135,7 +143,7 @@ module Shards
         mixed = resolver("mixed")
         mixed.versions_for(Any).should eq(versions(["0.1.0", "0.2.0", "0.2.1"]))
         mixed.read_spec(version("0.1.0")).should be_nil
-        mixed.spec(version("0.2.0")).original_version.should eq(version("0.2.0"))
+        mixed.read_spec(version("0.2.0")).to_s.should contain("version: 0.2.0")
         mixed.spec(version("0.2.1")).original_version.should eq(version("0.2.0"))
         Dir.exists?(mixed.local_path).should be_false
       end
@@ -271,6 +279,12 @@ module Shards
     end
 
     describe "a cache that another process is adding to" do
+      it "adds its commit to the cache that another install published first" do
+        library = OvertakenResolver.new("library", git_url("library"))
+        library.tree_hash_for(version("0.2.0")).should eq(resolver("library").tree_hash_for(version("0.2.0")))
+        File.read_lines(File.join(library.local_path, "shallow")).size.should eq(2)
+      end
+
       it "waits for shallow.lock and then fetches" do
         library = resolver("library")
         library.tree_hash_for(version("0.1.0"))
