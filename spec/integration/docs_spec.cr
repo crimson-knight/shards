@@ -91,12 +91,13 @@ describe "docs" do
       Dir.cd(application_path) do
         write_garage
         write "docs-theme/style.css", ":root { --sidebar-bg: #0b1f33; }\n"
+        write ".claude/CLAUDE.md", "# Garage\n"
         write ".claude/agents/clerk.md", "# Clerk\n"
         run "shards docs --output built"
         Shards::Commands::Docs.run(Dir.current, ["--output", "called"], IO::Memory.new)
 
         called = site_files("called")
-        called.keys.should contain("agent-files/claude/agents/clerk.md")
+        called.keys.should contain("agent-files/claude/CLAUDE.md")
         called.should eq(site_files("built"))
       end
     end
