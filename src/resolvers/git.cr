@@ -477,7 +477,7 @@ module Shards
     # Fetches what choosing a version for *req* reads, so the solver can do it
     # for several libraries at the same time.
     def prefetch(req : Requirement) : Nil
-      return update_local_cache if Shards.local?
+      return update_local_cache if @locked_version || Shards.local?
 
       list_of_versions = versions_for(req)
       read_spec(list_of_versions.first) if list_of_versions.size == 1

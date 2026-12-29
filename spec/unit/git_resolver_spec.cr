@@ -115,11 +115,15 @@ module Shards
 
     # Without a lock, on an empty cache (see also `git_fetch_spec.cr`).
     describe "#versions_for" do
-      it "lists every matching release and leaves the cache empty" do
+      it "lists every matching release and leaves no files in the cache or the temporary folder" do
         library = resolver("library")
         library.versions_for(version_req("~> 0.1.0")).should eq(versions(["0.1.0", "0.1.1", "0.1.2"]))
         library.spec(version("0.1.1")).original_version.should eq(version("0.1.1"))
         Dir.exists?(library.local_path).should be_false
+        own_folders = Dir.children(Dir.tempdir).select do |file|
+          file.starts_with?("minecart-manifests") && file.includes?("-#{Process.pid}-")
+        end
+        own_folders.should be_empty
       end
 
       it "reads annotated tags, equal tags and releases without a shard.yml together" do

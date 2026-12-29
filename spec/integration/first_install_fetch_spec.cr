@@ -133,6 +133,7 @@ describe "minecart without a lock", tags: %w[git] do
         end
         result = minecart command
         result.list_of_transfers.reject(&.includes?("fetch --all")).should be_empty
+        result.output.should contain("I: Fetching #{git_url(:web)}\n")
         File.read("shard.lock").should eq(small)
       end
     end
