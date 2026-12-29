@@ -72,6 +72,16 @@ describe "minecart without a lock", tags: %w[git] do
     end
   end
 
+  # Git 2.41 stops with "bad revision" when it offers such a commit.
+  it "never offers the server a commit whose files are missing" do
+    with_shard({dependencies: {web: "~> 1.1"}}) do
+      packets = File.expand_path("packets.trace")
+      minecart "install", {"GIT_TRACE_PACKET" => packets}
+      File.read(packets).should contain("fetch> want ")
+      File.read(packets).should_not contain("fetch> have ")
+    end
+  end
+
   it "asks for no file when no candidate has a shard.yml" do
     create_git_repository "plain"
     create_git_release "plain", "0.1.0", false
