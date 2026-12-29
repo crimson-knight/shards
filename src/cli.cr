@@ -258,7 +258,7 @@ module Shards
     when "docs"
       docs_args = args[1..-1]
       docs_args << "--help" if display_help
-      Commands::Docs.run(path, docs_args)
+      Commands::Docs.run(path, docs_args, STDOUT)
     when "mcp"
       Commands::MCP.run(
         path,

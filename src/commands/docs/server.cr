@@ -1,4 +1,5 @@
 require "http/server"
+require "./compiler"
 require "./served_site"
 
 module Shards
@@ -8,7 +9,10 @@ module Shards
       class Server
         HOST = "127.0.0.1"
 
-        def initialize(@site : ServedSite, @port : UInt16)
+        # Serves *site* on *port* and prints the address to *output*. The
+        # server ends *compiler*, which builds the site, when it is
+        # interrupted. The caller keeps *site* and closes it after `#run`.
+        def initialize(@site : ServedSite, @compiler : Compiler, @port : UInt16, @output : IO)
         end
 
         # Builds the site, prints its address and serves it until interrupted.
@@ -19,15 +23,22 @@ module Shards
           rescue ex : Socket::BindError
             raise Error.new("Port #{@port} on #{HOST} cannot be used (#{ex.os_error}). Choose another one: minecart docs --serve --port N")
           end
-          Process.on_terminate { server.close }
+          Process.on_terminate { stop(server) }
 
           Log.info { "Generating documentation..." }
           @site.answer("/")
           return if server.closed?
 
-          puts "Documentation: http://#{HOST}:#{@port}/ (Ctrl+C stops it)"
-          STDOUT.flush
+          @output.puts "Documentation: http://#{HOST}:#{@port}/ (Ctrl+C stops it)"
+          @output.flush
           server.listen
+        end
+
+        # Takes no further request and ends a build that is running, because
+        # the program ends only when the build does.
+        private def stop(server : HTTP::Server) : Nil
+          server.close unless server.closed?
+          @compiler.stop
         end
 
         # Answers one request. Another site that points its own name at this

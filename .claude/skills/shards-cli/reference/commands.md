@@ -167,6 +167,7 @@ All `crystal docs` options are passed through. Additional options:
 | `--serve` | Serve the site on 127.0.0.1 until interrupted; opening a page rebuilds it first when the project changed |
 | `--port N` | Port for `--serve`, 1 to 65535 (default 8808) |
 | `-o DIR`, `--output=DIR` | Folder for the site (default `docs`); not with `--serve` |
+| `-f FORMAT`, `--format=FORMAT` | Format of `crystal docs`, `html` (default) or `json`; only `html` with `--serve` |
 | `--skip-ai-buttons` | Don't inject AI assistant buttons |
 | `--skip-agent-files` | Don't publish `.claude/` files and `.mcp.json` |
 | `--skip-llms` | Don't write `llms.txt`, `llms-full.txt` and `llms.json` |

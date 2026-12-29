@@ -119,7 +119,6 @@ module Shards
           --signature-hover-bg: #443d4d;
           --signature-hover-border: #b092d4;
           --accent-primary: white;
-          --accent-secondary: #b092d4;
           --accent-highlight: #443d4d;
           --kind-color: #b092d4;
           --inherited-link: #B290D9;
@@ -212,11 +211,19 @@ module Shards
           var text = '';
           if (title) text += '# ' + title.textContent.trim() + '\n\n';
 
-          var sections = content.querySelectorAll('h2, p, pre, dl, .entry-detail');
+          var sections = content.querySelectorAll('h2, p, pre, table, dl, .entry-detail');
           sections.forEach(function(el) {
             if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
             else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
             else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+            else if (el.tagName === 'TABLE') {
+              Array.from(el.rows).forEach(function(row, index) {
+                var cells = Array.from(row.cells).map(function(cell) { return cell.textContent.trim(); });
+                text += '| ' + cells.join(' | ') + ' |\n';
+                if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
+              });
+              text += '\n';
+            }
             else if (el.tagName === 'DL') {
               el.querySelectorAll('dt').forEach(function(dt) {
                 text += '- `' + dt.textContent.trim() + '`\n';
@@ -262,7 +269,7 @@ module Shards
         }
 
         function viewMarkdown() {
-          var mdPath = window.location.pathname.replace(/\.html$/, '.md');
+          var mdPath = window.location.pathname.replace(/\/$/, '/index.html').replace(/\.html$/, '.md');
           if (mdPath === window.location.pathname) mdPath += '.md';
           window.open(mdPath, '_blank');
         }
@@ -308,12 +315,14 @@ module Shards
       </script>
       JS
 
-      def run(args : Array(String))
+      # Runs the command with the words that follow `docs`. The help and the
+      # address of `--serve` go to *output*.
+      def run(args : Array(String), output : IO = STDOUT) : Nil
         options = Options.new(args)
         if options.help?
-          puts HELP
+          output.puts HELP
         elsif options.serve?
-          serve(options)
+          serve(options, output)
         else
           Log.info { "Generating documentation..." }
           raise Error.new("crystal docs failed") unless run_crystal_docs(options.crystal_args)
@@ -322,28 +331,30 @@ module Shards
         end
       end
 
-      private def serve(options : Options) : Nil
+      private def serve(options : Options, output : IO) : Nil
         folder = File.tempname("minecart-docs", nil)
         Dir.mkdir(folder, 0o700)
+        compiler = Compiler.new(File.join(folder, "messages"))
         site = ServedSite.new(path, options.crystal_args, folder) do |output_dir|
-          errors = IO::Memory.new
-          crystal_args = options.crystal_args + ["--output=#{Process.quote(output_dir)}"]
-          raise Error.new(errors.to_s.presence || "crystal docs failed") unless run_crystal_docs(crystal_args, errors)
+          compiler.run(crystal_docs(options.crystal_args + ["--output=#{Process.quote(output_dir)}"]))
           finish_site(output_dir, options)
         end
-        Server.new(site, options.port).run
+        Server.new(site, compiler, options.port, output).run
       ensure
         site.try(&.close)
       end
 
-      private def run_crystal_docs(crystal_args : Array(String), error : Process::Stdio = Process::Redirect::Inherit) : Bool
-        crystal_args_str = crystal_args.empty? ? "" : " " + crystal_args.join(" ")
+      private def run_crystal_docs(crystal_args : Array(String)) : Bool
         Process.run(
-          "#{Shards.crystal_bin} docs#{crystal_args_str}",
+          crystal_docs(crystal_args),
           shell: true,
           output: Process::Redirect::Inherit,
-          error: error
+          error: Process::Redirect::Inherit
         ).success?
+      end
+
+      private def crystal_docs(crystal_args : Array(String)) : String
+        (["#{Shards.crystal_bin} docs"] + crystal_args).join(' ')
       end
 
       # Turns the output of `crystal docs` in *output_dir* into the finished site.

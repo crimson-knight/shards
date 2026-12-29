@@ -10,6 +10,7 @@ module Shards
             --serve                   Open the documentation at a local address. Each refresh of a page shows the present code, README, shard.yml and docs-theme.
             --port N                  The port for --serve, from 1 to 65535 (default: 8808).
             -o DIR, --output=DIR      The folder for the generated site (default: docs). --serve uses a temporary folder instead.
+            -f, --format=FORMAT       The format of `crystal docs`: html (default) or json. --serve shows html only.
             --skip-ai-buttons         Leave out the "Open in Claude/ChatGPT/Gemini" buttons.
             --skip-agent-files        Leave out the project's agent files (.claude/ and .mcp.json).
             --skip-llms               Leave out llms.txt, llms-full.txt and llms.json.
@@ -38,6 +39,7 @@ module Shards
         getter? help = false
 
         @has_output = false
+        @format = "html"
         @has_port = false
 
         # Reads the command's own options from *args*. The rest, and the
@@ -57,6 +59,7 @@ module Shards
             when .starts_with?("--port=")
               use_port(arg.lchop("--port="))
             when "--output", "-o"
+              @has_output = true
               @crystal_args << arg
               value = remaining.next
               next unless value.is_a?(String)
@@ -68,6 +71,17 @@ module Shards
             when .starts_with?("-o")
               @crystal_args << arg
               use_output(arg.lchop("-o"))
+            when "--format", "-f"
+              @crystal_args << arg
+              value = remaining.next
+              @format = value.is_a?(String) ? value : ""
+              @crystal_args << value if value.is_a?(String)
+            when .starts_with?("--format=")
+              @crystal_args << arg
+              @format = arg.lchop("--format=")
+            when .starts_with?("-f")
+              @crystal_args << arg
+              @format = arg.lchop("-f")
             else
               @crystal_args << arg
             end
@@ -75,6 +89,7 @@ module Shards
 
           raise Error.new("--port belongs to --serve. Use: minecart docs --serve --port #{@port}") if @has_port && !@serve
           raise Error.new("--serve keeps its site in a temporary folder. Use --output without --serve.") if @has_output && @serve
+          raise Error.new("--serve needs --format=html, got #{@format.inspect}") if @format != "html" && @serve
         end
 
         private def use_port(value : String) : Nil

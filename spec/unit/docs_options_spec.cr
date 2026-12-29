@@ -18,10 +18,41 @@ module Shards::Commands
       it "goes with every option except the output folder" do
         Docs::Options.new(["--serve", "--skip-llms", "-D", "docs"]).serve?.should be_true
 
-        ["-oout", "--output=out", "-o out", "--output out"].each do |output|
-          expect_raises(Error, "--serve keeps its site in a temporary folder. Use --output without --serve.") do
-            Docs::Options.new(["--serve"] + output.split)
+        ["-oout", "--output=out", "-o out", "--output out", "-o", "--output", "--output="].each do |output|
+          [["--serve"] + output.split, output.split + ["--serve"]].each do |args|
+            next if args == ["-o", "--serve"] || args == ["--output", "--serve"] # a folder with that name
+            error = expect_raises(Error) { Docs::Options.new(args) }
+            error.message.should eq("--serve keeps its site in a temporary folder. Use --output without --serve.")
           end
+        end
+      end
+
+      it "takes html as the format and refuses any other, or none" do
+        [["--format=html"], ["--format", "html"], ["-f", "html"], ["-fhtml"]].each do |format|
+          options = Docs::Options.new(["--serve"] + format)
+          options.serve?.should be_true
+          options.crystal_args.should eq(format)
+        end
+
+        {
+          ["--format=json", "--serve"]    => "json",
+          ["--serve", "--format=json"]    => "json",
+          ["--serve", "--format", "json"] => "json",
+          ["-f", "json", "--serve"]       => "json",
+          ["--serve", "-fjson"]           => "json",
+          ["--serve", "--format=HTML"]    => "HTML",
+          ["--serve", "--format="]        => "",
+          ["--serve", "--format"]         => "",
+          ["--serve", "-f"]               => "",
+        }.each do |args, format|
+          error = expect_raises(Error) { Docs::Options.new(args) }
+          error.message.should eq("--serve needs --format=html, got #{format.inspect}")
+        end
+      end
+
+      it "leaves the format to `crystal docs` without --serve" do
+        [["--format=json"], ["--format", "json"], ["-f", "json"], ["-fjson"], ["--format"]].each do |args|
+          Docs::Options.new(args).crystal_args.should eq(args)
         end
       end
     end
@@ -102,9 +133,16 @@ module Shards::Commands
       options = source.lines.select(&.matches?(/^\s+when /)).join('\n').scan(/"(--?[a-z-]+)/).map(&.[1]).uniq!
 
       options.should contain("--serve")
-      options.size.should eq(8)
+      options.size.should eq(10)
       options.each { |option| Docs::HELP.should contain(option) }
       Docs::HELP.should contain("docs-theme/style.css")
+    end
+
+    it "goes to the stream that the caller passes" do
+      output = IO::Memory.new
+      Docs.run(tmp_path, ["--help"], output)
+
+      output.to_s.should eq(Docs::HELP + "\n")
     end
   end
 end

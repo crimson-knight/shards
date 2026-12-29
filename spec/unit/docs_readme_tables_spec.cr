@@ -1,11 +1,11 @@
 require "./spec_helper"
 require "../../src/commands/docs"
 
-private def render(html, readme)
+private def render(html : String, readme : String) : String
   Shards::Commands::Docs::ReadmeTables.render(html, readme)
 end
 
-private def table(header : String, rows : Array(String) = [] of String)
+private def table(header : String, rows : Array(String) = [] of String) : String
   "<table>\n<thead>\n<tr>#{header}</tr>\n</thead>\n<tbody>\n#{rows.join { |row| "<tr>#{row}</tr>\n" }}</tbody>\n</table>"
 end
 
@@ -84,7 +84,9 @@ module Shards::Commands
       context "just past the boundary" do
         it "leaves the paragraph as it is" do
           {
-            "| a | b |\n|---|---|---|",      # another width below the header
+            "| a | b |\n|---|---|---|",      # one more below the header
+            "| a | b |\n|---|",              # one less
+            "| a |\n|---|---|",              # two below one
             "|---|---|\n| a | b |",          # no header
             "a\n---",                        # no pipe
             "| a | b |\n|---|-x-|\n| c | d", # not a delimiter row
@@ -99,6 +101,15 @@ module Shards::Commands
 
           render(html, "No table here.").should eq(html)
           render(html, "| a | b |\n|---|---|\n| c d |").should eq(html)
+        end
+
+        it "leaves a table when an example in the README has the same rows and other cells" do
+          html = "<p>| a | b | c |\n|---|---|</p>"
+          table_text = "| a | b \\| c |\n|---|---|"
+
+          render(html, table_text).should eq(table("<th>a</th><th>b | c</th>"))
+          render(html, "```\n#{table_text}\n```\n\n#{table_text}").should eq(table("<th>a</th><th>b | c</th>"))
+          render(html, "```\n| a \\| b | c |\n|---|---|\n```\n\n#{table_text}").should eq(html)
         end
 
         it "leaves a table with a tag that is open at the end of a cell" do

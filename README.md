@@ -279,7 +279,7 @@ Read your project's documentation while you write it:
 minecart docs --serve              # http://127.0.0.1:8808/, or choose --port N
 ```
 
-Change the code, its comments, the README, `shard.yml` or a file in `docs-theme/`, then refresh the page: it shows the new text. When the code does not compile, the page shows the first compile error above the last good documentation. The site is kept in a temporary folder and removed when you stop the command with Ctrl+C.
+Change the code, its comments, the README, `shard.yml` or a file in `docs-theme/`, then refresh the page: it shows the new text. When the code does not compile, the page shows the first compile error above the last good documentation. A build that takes longer than ten minutes is stopped and shown as an error too. The site is kept in a temporary folder and removed when you stop the command with Ctrl+C.
 
 Generate the same site into `docs/` to publish it:
 

@@ -56,7 +56,7 @@ module Shards
         ".superclass-hierarchy .superclass a:hover, .other-type a:hover, .entry-summary .signature:hover" => SIGNATURE_HOVER,
         ".entry-detail:target .signature"                                                                 => {
           "background-color" => "var(--accent-highlight)",
-          "border"           => "1px solid var(--accent-secondary)",
+          "border"           => "1px solid var(--signature-hover-border)",
         },
         ".entry-detail .signature .method-permalink" => {"color" => "var(--permalink-color)"},
 

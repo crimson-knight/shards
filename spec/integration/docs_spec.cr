@@ -39,6 +39,54 @@ private def without_times(text : String) : String
   text.gsub(/"generated_at":"[^"]*"/, "")
 end
 
+# The server of the project in the present folder, with *tmp* for its
+# temporary files. The address is known when the block starts.
+private class Preview
+  getter output = IO::Memory.new
+  getter port : Int32
+  getter process : Process
+  getter tmp : String
+
+  def initialize(@tmp : String, arguments = [] of String, env = {} of String => String)
+    Dir.mkdir_p(@tmp)
+    @port = TCPServer.open("127.0.0.1", 0, &.local_address.port)
+    folders = {"TMPDIR" => @tmp, "TMP" => @tmp, "TEMP" => @tmp, "CRYSTAL_PATH" => Shards::Specs.crystal_path}
+    @process = Process.new("shards", ["docs", "--serve", "--port", @port.to_s] + arguments,
+      env: folders.merge(env), output: @output, error: @output)
+  end
+
+  def self.open(tmp : String, arguments = [] of String, & : Preview ->) : Nil
+    preview = new(tmp, arguments)
+    begin
+      600.times do
+        break if preview.output.to_s.includes?("Documentation: ")
+        sleep 100.milliseconds
+      end
+      preview.output.to_s.should contain("Documentation: http://127.0.0.1:#{preview.port}/ (Ctrl+C stops it)")
+      yield preview
+    ensure
+      preview.stop
+    end
+  end
+
+  def get(path : String) : HTTP::Client::Response
+    HTTP::Client.get("http://127.0.0.1:#{@port}#{path}")
+  end
+
+  # The folder of the finished site, the only one there is.
+  def site : String
+    found = Dir.glob(Path[@tmp].to_posix.join("minecart-docs*", "site*"))
+    found.size.should eq(1)
+    found.first
+  end
+
+  def stop : Process::Status?
+    return if @process.terminated?
+    @process.terminate
+    @process.wait
+  end
+end
+
 describe "docs" do
   describe "the generated site" do
     it "has only the project's own text on the index page, with its table" do
@@ -55,6 +103,29 @@ describe "docs" do
 
         # The Markdown copy keeps the table as Markdown.
         File.read("docs/index.md").should contain("|:-------|------:|")
+      end
+    end
+
+    it "has the buttons, exports and Markdown copy on every page, and no story about a tool" do
+      Dir.cd(application_path) do
+        write_garage
+        write "src/garage.cr", "# The shards of the garage.\nmodule Shards\nend\n\n# Rings the bell.\ndef ring : Nil\nend\n"
+        run "shards docs"
+
+        {"index", "Shards", "toplevel"}.each do |name|
+          page = File.read("docs/#{name}.html")
+          page.should_not contain("ashard-story")
+          page.should_not contain("minecart-story")
+          page.should_not match(/minecart/i)
+          page.should contain("window.__openInClaude()")
+          page.should contain("window.__openInChatGPT()")
+          page.should contain("window.__openInGemini()")
+          page.should contain(%(<a class="ai-btn resource-btn" href="index.json">JSON</a>))
+          page.should contain(%(<a class="ai-btn resource-btn" href="llms.txt">llms.txt</a>))
+          File.read("docs/#{name}.md").should_not be_empty
+        end
+        File.read("docs/Shards.md").should contain("The shards of the garage.")
+        File.read("docs/toplevel.md").should contain("Rings the bell.")
       end
     end
 
@@ -103,23 +174,11 @@ describe "docs" do
   end
 
   describe "--serve" do
-    it "shows after each kind of change what a fresh build shows" do
+    it "has after each kind of change exactly the files of a fresh build" do
       Dir.cd(application_path) do
         write_garage
-        port = TCPServer.open("127.0.0.1", 0, &.local_address.port)
         started = Time.utc
-        output = IO::Memory.new
-        server = Process.new("shards", ["docs", "--serve", "--port", port.to_s],
-          env: {"CRYSTAL_PATH" => Shards::Specs.crystal_path}, output: output, error: output)
-
-        begin
-          client = HTTP::Client.new("127.0.0.1", port)
-          200.times do
-            break if output.to_s.includes?("Documentation: http://127.0.0.1:#{port}/")
-            sleep 100.milliseconds
-          end
-          output.to_s.should contain("Documentation: http://127.0.0.1:#{port}/ (Ctrl+C stops it)")
-
+        Preview.open(File.expand_path("tmp")) do |preview|
           garage = File.read("src/garage.cr")
           changes = {
             "nothing"               => -> { },
@@ -127,46 +186,118 @@ describe "docs" do
             "code"                  => -> { write "src/garage.cr", garage.sub("day : Int32", "day : String") },
             "a source file added"   => -> { write "src/lift.cr", "# Lifts a car.\nclass Lift\nend\n" },
             "a source file renamed" => -> { File.rename("src/lift.cr", "src/ramp.cr") },
-            "a source file removed" => -> { File.delete("src/ramp.cr") },
+            "a source file moved"   => -> { Dir.mkdir("src/yard"); File.rename("src/ramp.cr", "src/yard/ramp.cr") },
+            "a source file removed" => -> { File.delete("src/yard/ramp.cr") },
             "the README"            => -> { write "README.md", README.sub("12", "13") },
             "the README removed"    => -> { File.delete("README.md") },
             "shard.yml"             => -> { write "shard.yml", "name: workshop\nversion: 0.2.0\n" },
+            "shard.lock"            => -> { write "shard.lock", "version: 2.0\nshards: {}\n" },
+            "an agent file added"   => -> { write ".claude/agents/clerk.md", "# Clerk\n" },
+            "an agent file removed" => -> { File.delete(".claude/agents/clerk.md") },
             "a theme added"         => -> { write "docs-theme/style.css", ":root { --sidebar-bg: red; }" },
             "a theme changed"       => -> { write "docs-theme/style.css", ":root { --sidebar-bg: blue; }" },
             "a theme removed"       => -> { File.delete("docs-theme/style.css") },
             "three at once"         => -> { write_garage; write "docs-theme/style.css", "a {}"; write "src/lift.cr", "class Lift\nend\n" },
           }
+          seen = Set(String).new
           changes.each_with_index do |(name, change), index|
             change.call
-            client.get("/").status_code.should eq(200)
+            preview.get("/").status_code.should eq(200)
             run "shards docs --output fresh#{index}"
             fresh = site_files("fresh#{index}")
-            served = fresh.keys.to_h { |path| {path, without_times(client.get("/#{path}").body)} }
+            served = site_files(preview.site)
+            served.keys.sort!.should eq(fresh.keys.sort!)
             fail "after #{name}: #{fresh.keys.reject { |path| fresh[path] == served[path] }}" unless fresh == served
+
+            seen.concat(fresh.keys)
+            seen.each do |path|
+              response = preview.get("/#{path}")
+              answer = response.status_code == 200 ? without_times(response.body) : response.status_code
+              fail "after #{name}: /#{path}" unless answer == fresh.fetch(path, 404)
+            end
           end
+          {"Lift.html", "Lift.md", "agent-files/claude/agents/clerk.md"}.each { |path| seen.should contain(path) }
+
+          same = preview.site
+          preview.get("/").status_code.should eq(200)
+          preview.site.should eq(same)
 
           write "src/lift.cr", "class Lift\n  def up(\nend\n"
-          broken = client.get("/Lift.html")
+          broken = preview.get("/Lift.html")
           broken.status_code.should eq(200)
           broken.body.should match(/<div class="main-content">\s*<div role="alert"/)
           broken.body.should contain("In #{Path["src", "lift.cr"]}:3:1")
           File.delete("src/lift.cr")
-          client.get("/Lift.html").status_code.should eq(404)
-          client.get("/").body.should_not contain(%(role="alert"))
-          STDERR.puts "docs --serve against fresh builds: #{changes.size} changes, #{(Time.utc - started).total_seconds.round(1)} s"
+          preview.get("/Lift.html").status_code.should eq(404)
+          preview.get("/").body.should_not contain(%(role="alert"))
+          STDERR.puts "docs --serve against fresh builds: #{changes.size} changes, #{2 * changes.size + 1} full builds, #{(Time.utc - started).total_seconds.round(1)} s"
 
           {% unless flag?(:win32) %}
-            folders = Dir.glob(File.join(Dir.tempdir, "minecart-docs*"))
-            server.terminate
-            server.wait.exit_code.should eq(0)
-            (folders - Dir.glob(File.join(Dir.tempdir, "minecart-docs*"))).size.should eq(1)
+            preview.stop.try(&.exit_code).should eq(0)
+            Dir.children(preview.tmp).should be_empty
           {% end %}
-        ensure
-          unless server.terminated?
-            server.terminate
-            server.wait
+        end
+      end
+    end
+
+    it "builds again when a file named on the command line changes" do
+      Dir.cd(application_path) do
+        write_garage
+        write "extra/shop.cr", "# Sells tires.\nclass Shop\nend\n"
+        Preview.open(File.expand_path("tmp"), ["extra/shop.cr"]) do |preview|
+          preview.get("/Shop.html").body.should contain("Sells tires.")
+          write "extra/shop.cr", "# Sells wheels.\nclass Shop\nend\n"
+          preview.get("/Shop.html").body.should contain("Sells wheels.")
+          run "shards docs --output fresh extra/shop.cr"
+          site_files(preview.site).should eq(site_files("fresh"))
+        end
+      end
+    end
+
+    {% unless flag?(:win32) %}
+      it "stops at once while the compiler hangs, and leaves nothing behind" do
+        Dir.cd(application_path) do
+          write_garage
+          write "stalled", "#!/bin/sh\ntrap '' TERM\necho $$ > #{File.expand_path("pid")}\nsleep 60 & wait\nsleep 60\n"
+          File.chmod("stalled", 0o755)
+          preview = Preview.new(File.expand_path("tmp"), env: {"CRYSTAL" => File.expand_path("stalled")})
+          begin
+            100.times do
+              break if File.exists?("pid") && File.read("pid").ends_with?('\n')
+              sleep 100.milliseconds
+            end
+            compiler = File.read("pid").to_i64
+            started = Time.utc
+            preview.stop
+
+            (Time.utc - started).should be < 20.seconds
+            Process.exists?(compiler).should be_false
+            Dir.children(preview.tmp).should be_empty
+          ensure
+            preview.stop
           end
         end
+      end
+    {% end %}
+
+    it "refuses an output folder and another format with exit status 1" do
+      Dir.cd(application_path) do
+        write_garage
+        output = "--serve keeps its site in a temporary folder. Use --output without --serve."
+        format = %(--serve needs --format=html, got "json")
+        {
+          ["--serve", "--output", "site"] => output,
+          ["-osite", "--serve"]           => output,
+          ["--serve", "--output"]         => output,
+          ["--serve", "--format=json"]    => format,
+          ["-f", "json", "--serve"]       => format,
+        }.each do |arguments, message|
+          text = IO::Memory.new
+          status = Process.run("shards", ["docs", "--no-color"] + arguments, output: text, error: text)
+          status.exit_code.should eq(1)
+          text.to_s.should contain(message)
+        end
+        Dir.exists?("site").should be_false
       end
     end
 

@@ -16,34 +16,50 @@ module Shards
         private VOID_TAGS     = {"br", "img", "wbr", "input", "hr"}
 
         # Returns the page *html* with each table of *readme* in place of its
-        # paragraph. A paragraph that does not match a table of the README, or
-        # whose cells do not hold complete tags, stays as it is.
+        # paragraph. A paragraph stays as it is when no table of the README
+        # matches it, or when its cells do not hold complete tags. Tables that
+        # match the same paragraph with different cells go by their order. When
+        # the README has more of them than the page, for example one in a code
+        # block, the paragraph stays as well.
         def self.render(html : String, readme : String) : String
           source = readme.lines.map(&.strip)
-          next_line = 0_u32
+          on_page = html.scan(PARAGRAPH).compact_map { |match| table_lines(match[1]) }.map { |_, rows| shape(rows) }.tally
+          passed = Hash({String, Array(Int32)}, Int32).new(0)
+
           html.gsub(PARAGRAPH) do |paragraph, match|
-            lines = match[1].lines.map(&.strip.rchop("<br />").rstrip)
-            delimiter_at = lines.index { |line| line.includes?('|') && DELIMITER_ROW.matches?(line) }
-            next paragraph if delimiter_at.nil? || delimiter_at.zero?
+            next paragraph unless parts = table_lines(match[1])
+            text, rows = parts
+            found = separators_of(rows, source)
+            order = passed[shape(rows)]
+            passed[shape(rows)] += 1
+            next paragraph if found.empty? || (found.uniq.size > 1 && found.size != on_page[shape(rows)])
 
-            text = lines[0, delimiter_at - 1]
-            rows = lines[delimiter_at - 1..]
-            header_at = find_rows(rows, source, next_line)
-            next paragraph unless header_at
-            next_line = header_at + rows.size
-
-            table = table_html(rows, source[header_at, rows.size])
+            table = table_html(rows, found[order]? || found.first)
             next paragraph unless table
             text.empty? ? table : "<p>#{text.join('\n')}</p>\n#{table}"
           end
         end
 
-        # Returns where the lines of *rows* begin in *source*, from line *from* on.
-        private def self.find_rows(rows : Array(String), source : Array(String), from : UInt32) : UInt32?
-          (from..source.size - rows.size).find do |first|
-            source[first + 1] == rows[1] && rows.each_index.all? do |index|
-              rows[index].count('|') == pipes(source[first + index]).size
-            end
+        # Returns the lines of a paragraph before its table, and the rows.
+        private def self.table_lines(paragraph : String) : {Array(String), Array(String)}?
+          lines = paragraph.lines.map(&.strip.rchop("<br />").rstrip)
+          delimiter_at = lines.index { |line| line.includes?('|') && DELIMITER_ROW.matches?(line) }
+          return if delimiter_at.nil? || delimiter_at.zero?
+          {lines[0, delimiter_at - 1], lines[delimiter_at - 1..]}
+        end
+
+        # Returns what a table has in common on the page and in the README: the
+        # delimiter row, and the number of pipes in each row.
+        private def self.shape(rows : Array(String)) : {String, Array(Int32)}
+          {rows[1], rows.map(&.count('|'))}
+        end
+
+        # Returns for each table of *source* with the shape of *rows* which
+        # pipes of its rows separate cells.
+        private def self.separators_of(rows : Array(String), source : Array(String)) : Array(Array(Array(Bool)))
+          (0..source.size - rows.size).compact_map do |first|
+            found = source[first, rows.size].map { |row| pipes(row) }
+            found if {source[first + 1], found.map(&.size)} == shape(rows)
           end
         end
 
@@ -52,9 +68,9 @@ module Shards
           source_row.scan(/\\[\\|]|\|/).map(&.[0]).reject("\\\\").map { |pipe| pipe == "|" }
         end
 
-        private def self.table_html(rows : Array(String), source : Array(String)) : String?
+        private def self.table_html(rows : Array(String), separators : Array(Array(Bool))) : String?
           alignments = rows[1].strip('|').split('|').map { |cell| alignment(cell.strip) }
-          list_of_cells = rows.map_with_index { |row, index| cells(row, pipes(source[index])) }
+          list_of_cells = rows.map_with_index { |row, index| cells(row, separators[index]) }
           header = list_of_cells[0]
           return unless header.size == alignments.size
           return unless list_of_cells.all?(&.all? { |cell| complete_tags?(cell) })

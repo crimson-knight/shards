@@ -1,7 +1,7 @@
 require "./spec_helper"
 require "../../src/commands/docs"
 
-private def respond(method : String, path : String, host : String? = "127.0.0.1:8808", output = IO::Memory.new)
+private def respond(method : String, path : String, host : String? = "127.0.0.1:8808", output : IO::Memory = IO::Memory.new) : HTTP::Client::Response
   site = Shards::Commands::Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served")) do |folder|
     Dir.mkdir_p(folder)
     File.write(File.join(folder, "index.html"), "<body>Garäge</body>")
@@ -10,7 +10,8 @@ private def respond(method : String, path : String, host : String? = "127.0.0.1:
   headers["Host"] = host if host
   response = HTTP::Server::Response.new(output)
   context = HTTP::Server::Context.new(HTTP::Request.new(method, path, headers), response)
-  Shards::Commands::Docs::Server.new(site, 8808_u16).respond(context)
+  compiler = Shards::Commands::Docs::Compiler.new(File.join(tmp_path, "messages"))
+  Shards::Commands::Docs::Server.new(site, compiler, 8808_u16, IO::Memory.new).respond(context)
   response.close
   HTTP::Client::Response.from_io(output.rewind, ignore_body: method == "HEAD")
 end
