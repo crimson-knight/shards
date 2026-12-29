@@ -200,23 +200,30 @@ module Shards
       AI_BUTTONS_JS = <<-'JS'
       <script>
       (function() {
+        // The text of an element, with a line break for each <br>.
+        function textOf(el) {
+          var copy = el.cloneNode(true);
+          copy.querySelectorAll('br').forEach(function(br) { br.replaceWith('\n'); });
+          return copy.textContent.trim();
+        }
+
         function getPageMarkdown() {
           var title = document.querySelector('h1.type-name');
           var content = document.querySelector('.main-content');
           if (!content) return '';
 
           var text = '';
-          if (title) text += '# ' + title.textContent.trim() + '\n\n';
+          if (title) text += '# ' + textOf(title) + '\n\n';
 
           var sections = content.querySelectorAll('h2, p, pre, table, dl, .entry-detail');
           sections.forEach(function(el) {
-            if (el.tagName === 'H2') text += '## ' + el.textContent.trim() + '\n\n';
-            else if (el.tagName === 'P') text += el.textContent.trim() + '\n\n';
-            else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
+            if (el.tagName === 'H2') text += '## ' + textOf(el) + '\n\n';
+            else if (el.tagName === 'P') text += textOf(el) + '\n\n';
+            else if (el.tagName === 'PRE') text += '```\n' + textOf(el) + '\n```\n\n';
             else if (el.tagName === 'TABLE') {
               Array.from(el.rows).forEach(function(row, index) {
                 var cells = Array.from(row.cells).map(function(cell) {
-                  return cell.textContent.trim().replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+                  return textOf(cell).replace(/\s+/g, ' ').replace(/\|/g, '\\|');
                 });
                 text += '| ' + cells.join(' | ') + ' |\n';
                 if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
@@ -225,7 +232,7 @@ module Shards
             }
             else if (el.tagName === 'DL') {
               el.querySelectorAll('dt').forEach(function(dt) {
-                text += '- `' + dt.textContent.trim() + '`\n';
+                text += '- `' + textOf(dt) + '`\n';
               });
               text += '\n';
             }

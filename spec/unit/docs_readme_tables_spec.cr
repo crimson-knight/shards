@@ -24,6 +24,20 @@ module Shards::Commands
           render("<p>| a |</p>").should eq("<p>| a |</p>")
         end
 
+        it "keeps the paragraph when a tag or a comment does not end in its cell" do
+          {
+            "a pipe at each line end inside an attribute" => %(| Key |\n|---|\n| <img src="key.png" alt="A|\n|B" /> |),
+            "the same inside single quotes"               => %(| Key |\n|---|\n| <img alt='A|\n|B'> |),
+            "a pipe between two attributes"               => %(| Key | Value |\n|---|---|\n| <img alt="A" | title="B"> |),
+            "a pipe in the closing tag"                   => %(| Key | Value |\n|---|---|\n| <em>A</em | > |),
+            "a pipe in a comment"                         => %(| Key | Value |\n|---|---|\n| <!-- A | B --> |),
+            "a comment over two rows"                     => %(| Key |\n|---|\n| <!-- A |\n| B --> |),
+            "a comment in one cell"                       => %(| Key |\n|---|\n| <!-- A --> |),
+          }.each do |name, text|
+            fail name unless render("<p>#{text}</p>") == "<p>#{text}</p>"
+          end
+        end
+
         it "keeps the paragraph when a pipe splits an image attribute" do
           html = %(<p>| Key | Value |\n|---|---|\n| <img src="key.png" alt="A|B" /> |</p>)
           result = render(html)

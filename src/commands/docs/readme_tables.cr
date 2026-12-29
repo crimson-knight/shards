@@ -16,7 +16,8 @@ module Shards
         #
         # A paragraph is a table when each of its lines starts and ends with a
         # pipe, the second line is a delimiter row, and every row has as many
-        # cells as the header. Tags must fit inside a single cell. Crystal
+        # cells as the header. Each cell holds whole tags only, so a pipe or a
+        # line end inside a tag, or a comment, leaves the paragraph. Crystal
         # drops the backslash of an escaped pipe in plain text, so it counts
         # as a separator when checking the width of the row.
         #
@@ -38,9 +39,7 @@ module Shards
           table_html(rows[0], rows[1].map { |cell| alignment(cell) }, rows.skip(2))
         end
 
-        # After splitting, neither fragment of a tag would match TAG.
         private def self.cells(line : String) : Array(String)?
-          line.scan(TAG) { |match| return if match[0].includes?('|') }
           line.match(ROW).try(&.[1].split('|').map(&.strip))
         end
 
@@ -69,7 +68,10 @@ module Shards
           side ? %( style="text-align: #{side}") : ""
         end
 
+        # In text Crystal writes `<` as `&lt;`: one that is left when the tags are
+        # gone starts half a tag or a comment.
         private def self.complete_tags?(cell : String) : Bool
+          return false if cell.gsub(TAG, "").includes?('<')
           open_tags = [] of String
           cell.scan(TAG) do |match|
             next if match[2].in?(VOID_TAGS)

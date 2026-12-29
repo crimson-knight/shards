@@ -5,22 +5,46 @@ require "../../src/commands/docs"
 # A page with a heading and a table, as far as the script of the buttons looks
 # at it. The script runs in Node.js; what a button opens is printed.
 private PAGE = <<-'JS'
-  function element(tag, text, more) {
-    return Object.assign({ tagName: tag, textContent: text, querySelectorAll: function() { return []; } }, more);
+  // An element holds texts and elements, as in a browser: a BR has no text.
+  function element(tag, ...nodes) {
+    var self = {
+      tagName: tag,
+      nodes: nodes,
+      get textContent() { return self.nodes.map(function(node) { return node.textContent ?? node; }).join(''); },
+      get rows() { return self.querySelectorAll('tr'); },
+      get cells() { return self.querySelectorAll('th, td'); },
+      cloneNode: function(deep) {
+        return element(tag, ...(deep ? self.nodes.map(function(node) { return node.cloneNode ? node.cloneNode(true) : node; }) : []));
+      },
+      querySelectorAll: function(selector) {
+        return self.nodes.filter(function(node) { return node.tagName; }).flatMap(function(node) {
+          node.replaceWith = function(text) { self.nodes[self.nodes.indexOf(node)] = text; };
+          var own = selector.split(', ').includes(node.tagName.toLowerCase()) ? [node] : [];
+          return own.concat(node.querySelectorAll(selector));
+        });
+      },
+    };
+    return self;
   }
-  function row(cells) { return { cells: cells.map(function(cell) { return element('TD', cell); }) }; }
-  var parts = [element('H2', 'Prices'), element('TABLE', 'all', { rows: [
-    row(['Method', ' Price ']), row(['open | close', '12']),
-    row(['open\nlate', '12']), row(['open\r\n\nlate|close\rearly', '15'])
-  ] })];
-  var content = { querySelectorAll: function(selector) {
-    return parts.filter(function(part) { return selector.split(', ').includes(part.tagName.toLowerCase()); });
-  } };
+  function row(...cells) { return element('TR', ...cells.map(function(cell) { return element('TD', ...[].concat(cell)); })); }
+  var br = function() { return element('BR'); };
+  var content = element('DIV',
+    element('H1', 'Garage', br(), 'Car'),
+    element('H2', 'All', br(), 'prices'),
+    element('P', 'Open daily,', br(), 'also ', element('EM', 'late', br(), 'at night')),
+    element('PRE', 'car.open\n  car.close'),
+    element('TABLE',
+      row('Method', ' Price '), row('open | close', '12'),
+      row('open\nlate', '12'), row('open\r\n\nlate|close\rearly', '15'),
+      row(['open', br(), 'late'], '16'), row([element('EM', 'open', br()), ' ', br(), 'late  now'], '17')),
+    element('DL', element('DT', 'open', br(), 'close')));
   var window = { location: { pathname: process.argv[1] }, open: function(address) { opened.push(address); } };
   var document = {
     title: 'Garage',
     addEventListener: function() {},
-    querySelector: function(selector) { return selector === '.main-content' ? content : null; },
+    querySelector: function(selector) {
+      return { '.main-content': content, 'h1.type-name': content.nodes[0] }[selector] || null;
+    },
   };
   var opened = [];
   JS
@@ -50,10 +74,36 @@ module Shards::Commands
         end
       end
 
-      it "gives an assistant one row per line with pipes escaped inside cells" do
+      it "gives an assistant one row per line, pipes escaped, and a space or line for each break" do
         address = opened_by("__openInClaude", "/")
 
-        URI.decode(address).should end_with("## Prices\n\n| Method | Price |\n|---|---|\n| open \\| close | 12 |\n| open late | 12 |\n| open late\\|close early | 15 |\n\n")
+        URI.decode(address).split("documentation:\n\n", 2).last.should eq(<<-MARKDOWN + "\n\n")
+          # Garage
+          Car
+
+          ## All
+          prices
+
+          Open daily,
+          also late
+          at night
+
+          ```
+          car.open
+            car.close
+          ```
+
+          | Method | Price |
+          |---|---|
+          | open \\| close | 12 |
+          | open late | 12 |
+          | open late\\|close early | 15 |
+          | open late | 16 |
+          | open late now | 17 |
+
+          - `open
+          close`
+          MARKDOWN
       end
     else
       pending "runs the script of the buttons, which needs Node.js"
