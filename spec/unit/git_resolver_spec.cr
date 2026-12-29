@@ -155,8 +155,9 @@ module Shards
     describe "#prefetch" do
       it "fetches the only candidate whole, so that solving needs no server" do
         library = resolver("library")
-        library.prefetch(branch("master"))
-        library.commit_sha1_at(branch("master")).should eq(git_commits("library").first)
+        library.prefetch(version_req("~> 0.2.0"))
+        File.rename(git_path("library"), git_path("gone"))
+        library.tree_hash_for(version("0.2.0")).size.should eq(40)
       end
 
       context "at the boundary of several candidates" do
