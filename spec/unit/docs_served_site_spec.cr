@@ -116,7 +116,7 @@ module Shards::Commands
         copied.set("src/gone.cr", "gone")
         site = VanishingSite.new(copied.project, [] of String, copied.folder) { }
 
-        site.present_state.keys.should eq([File.join(copied.project, "src/a.cr")])
+        site.present_state.keys.should eq([File.join(copied.project, "src", "a.cr")])
       end
 
       {% unless flag?(:win32) %}
