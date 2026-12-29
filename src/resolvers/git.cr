@@ -497,7 +497,7 @@ module Shards
     # for several libraries at the same time. For a chosen version, that is its
     # files.
     def prefetch(req : Requirement) : Nil
-      return update_local_cache if @locked_version || Shards.local?
+      return update_local_cache if @locked_version
       return cache_files_of(git_ref(req)) if req.is_a?(Version)
 
       list_of_versions = versions_for(req)
