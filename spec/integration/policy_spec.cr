@@ -51,6 +51,18 @@ describe "policy" do
     end
   end
 
+  it "policy check exits 1 and names a library whose shard.yml cannot be read" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+      File.write ".minecart-policy.yml", "version: 1\nrules:\n  security: {require_license: true, block_postinstall: true}\n"
+      output = IO::Memory.new
+      status = Process.run("minecart", ["policy", "check", "--no-color"], env: {"GIT_ALLOW_PROTOCOL" => "https"}, output: output, error: output)
+      status.exit_code.should eq(1)
+      list_of_violations = output.to_s.lines.select(&.includes?("ERROR ["))
+      list_of_violations.size.should eq(1)
+      list_of_violations.first.should start_with("  ERROR [readable_manifest] The shard.yml of 'web' could not be read: Failed to clone #{git_url(:web)}: ")
+    end
+  end
+
   it "policy init creates starter file" do
     metadata = {dependencies: {web: "*"}}
     with_shard(metadata) do

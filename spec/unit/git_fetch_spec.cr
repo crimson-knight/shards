@@ -4,13 +4,13 @@ require "../../src/resolvers/git_fetch"
 private alias Fetch = Shards::GitFetch
 
 # One combination of everything the decision depends on.
-private record Facts, wanted : Fetch::Wanted, cache : Fetch::Cache, locked : Bool, offline : Bool, refused : Bool, moved : Bool = false, locked_out : Bool = false do
+private record Facts, wanted : Fetch::Wanted, cache : Fetch::Cache, locked : Bool, offline : Bool, refused : Bool do
   def fetch : Fetch
     Fetch.new(wanted, cache, locked: locked, offline: offline, progress: progress)
   end
 
   def progress : Fetch::Progress
-    Fetch::Progress.new(refused: refused, moved: moved, locked_out: locked_out)
+    Fetch::Progress.new(refused: refused)
   end
 
   def step : Fetch::Step
@@ -26,16 +26,6 @@ private record Facts, wanted : Fetch::Wanted, cache : Fetch::Cache, locked : Boo
   def about_choosing? : Bool
     wanted.refs? || wanted.manifests?
   end
-
-  # Whether the cache has the wanted commit, of the server's present tag.
-  def current? : Bool
-    cache.holding? && !moved
-  end
-
-  # A question that the server alone answers.
-  def without_cache? : Bool
-    about_choosing? && !refused && !locked && !cache.complete?
-  end
 end
 
 private def every_combination : Array(Facts)
@@ -44,11 +34,7 @@ private def every_combination : Array(Facts)
     Fetch::Cache.values.each do |cache|
       {true, false}.each do |locked|
         {true, false}.each do |offline|
-          {true, false}.each do |refused|
-            {true, false}.each do |moved|
-              {true, false}.each { |locked_out| list_of_facts << Facts.new(wanted, cache, locked, offline, refused, moved, locked_out) }
-            end
-          end
+          {true, false}.each { |refused| list_of_facts << Facts.new(wanted, cache, locked, offline, refused) }
         end
       end
     end
@@ -78,26 +64,14 @@ private RULES      = [
   Rule.new("only a complete mirror is refreshed or given history",
     ->(facts : Facts) { !facts.cache.complete? },
     Fetch::Step.values - [Fetch::Step::RefreshMirror, Fetch::Step::FetchCommitWithHistory]),
-  Rule.new("a run that never got the lock of the cache writes nothing there",
-    ->(facts : Facts) { facts.locked_out },
-    Fetch::Step.values - WRITES),
-  Rule.new("a run that never got the lock goes on with a commit that is there",
-    ->(facts : Facts) { facts.locked_out && !facts.offline && facts.current? && !facts.without_cache? },
-    [Fetch::Step::UseCache, Fetch::Step::CompareTag]),
-  Rule.new("a run that never got the lock stops when the commit is not there",
-    ->(facts : Facts) { facts.locked_out && !facts.offline && !facts.current? && !facts.without_cache? },
-    [Fetch::Step::ReportLockedCache]),
-  Rule.new("only a run that never got the lock stops for it",
-    ->(facts : Facts) { !facts.locked_out },
-    Fetch::Step.values - [Fetch::Step::ReportLockedCache]),
   Rule.new("a refusing server, an abbreviated commit or the whole repository takes the full mirror",
-    ->(facts : Facts) { !facts.offline && !facts.locked_out && (facts.refused || facts.needs_history?) },
+    ->(facts : Facts) { !facts.offline && (facts.refused || facts.needs_history?) },
     ANY_MIRROR),
   Rule.new("a server that accepts small fetches and a whole commit never cost a new mirror",
     ->(facts : Facts) { !facts.refused && !facts.needs_history? },
     Fetch::Step.values - [Fetch::Step::CloneMirror]),
   Rule.new("without a lock, a complete mirror is brought up to date first",
-    ->(facts : Facts) { !facts.offline && !facts.locked_out && !facts.locked && facts.cache.complete? },
+    ->(facts : Facts) { !facts.offline && !facts.locked && facts.cache.complete? },
     [Fetch::Step::RefreshMirror]),
   Rule.new("without a lock or a mirror, listing the versions costs only the list of refs",
     ->(facts : Facts) { !facts.offline && !facts.refused && !facts.locked && !facts.cache.complete? && facts.wanted.refs? },
@@ -106,19 +80,13 @@ private RULES      = [
     ->(facts : Facts) { !facts.offline && !facts.refused && !facts.locked && !facts.cache.complete? && facts.wanted.manifests? },
     [Fetch::Step::FetchManifests]),
   Rule.new("a commit that the cache already holds is not downloaded again",
-    ->(facts : Facts) { !facts.offline && !facts.refused && facts.cache.shallow_holding? && facts.current? && !facts.needs_history? && !facts.about_choosing? },
-    [Fetch::Step::UseCache, Fetch::Step::CompareTag]),
-  Rule.new("only a locked tag is compared with the server, and never after a refusal",
-    ->(facts : Facts) { !(facts.locked && facts.wanted.tag?) || facts.refused },
-    Fetch::Step.values - [Fetch::Step::CompareTag]),
-  Rule.new("a cached locked tag is compared with the server",
-    ->(facts : Facts) { !facts.offline && !facts.refused && facts.locked && facts.current? && facts.wanted.tag? },
-    [Fetch::Step::CompareTag]),
-  Rule.new("a cached locked commit needs no server",
-    ->(facts : Facts) { !facts.offline && !facts.refused && facts.locked && facts.current? && !facts.wanted.tag? && !facts.needs_history? },
+    ->(facts : Facts) { !facts.offline && !facts.refused && facts.cache.shallow_holding? && !facts.needs_history? && !facts.about_choosing? },
+    [Fetch::Step::UseCache]),
+  Rule.new("a cached locked commit is used as it is",
+    ->(facts : Facts) { !facts.offline && !facts.refused && facts.locked && facts.cache.holding? && !facts.needs_history? },
     [Fetch::Step::UseCache]),
   Rule.new("a missing commit, or a tag that moved, is fetched, with its history only into a complete mirror",
-    ->(facts : Facts) { !facts.offline && !facts.locked_out && !facts.refused && !facts.current? && !facts.needs_history? && (facts.locked || !(facts.about_choosing? || facts.cache.complete?)) },
+    ->(facts : Facts) { !facts.offline && !facts.refused && !facts.cache.holding? && !facts.needs_history? && (facts.locked || !(facts.about_choosing? || facts.cache.complete?)) },
     [Fetch::Step::FetchCommit, Fetch::Step::FetchCommitWithHistory]),
 ]
 
@@ -126,14 +94,12 @@ private def broken_promises(facts : Facts, step : Fetch::Step) : Array(String)
   RULES.select { |rule| rule.applies.call(facts) && !rule.list_of_steps.includes?(step) }.map(&.promise)
 end
 
-# What one fetch meets: a server that sends single commits or not, a locked tag
-# that is still the same or not, and a cache whose lock is free or never is.
-private record Surroundings, server_accepts : Bool, tag_moved : Bool, lock_is_free : Bool
+# What one fetch meets: a server that sends single commits or not, and a cache
+# whose lock is free or never is.
+private record Surroundings, server_accepts : Bool, lock_is_free : Bool
 
 private SURROUNDINGS = {true, false}.to_a.flat_map do |server_accepts|
-  {true, false}.to_a.flat_map do |tag_moved|
-    {true, false}.map { |lock_is_free| Surroundings.new(server_accepts, tag_moved, lock_is_free) }.to_a
-  end
+  {true, false}.map { |lock_is_free| Surroundings.new(server_accepts, lock_is_free) }.to_a
 end
 
 # How a fetch ended. *current*: the cache has the commit that the server's tag,
@@ -147,28 +113,24 @@ private def follow(facts : Facts, around : Surroundings) : Ending
   current = facts.cache.holding?
   warnings = 0_u8
   loop do
-    if facts.fetch.needs_lock? && !around.lock_is_free
-      outcome = Fetch::Outcome::LockedOut
-    else
-      step = facts.step
-      list_of_steps << step
-      return Ending.new(list_of_steps, warnings, complete, current, answered: false) if step.report_missing_cache? || step.report_locked_cache?
+    step = facts.step
+    # Without the lock, a commit that is there is the answer.
+    return Ending.new(list_of_steps, warnings, complete, current, answered: current) if WRITES.includes?(step) && !around.lock_is_free
 
-      small_fetch = step.fetch_manifests? || step.compare_tag? || step.fetch_commit? || step.fetch_commit_with_history?
-      outcome = small_fetch && !around.server_accepts ? Fetch::Outcome::Refused : Fetch::Outcome::Done
-      outcome = Fetch::Outcome::Moved if step.compare_tag? && outcome.done? && around.tag_moved
-      warnings += 1 if outcome.refused?
-      current = false if outcome.moved?
-      if outcome.done? && WRITES.includes?(step)
-        current = true
-        complete = !step.fetch_commit?
-      end
+    list_of_steps << step
+    return Ending.new(list_of_steps, warnings, complete, current, answered: false) if step.report_missing_cache?
+
+    small_fetch = step.fetch_manifests? || step.fetch_commit? || step.fetch_commit_with_history?
+    outcome = small_fetch && !around.server_accepts ? Fetch::Outcome::Refused : Fetch::Outcome::Done
+    warnings += 1 if outcome.refused?
+    if outcome.done? && WRITES.includes?(step)
+      current = true
+      complete = !step.fetch_commit?
     end
     aftermath = facts.fetch.after(outcome)
     return Ending.new(list_of_steps, warnings, complete, current, answered: true) if aftermath.follow_up.answer?
     raise "no end: #{list_of_steps}" if list_of_steps.size > 4
-    progress = aftermath.progress
-    facts = facts.copy_with(refused: progress.refused, moved: progress.moved, locked_out: progress.locked_out)
+    facts = facts.copy_with(refused: aftermath.progress.refused)
   end
 end
 
@@ -197,7 +159,6 @@ private record Moment,
   moves_left : UInt8,
   warnings : UInt8,
   restarts : UInt8,
-  lockouts : UInt8,
   removed : Bool,
   steps : UInt8 do
   def holds?(commit : UInt8) : Bool
@@ -218,12 +179,7 @@ private record Moment,
              in .choose?            then Fetch::Wanted::Manifests
              in .files?, .checksum? then Fetch::Wanted::Tag
              end
-    seen = cache
-    if wanted.tag? && has_listed_commit?
-      seen = Fetch::Cache::ShallowHolding if cache.shallow?
-      # A mirror is looked into only when it cannot be refreshed.
-      seen = Fetch::Cache::MirrorHolding if cache.mirror? && progress.locked_out
-    end
+    seen = wanted.tag? && cache.shallow? && has_listed_commit? ? Fetch::Cache::ShallowHolding : cache
     Fetch.new(wanted, seen, locked: false, offline: false, progress: progress)
   end
 
@@ -249,12 +205,6 @@ private record Moment,
 
   # Every way the due step can end, with the world as the step leaves it.
   def after_step(step : Fetch::Step) : Array({Fetch::Outcome, Moment})
-    list_of_ends = ends_of(step)
-    list_of_ends << {Fetch::Outcome::LockedOut, copy_with(lockouts: lockouts + 1)} if facts.needs_lock?
-    list_of_ends
-  end
-
-  private def ends_of(step : Fetch::Step) : Array({Fetch::Outcome, Moment})
     refused = {Fetch::Outcome::Refused, copy_with(warnings: warnings + 1)}
     case step
     when .use_cache?
@@ -303,7 +253,7 @@ private def walk_every_install(decision : Decision, *, keeps_manifests : Bool = 
   errors = 0_u32
   pending = {true, false}.flat_map do |starts_with_mirror|
     cache = starts_with_mirror ? Fetch::Cache::Mirror : Fetch::Cache::Missing
-    [Moment.new(Stage::List, Fetch::Progress.new, nil, nil, 0_u8, cache, starts_with_mirror ? 1_u8 : 0_u8, 3_u8, 0_u8, 0_u8, 0_u8, false, 0_u8)]
+    [Moment.new(Stage::List, Fetch::Progress.new, nil, nil, 0_u8, cache, starts_with_mirror ? 1_u8 : 0_u8, 3_u8, 0_u8, 0_u8, false, 0_u8)]
   end
   seen = pending.to_set
   while moment = pending.pop?
@@ -312,16 +262,20 @@ private def walk_every_install(decision : Decision, *, keeps_manifests : Bool = 
     step = facts.step
     if moment.progress.settled
       list_of_next.concat(answer(moment, broken) { |found| found ? (answers += 1) : (read_failures += 1) })
-    elsif step.report_locked_cache?
-      broken << "only a commit that is not there stops a run without the lock" if moment.stage >= Stage::Files && moment.has_listed_commit?
-      errors += 1
     else
+      if step.writes?
+        # The lock is never free: only a commit that is there answers then.
+        if moment.stage >= Stage::Files && moment.has_listed_commit?
+          list_of_next.concat(answer(moment.copy_with(removed: false), broken) { |found| found ? (answers += 1) : (read_failures += 1) })
+        else
+          errors += 1
+        end
+      end
       moment.after_step(step).each do |outcome, world|
         broken << "a complete mirror stays complete" if moment.cache.complete? && !world.cache.complete?
         aftermath = decision.call(facts, outcome)
         world = world.copy_with(progress: aftermath.progress, steps: moment.steps + 1)
         broken << "a server is asked for a small fetch once more after it refused" if world.warnings > 1
-        broken << "a run waits in vain for the lock of a cache once at most" if world.lockouts > 1
         if world.steps > 12
           broken << "every install ends"
           next
@@ -385,7 +339,7 @@ describe Shards::GitFetch do
 
     it "keeps every promise in every combination, and the promises leave one step each" do
       list_of_facts = every_combination
-      list_of_facts.size.should eq(1120)
+      list_of_facts.size.should eq(280)
       list_of_facts.each do |facts|
         broken_promises(facts, facts.step).should eq([] of String), facts.to_s
         Fetch::Step.values.select { |step| broken_promises(facts, step).empty? }.should eq([facts.step]), facts.to_s
@@ -412,28 +366,6 @@ describe Shards::GitFetch do
     end
   end
 
-  describe "#needs_lock?" do
-    it "is true before every step that writes to the cache" do
-      every_combination.each do |facts|
-        facts.fetch.needs_lock?.should be_true, facts.to_s if WRITES.includes?(facts.step)
-      end
-    end
-
-    context "at the boundary of a tag that is only compared" do
-      it "is true, because another install may be writing that tag" do
-        Facts.new(:tag, :shallow_holding, locked: true, offline: false, refused: false).fetch.needs_lock?.should be_true
-      end
-    end
-
-    context "just past the boundary of a lock that was never free" do
-      it "is false: the tag is compared without it, and nothing is written" do
-        facts = Facts.new(:tag, :shallow_holding, locked: true, offline: false, refused: false, locked_out: true)
-        facts.step.should eq(Fetch::Step::CompareTag)
-        facts.fetch.needs_lock?.should be_false
-      end
-    end
-  end
-
   describe "#after" do
     it "remembers a refusal and looks again" do
       facts = Facts.new(:tag, :missing, locked: false, offline: false, refused: false)
@@ -441,21 +373,15 @@ describe Shards::GitFetch do
     end
 
     it "is settled by a lock or a complete mirror, and only then" do
-      every_combination.reject { |facts| facts.step.report_missing_cache? || facts.step.report_locked_cache? }.each do |facts|
+      every_combination.reject(&.step.report_missing_cache?).each do |facts|
         aftermath = facts.fetch.after(:done)
         aftermath.follow_up.should eq(Fetch::FollowUp::Answer)
         aftermath.progress.should eq(facts.progress.copy_with(settled: facts.locked || ANY_MIRROR.includes?(facts.step))), facts.to_s
       end
     end
 
-    it "remembers a tag that moved, and a lock that was never free, and looks again" do
-      facts = Facts.new(:tag, :shallow_holding, locked: true, offline: false, refused: false)
-      facts.fetch.after(:moved).should eq(Fetch::Aftermath.new(Fetch::Progress.new(moved: true), :look_again))
-      facts.fetch.after(:locked_out).should eq(Fetch::Aftermath.new(Fetch::Progress.new(locked_out: true), :look_again))
-    end
-
     it "ends every fetch with the wanted commit or a named stop, at most one warning and a mirror left complete" do
-      every_combination.reject { |facts| facts.refused || facts.moved || facts.locked_out }.each do |facts|
+      every_combination.reject(&.refused).each do |facts|
         SURROUNDINGS.each do |around|
           ending = follow(facts, around)
           text = "#{facts} #{around}"
@@ -464,16 +390,14 @@ describe Shards::GitFetch do
           ending.warnings.should eq(0), text if around.server_accepts || facts.offline
           ending.complete.should be_true, text if facts.cache.complete?
           (ending.list_of_steps & WRITES).should be_empty, text unless around.lock_is_free
-          last_step = ending.list_of_steps.last
           if ending.answered
-            ending.current.should be_true, text unless facts.about_choosing? || facts.offline || facts.wanted.repository?
+            ending.current.should be_true, text unless facts.about_choosing? || facts.offline
           elsif facts.offline
-            last_step.should eq(Fetch::Step::ReportMissingCache), text
+            ending.list_of_steps.should eq([Fetch::Step::ReportMissingCache]), text
             (facts.cache.missing? || (facts.locked && !facts.cache.holding?)).should be_true, text
           else
-            last_step.should eq(Fetch::Step::ReportLockedCache), text
             around.lock_is_free.should be_false, text
-            ending.current.should be_false, text unless facts.about_choosing? || facts.wanted.repository?
+            ending.current.should be_false, text
           end
         end
       end
@@ -506,10 +430,6 @@ describe Shards::GitFetch do
         aftermath = facts.after(outcome)
         aftermath.follow_up.give_up? ? aftermath.copy_with(follow_up: Fetch::FollowUp::StartOver) : aftermath
       },
-      "a run waits in vain for the lock of a cache once at most" => Decision.new { |facts, outcome|
-        aftermath = facts.after(outcome)
-        aftermath.copy_with(progress: aftermath.progress.copy_with(locked_out: false))
-      },
     }.each do |promise, broken_decision|
       it "names the promise that a broken decision breaks: #{promise}" do
         walk_every_install(broken_decision).list_of_broken_promises.should contain(promise)
@@ -520,7 +440,6 @@ describe Shards::GitFetch do
       "a cache that another program published first" => Fetch::Outcome::Overtaken,
       "a mirror that lost the listed commit"         => Fetch::Outcome::Changed,
       "a server that refused"                        => Fetch::Outcome::Refused,
-      "a cache whose lock was never free"            => Fetch::Outcome::LockedOut,
     }.each do |event, taken_for_success|
       it "names the missing commit when a decision takes #{event} for success" do
         decision = Decision.new { |facts, outcome| facts.after(outcome == taken_for_success ? Fetch::Outcome::Done : outcome) }
@@ -547,19 +466,19 @@ describe Shards::GitFetch do
 end
 
 describe Shards::GitFetch::Step do
-  describe "#changes_cache?" do
-    it "is true for a fetch into the cache" { Fetch::Step::FetchCommit.changes_cache?.should be_true }
+  describe "#writes?" do
+    it "is true for a fetch into the cache" { Fetch::Step::FetchCommit.writes?.should be_true }
 
-    context "at the boundary of a comparison with the cached tag" do
-      it "is true as well" { Fetch::Step::CompareTag.changes_cache?.should be_true }
+    context "at the boundary of the steps that write" do
+      it "is true for each of them" { Fetch::Step.values.select(&.writes?).sort.should eq(WRITES.sort) }
     end
 
     context "just past the boundary of the cache" do
       it "is false for reading, listing, stopping and the temporary repository" do
-        Fetch::Step.values.reject(&.changes_cache?).should eq([
-          Fetch::Step::UseCache, Fetch::Step::ReportMissingCache, Fetch::Step::ListRefs, Fetch::Step::FetchManifests, Fetch::Step::ReportLockedCache,
+        Fetch::Step.values.reject(&.writes?).should eq([
+          Fetch::Step::UseCache, Fetch::Step::ReportMissingCache, Fetch::Step::ListRefs, Fetch::Step::FetchManifests,
         ])
-        Fetch::Step::FetchManifests.changes_cache?.should be_false
+        Fetch::Step::FetchManifests.writes?.should be_false
       end
     end
   end

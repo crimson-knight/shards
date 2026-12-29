@@ -26,14 +26,10 @@ module Shards
     end
   end
 
-  # A cache that this run has to change could not be locked, so it was left as
-  # it is, and it lacks the wanted commit.
-  class CacheLockFailed < Error
-    # The message names the library by *library_name*, then gives *reason*: the
-    # lock file, and how long the run waited for it or why it cannot be locked.
-    def initialize(library_name : String, reason : String)
-      super "Could not write the repository cache for #{library_name.inspect}: #{reason}"
-    end
+  # The cache of a library cannot give the wanted commit in this run: another
+  # Minecart kept its lock, its folder cannot be written, or the server changed
+  # twice meanwhile. Running the command again can help; other versions cannot.
+  class CacheUnavailable < Error
   end
 
   class InvalidLock < Error

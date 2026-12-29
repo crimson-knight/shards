@@ -23,8 +23,8 @@ module Shards
       Repository
     end
 
-    # What the cache holds for the library. "Holding" means it has the wanted
-    # commit, and for a tag or branch that it is the one the server lists.
+    # What the cache holds for the library. "Holding" means that it has the
+    # wanted commit, and that the server's tag or branch still names it.
     enum Cache : UInt8
       Missing
       Shallow
@@ -55,8 +55,6 @@ module Shards
       ListRefs
       # Read `shard.yml` of several releases in a temporary repository.
       FetchManifests
-      # Fetch the cached locked tag again only if the server moved it.
-      CompareTag
       # Fetch the wanted commit alone.
       FetchCommit
       # Fetch the wanted commit with its history, so a mirror stays complete.
@@ -65,13 +63,11 @@ module Shards
       RefreshMirror
       # Clone a complete mirror.
       CloneMirror
-      # Stop: the step would write to the cache, and its lock was never free.
-      ReportLockedCache
 
-      # Whether the step belongs under the lock of the library's cache: it writes
-      # there, or compares a tag that another Minecart may be writing.
-      def changes_cache? : Bool
-        compare_tag? || fetch_commit? || fetch_commit_with_history? || brings_mirror?
+      # Whether the step writes to the library's cache, so it is decided and
+      # taken under the cache's lock.
+      def writes? : Bool
+        fetch_commit? || fetch_commit_with_history? || brings_mirror?
       end
 
       # Whether the cache is a complete, current mirror after the step.
@@ -90,10 +86,6 @@ module Shards
       Overtaken
       # The complete mirror lacks a commit that the server listed before.
       Changed
-      # The locked tag names another object on the server.
-      Moved
-      # The lock of the cache was never free, so the step was not taken.
-      LockedOut
     end
 
     # What the resolver does after a step.
@@ -114,9 +106,7 @@ module Shards
     # small fetch in this run, or the lock names an abbreviated commit.
     # *settled*: nothing more is asked of the server in this run.
     # *restarted*: the versions were already chosen again once.
-    # *moved*: the locked tag in the cache is not the server's any more.
-    # *locked_out*: the lock of the cache was never free, so this run only reads it.
-    record Progress, refused : Bool = false, settled : Bool = false, restarted : Bool = false, moved : Bool = false, locked_out : Bool = false
+    record Progress, refused : Bool = false, settled : Bool = false, restarted : Bool = false
 
     # What a step leaves behind: the new `Progress`, and what to do with it.
     record Aftermath, progress : Progress, follow_up : FollowUp
@@ -129,28 +119,15 @@ module Shards
     # What the cache held when the facts were gathered.
     getter cache : Cache
 
-    # The one next step for these facts. A run that never got the lock of the
-    # cache goes on with a commit that is there, and otherwise stops before it
-    # would write.
+    # The one next step for these facts.
     def step : Step
-      due = due_step
-      return due unless @progress.locked_out && due.changes_cache? && !due.compare_tag?
-      holds_commit? ? Step::UseCache : Step::ReportLockedCache
-    end
-
-    # Whether the lock of the cache comes before `#step`.
-    def needs_lock? : Bool
-      step.changes_cache? && !@progress.locked_out
-    end
-
-    private def due_step : Step
       return offline_step if @offline
       return mirror_step if @progress.refused || @wanted.short_commit? || @wanted.repository?
       return locked_step if @locked
       return mirror_step if @cache.complete?
       return Step::ListRefs if @wanted.refs?
       return Step::FetchManifests if @wanted.manifests?
-      holds_commit? ? Step::UseCache : Step::FetchCommit
+      @cache.holding? ? Step::UseCache : Step::FetchCommit
     end
 
     # What follows when `#step` ended with *outcome*.
@@ -166,16 +143,7 @@ module Shards
       in .changed?
         follow_up = @progress.restarted ? FollowUp::GiveUp : FollowUp::StartOver
         Aftermath.new(@progress.copy_with(restarted: true), follow_up)
-      in .moved?
-        Aftermath.new(@progress.copy_with(moved: true), FollowUp::LookAgain)
-      in .locked_out?
-        Aftermath.new(@progress.copy_with(locked_out: true), FollowUp::LookAgain)
       end
-    end
-
-    # A tag that moved is in the cache under its name, with an earlier commit.
-    private def holds_commit? : Bool
-      @cache.holding? && !@progress.moved
     end
 
     private def offline_step : Step
@@ -187,11 +155,8 @@ module Shards
     end
 
     private def locked_step : Step
-      if holds_commit?
-        @wanted.tag? ? Step::CompareTag : Step::UseCache
-      else
-        @cache.complete? ? Step::FetchCommitWithHistory : Step::FetchCommit
-      end
+      return Step::UseCache if @cache.holding?
+      @cache.complete? ? Step::FetchCommitWithHistory : Step::FetchCommit
     end
   end
 end

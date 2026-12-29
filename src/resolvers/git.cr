@@ -118,9 +118,6 @@ module Shards
 
     @progress = GitFetch::Progress.new
 
-    # Why the lock of the cache could not be taken, for the error that stops the run.
-    @lock_failure = ""
-
     # How long to pause between two tries while another program holds a lock:
     # Git's `shallow.lock`, or Minecart's lock of this library's cache.
     private LOCK_PAUSE = 500.milliseconds
@@ -230,11 +227,6 @@ module Shards
       rescue error : Error
         raise Error.new "Invalid #{SPEC_FILENAME} for shard #{name.inspect} at commit #{commit}: #{error.message}"
       end
-    end
-
-    private def spec?(version)
-      spec(version)
-    rescue Error
     end
 
     def available_releases : Array(Version)
@@ -539,56 +531,66 @@ module Shards
 
     # Takes the steps `GitFetch` decides on until the library's cache and
     # listing answer for *wanted*. The block does the small fetch, when one is
-    # due. A step that can write to the cache is decided again and taken under
-    # the cache's lock, so it fits what the cache holds at that moment. Without
-    # the lock nothing is written.
+    # due. As soon as a step would write to the cache, the lock of the cache is
+    # taken, once, and the steps are decided again from what the cache holds
+    # then. Without the lock nothing is written.
     private def prepare_cache(wanted : GitFetch::Wanted, ref : GitRef?, & : GitFetch -> GitFetch::Outcome) : Nil
-      until @progress.settled
-        facts = look_at_cache(wanted, ref)
-        aftermath =
-          if facts.needs_lock?
-            if lock = take_cache_lock
-              begin
-                current = look_at_cache(wanted, ref, clears_foreign_cache: true)
-                current.after(carry_out(current) { yield current })
-              ensure
-                lock.close
-              end
-            else
-              facts.after(:locked_out)
-            end
-          else
-            facts.after(carry_out(facts) { yield facts })
-          end
-        @progress = aftermath.progress
+      return if @progress.settled
 
-        case aftermath.follow_up
-        in .answer?     then return
-        in .look_again? then next
-        in .start_over?
-          forget_listing
-          raise RepositoryChanged.new(name, source)
-        in .give_up?
-          raise Error.new("The repository of #{name.inspect} at #{source} changed twice while Minecart was reading it. Please run the command again.")
+      facts = look_at_cache(wanted, ref)
+      return if !facts.step.writes? && answered?(facts) { yield facts }
+
+      lock = take_cache_lock
+      unless lock.is_a?(File)
+        # The other Minecart may have brought the commit meanwhile.
+        return if ref && own_cache? && cached?(ref)
+        raise unwritable_cache(lock)
+      end
+
+      begin
+        loop do
+          delete_repository if cloned_repository? && !own_cache?
+          facts = look_at_cache(wanted, ref)
+          break if answered?(facts) { yield facts }
         end
+      ensure
+        lock.close
       end
     rescue ex : File::Error
-      raise Error.new("Could not write the repository cache for #{name.inspect}: #{ex.message}")
+      raise unwritable_cache(ex.message)
     end
 
-    private def carry_out(facts : GitFetch, & : -> GitFetch::Outcome) : GitFetch::Outcome
-      step = facts.step
+    private def unwritable_cache(reason : String?) : CacheUnavailable
+      CacheUnavailable.new("Could not write the repository cache for #{name.inspect}: #{reason}")
+    end
+
+    # Takes the step that is due. Returns false when the next one has to be
+    # decided from a fresh look at the cache.
+    private def answered?(facts : GitFetch, & : -> GitFetch::Outcome) : Bool
+      aftermath = facts.after(carry_out(facts.step) { yield })
+      @progress = aftermath.progress
+
+      case aftermath.follow_up
+      in .answer?     then true
+      in .look_again? then false
+      in .start_over?
+        forget_listing
+        raise RepositoryChanged.new(name, source)
+      in .give_up?
+        raise CacheUnavailable.new("The repository of #{name.inspect} at #{source} changed twice while Minecart was reading it. Please run the command again.")
+      end
+    end
+
+    private def carry_out(step : GitFetch::Step, & : -> GitFetch::Outcome) : GitFetch::Outcome
       case step
       in .use_cache?
         GitFetch::Outcome::Done
       in .report_missing_cache?
         raise Error.new("Missing repository cache for #{name.inspect}. Please run without --local to fetch it.")
-      in .report_locked_cache?
-        raise CacheLockFailed.new(name, @lock_failure)
       in .list_refs?
         listed_refs
         GitFetch::Outcome::Done
-      in .fetch_manifests?, .compare_tag?, .fetch_commit?, .fetch_commit_with_history?
+      in .fetch_manifests?, .fetch_commit?, .fetch_commit_with_history?
         yield
       in .refresh_mirror?, .clone_mirror?
         Log.info { "Fetching #{git_url}" }
@@ -611,28 +613,26 @@ module Shards
     end
 
     # The facts about the cache at this moment. A cache of another repository
-    # counts as missing; *clears_foreign_cache* removes it, which only the owner
-    # of the cache's lock may do.
-    private def look_at_cache(wanted : GitFetch::Wanted, ref : GitRef?, *, clears_foreign_cache : Bool = false) : GitFetch
+    # counts as missing.
+    private def look_at_cache(wanted : GitFetch::Wanted, ref : GitRef?) : GitFetch
       locked = !@locked_version.nil?
-      usable = false
-      if cloned_repository?
-        usable = locked ? locked_origin_matches? : !origin_changed?
-        delete_repository if !usable && clears_foreign_cache
-      end
-
       cache = GitFetch::Cache::Missing
-      if usable
+      if own_cache?
         complete = valid_repository?
-        # Without `shard.lock` a mirror is refreshed first, whatever it holds,
-        # unless this run may only read it.
-        if ref && (locked || !complete || @progress.locked_out) && cached?(ref)
+        # Without `shard.lock` a mirror is refreshed first, whatever it holds.
+        if ref && (locked || !complete) && cached?(ref)
           cache = complete ? GitFetch::Cache::MirrorHolding : GitFetch::Cache::ShallowHolding
         else
           cache = complete ? GitFetch::Cache::Mirror : GitFetch::Cache::Shallow
         end
       end
       GitFetch.new(wanted, cache, locked: locked, offline: Shards.local?, progress: @progress)
+    end
+
+    # Whether there is a cache, and it is of this library's repository.
+    private def own_cache? : Bool
+      return false unless cloned_repository?
+      @locked_version ? locked_origin_matches? : !origin_changed?
     end
 
     private def wanted_by(ref : GitRef) : GitFetch::Wanted
@@ -644,9 +644,9 @@ module Shards
     end
 
     # The lock that lets this Minecart alone change the library's cache, until it
-    # is closed. Nil when it cannot be had: another one keeps it for 599.5 s, the
-    # file system has no locks, or the cache folder cannot be written.
-    private def take_cache_lock : File?
+    # is closed. When it cannot be had, the reason: another one kept it for
+    # 599.5 s, the file system has no locks, or the cache folder cannot be written.
+    private def take_cache_lock : File | String
       path = "#{local_path}.lock"
       create_folders(File.dirname(path))
       lock = File.new(path, "a")
@@ -661,14 +661,10 @@ module Shards
         raise ex
       end
     rescue ex : IO::Error
-      @lock_failure =
-        if held?(ex, LOCK_HELD)
-          waited = LOCK_PAUSE * (CACHE_LOCK_TRIES - 1)
-          "another Minecart still held #{path} after #{waited.total_seconds} s. Please run the command again when it is done."
-        else
-          "no lock on #{path}: #{ex.message}"
-        end
-      nil
+      return "no lock on #{path}: #{ex.message}" unless held?(ex, LOCK_HELD)
+
+      waited = LOCK_PAUSE * (CACHE_LOCK_TRIES - 1)
+      "another Minecart still held #{path} after #{waited.total_seconds} s. Please run the command again when it is done."
     end
 
     # Runs the block up to *tries* times, as long as it fails with *held* in
@@ -689,20 +685,35 @@ module Shards
       ex.message.to_s.includes?(held)
     end
 
-    # Whether the cache holds the commit of *ref*. Without a lock, a tag or
-    # branch counts only while it is the one the server lists.
+    # Whether the cache holds the commit of *ref*, and the server's tag or branch
+    # still names it. Without a lock the listing of this run tells what the
+    # server has; a locked tag is compared with the server.
     private def cached?(ref : GitRef) : Bool
       target = ref.to_git_ref
       if @locked_version || ref.is_a?(GitCommitRef)
-        return Process.run("git", ["cat-file", "-e", "--", "#{target}^{commit}"], chdir: local_path).success?
+        return false unless Process.run("git", ["cat-file", "-e", "--", "#{target}^{commit}"], chdir: local_path).success?
+        return !ref.is_a?(GitTagRef) || Shards.local? || !tag_moved?(target)
       end
 
       listed_object = listed_object_of(ref)
       begin
-        capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp == listed_object
+        object_in_cache(target) == listed_object
       rescue Error
         false
       end
+    end
+
+    # Whether the server's tag is another object than the cached one. No answer
+    # counts as moved: the fetch that follows reports the server's error.
+    private def tag_moved?(target : String) : Bool
+      Log.info { "Fetching #{git_url}" }
+      capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp != "#{object_in_cache(target)}\t#{target}"
+    rescue Error
+      true
+    end
+
+    private def object_in_cache(target : String) : String
+      capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp
     end
 
     private def listed_refs : Hash(String, String)
@@ -749,12 +760,8 @@ module Shards
 
     private def fetch_files_of(ref : GitRef, facts : GitFetch) : GitFetch::Outcome
       list_of_refspecs = refspecs_of(ref)
-      Log.info { @listed_refs ? "Fetching #{name} #{ref}" : "Fetching #{git_url}" } unless @progress.moved
+      Log.info { @listed_refs ? "Fetching #{name} #{ref}" : "Fetching #{git_url}" }
       small_fetch do
-        if facts.step.compare_tag?
-          next tag_moved?(ref) ? GitFetch::Outcome::Moved : GitFetch::Outcome::Done
-        end
-
         # A complete mirror stays complete: a pin missing from it is fetched
         # with its history, so a later `update` or lockless install still
         # refreshes it in place instead of cloning it again. Any other cache
@@ -795,14 +802,6 @@ module Shards
       list_of_refspecs = ["#{object}:refs/minecart/#{object}"]
       list_of_refspecs << "#{object}:#{target}" unless ref.is_a?(GitHeadRef)
       list_of_refspecs
-    end
-
-    # Repeating a depth-one fetch can resend an annotated tag and turn a
-    # complete mirror shallow, so the tag objects are compared first.
-    private def tag_moved?(ref : GitRef) : Bool
-      target = ref.to_git_ref
-      current = capture("git rev-parse --verify --end-of-options #{Process.quote(target)} --").chomp
-      capture("git ls-remote --refs -- origin #{Process.quote(target)}").chomp != "#{current}\t#{target}"
     end
 
     private def fetch_into(path : String, fetch : String, ref : GitRef) : Nil

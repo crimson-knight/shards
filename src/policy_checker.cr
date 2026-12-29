@@ -123,52 +123,48 @@ module Shards
       )
     end
 
+    # A library whose manifest cannot be read keeps none of the rules that read
+    # it, so that is one violation of its own.
     private def check_security(package : Package)
       sec = policy.security
+      return unless sec.require_license? || sec.block_postinstall? || sec.audit_postinstall?
 
+      spec = package.spec
       if sec.require_license?
-        begin
-          license = package.spec.license
-          if license.nil? || license.empty?
-            @report.add_violation(
-              package: package.name,
-              rule: "require_license",
-              severity: PolicyReport::Severity::Warning,
-              message: "Dependency '#{package.name}' has no license declared"
-            )
-          end
-        rescue
-          # Skip if spec can't be loaded
+        license = spec.license
+        if license.nil? || license.empty?
+          @report.add_violation(
+            package: package.name,
+            rule: "require_license",
+            severity: PolicyReport::Severity::Warning,
+            message: "Dependency '#{package.name}' has no license declared"
+          )
         end
       end
 
+      return unless command = spec.scripts["postinstall"]?
       if sec.block_postinstall?
-        begin
-          if package.spec.scripts["postinstall"]?
-            @report.add_violation(
-              package: package.name,
-              rule: "block_postinstall",
-              severity: PolicyReport::Severity::Error,
-              message: "Dependency '#{package.name}' has a postinstall script, which is blocked by policy"
-            )
-          end
-        rescue
-          # Skip if spec can't be loaded
-        end
+        @report.add_violation(
+          package: package.name,
+          rule: "block_postinstall",
+          severity: PolicyReport::Severity::Error,
+          message: "Dependency '#{package.name}' has a postinstall script, which is blocked by policy"
+        )
       elsif sec.audit_postinstall?
-        begin
-          if command = package.spec.scripts["postinstall"]?
-            @report.add_violation(
-              package: package.name,
-              rule: "audit_postinstall",
-              severity: PolicyReport::Severity::Warning,
-              message: "Dependency '#{package.name}' has a postinstall script that should be reviewed: #{command}"
-            )
-          end
-        rescue
-          # Skip if spec can't be loaded
-        end
+        @report.add_violation(
+          package: package.name,
+          rule: "audit_postinstall",
+          severity: PolicyReport::Severity::Warning,
+          message: "Dependency '#{package.name}' has a postinstall script that should be reviewed: #{command}"
+        )
       end
+    rescue ex : Error
+      @report.add_violation(
+        package: package.name,
+        rule: "readable_manifest",
+        severity: PolicyReport::Severity::Error,
+        message: "The #{SPEC_FILENAME} of '#{package.name}' could not be read: #{ex.message}"
+      )
     end
 
     private def check_freshness(package : Package)

@@ -54,7 +54,7 @@ end
 
 # An older Minecart, which writes to the cache without its lock.
 private class LocklessResolver < Shards::GitResolver
-  private def take_cache_lock : File?
+  private def take_cache_lock : File | String
     File.open(File::NULL, "a")
   end
 end
@@ -81,32 +81,38 @@ end
 # Another install publishes a complete mirror after this one looked at the
 # empty cache, and before it holds the cache's lock.
 private class LateResolver < Shards::GitResolver
-  private def take_cache_lock : File?
+  private def take_cache_lock : File | String
     with_a_complete_mirror(self) unless Dir.exists?(local_path)
     super
   end
 end
 
-# Every fetch of single commits is refused. Each entry of
-# *list_of_events_before_lock* runs when the cache's lock is asked for once more.
+# Every fetch of single commits is refused.
 private class RefusedResolver < Shards::GitResolver
-  property list_of_events_before_lock : Array(Proc(Nil)) = [] of Proc(Nil)
-
-  private def take_cache_lock : File?
-    list_of_events_before_lock.shift?.try(&.call)
-    super
-  end
+  # Called when the server has refused one, while this install holds the lock.
+  property on_refusal : Proc(Nil) = -> { }
 
   private def fetch_into(path : String, fetch : String, ref : Shards::GitRef) : Nil
+    on_refusal.call
     raise Shards::Error.new("not our ref")
   end
 end
 
 # The lock of the cache can be had, but its folder is protected.
 private class ProtectedFolderResolver < Shards::GitResolver
+  getter list_of_refused_folders : Array(String) = [] of String
+
   private def fetch_into(path : String, fetch : String, ref : Shards::GitRef) : Nil
-    raise File::AccessDeniedError.new("Unable to create directory", file: path)
+    list_of_refused_folders << path
+    raise File::AccessDeniedError.new("Unable to create directory: '#{path.inspect_unquoted}'", file: path)
   end
+end
+
+private REFUSED = "Could not fetch only the chosen commit for library from localhost. Falling back to a full mirror."
+
+# What stops an install when another one never gives the cache back.
+private def held_message(library : Shards::GitResolver) : String
+  %(Could not write the repository cache for "library": another Minecart still held #{library.local_path}.lock after 599.5 s. Please run the command again when it is done.)
 end
 
 # Counts the files that arrive with the candidates' commits.
@@ -138,6 +144,10 @@ private def list_change_and_mirror(command : String, & : Shards::GitResolver ->)
   run_in_library(command)
   resolver("library").update_local_cache
   yield library
+end
+
+private def changed_message : String
+  %(The repository of "library" at #{git_url("library")} changed while Minecart was reading it. Please run the command again.)
 end
 
 module Shards
@@ -423,9 +433,9 @@ module Shards
       context "just past the boundary of the cached tags" do
         it "fails for a tag that only the server has" do
           resolver("library").tree_hash_for(version("0.1.0"))
-          expect_raises(Error, "Failed git log -n 1 --pretty=%H --end-of-options ") do
-            resolver("library").commit_sha1_at(GitTagRef.new("v0.2.0"))
-          end
+          tag = Process.quote("refs/tags/v0.2.0")
+          error = expect_raises(Error) { resolver("library").commit_sha1_at(GitTagRef.new("v0.2.0")) }
+          error.message.should eq("Failed git log -n 1 --pretty=%H --end-of-options #{tag} --.\nfatal: bad revision 'refs/tags/v0.2.0'\n")
         end
       end
     end
@@ -439,9 +449,8 @@ module Shards
         File.write(blocked, "")
         begin
           reason = "no lock on #{library.local_path}.lock: Unable to create directory: '#{blocked.inspect_unquoted}'"
-          expect_raises(CacheLockFailed, %(Could not write the repository cache for "library": #{reason})) do
-            library.tree_hash_for(version("0.1.0"))
-          end
+          error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.1.0")) }
+          error.message.should eq(%(Could not write the repository cache for "library": #{reason}))
         ensure
           File.delete(blocked)
         end
@@ -449,9 +458,9 @@ module Shards
 
       it "names the library when its lock can be had and the folder is protected" do
         library = ProtectedFolderResolver.new("library", git_url("library"))
-        expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory)) do
-          library.tree_hash_for(version("0.1.0"))
-        end
+        error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.1.0")) }
+        folder = library.list_of_refused_folders.first
+        error.message.should eq(%(Could not write the repository cache for "library": Unable to create directory: '#{folder.inspect_unquoted}'))
         Dir.children(File.dirname(library.local_path)).select(&.starts_with?("minecart-mirror")).should be_empty
       end
     end
@@ -524,18 +533,27 @@ module Shards
         end
       end
 
-      it "leaves one complete mirror when two installs fall back on the same shallow cache" do
+      it "gives the mirror of the first of two refused installs to the second, which waited" do
         resolver("library").tree_hash_for(version("0.0.1"))
         first = RefusedResolver.new("library", git_url("library"))
         second = RefusedResolver.new("library", git_url("library"))
-        # The first is refused, gives the lock back, and the second overtakes it.
-        first.list_of_events_before_lock = [-> { }, -> do
-          second.tree_hash_for(version("0.1.0")).size.should eq(40)
-          File.write(File.join(second.local_path, "published-first"), "")
-        end]
-        warnings_of { first.tree_hash_for(version("0.2.0")).size.should eq(40) }.should eq([
-          "Could not fetch only the chosen commit for library from localhost. Falling back to a full mirror.",
-        ] * 2)
+        waits = Channel(Nil).new
+        first_ends = Channel(Nil).new(1)
+        second_ends = Channel(String).new(1)
+        second.wait = -> do
+          waits.send(nil)
+          first_ends.receive
+        end
+        first.on_refusal = -> do
+          spawn { second_ends.send(second.tree_hash_for(version("0.1.0"))) }
+          waits.receive
+        end
+        warnings_of do
+          first.tree_hash_for(version("0.2.0")).size.should eq(40)
+          File.write(File.join(first.local_path, "published-first"), "")
+          first_ends.send(nil)
+          second_ends.receive.size.should eq(40)
+        end.should eq([REFUSED])
         published_first?(first).should be_true
         shallow?(first).should be_false
         Dir.cd(first.local_path) { run "git fsck --no-progress" }
@@ -618,8 +636,8 @@ module Shards
           with_held_cache(library) do
             waits = 0_u16
             library.wait = -> { waits += 1; nil }
-            error = expect_raises(CacheLockFailed) { library.tree_hash_for(version("0.2.0")) }
-            error.message.should eq(%(Could not write the repository cache for "library": another Minecart still held #{library.local_path}.lock after 599.5 s. Please run the command again when it is done.))
+            error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.2.0")) }
+            error.message.should eq(held_message(library))
             waits.should eq(1199)
           end
           Dir.children(File.dirname(library.local_path)).should eq(["#{File.basename(library.local_path)}.lock"])
@@ -655,7 +673,7 @@ module Shards
           library = resolver("library")
           with_held_cache(library) do
             library.wait = Proc(Nil).new { raise IO::Error.new("Operation not supported") }
-            error = expect_raises(CacheLockFailed) { library.tree_hash_for(version("0.2.0")) }
+            error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.2.0")) }
             error.message.should eq(%(Could not write the repository cache for "library": no lock on #{library.local_path}.lock: Operation not supported))
             Dir.exists?(library.local_path).should be_false
 
@@ -666,12 +684,24 @@ module Shards
           end
         end
 
+        it "takes the lock for a later commit once it is free again" do
+          library = resolver("library")
+          with_held_cache(library) do
+            library.wait = -> { }
+            error = expect_raises(CacheUnavailable) { library.tree_hash_for(version("0.1.0")) }
+            error.message.should eq(held_message(library))
+          end
+          library.wait = -> { raise "nobody holds the lock" }
+          library.tree_hash_for(version("0.2.0")).size.should eq(40)
+        end
+
         it "never promises every commit without the lock" do
           library = resolver("library")
           with_a_complete_mirror(library)
           with_held_cache(library) do
             library.wait = -> { }
-            expect_raises(CacheLockFailed) { library.update_local_cache }
+            error = expect_raises(CacheUnavailable) { library.update_local_cache }
+            error.message.should eq(held_message(library))
           end
         end
 
@@ -681,9 +711,7 @@ module Shards
           File.write(File.join(library.local_path, "shallow.lock"), "")
           waits = 0_u8
           library.wait = -> { waits += 1; nil }
-          warnings_of { library.tree_hash_for(version("0.2.0")) }.should eq([
-            "Could not fetch only the chosen commit for library from localhost. Falling back to a full mirror.",
-          ])
+          warnings_of { library.tree_hash_for(version("0.2.0")) }.should eq([REFUSED])
           waits.should eq(119)
           shallow?(library).should be_false
         end
@@ -715,9 +743,8 @@ module Shards
           File.rename(git_path("library"), git_path("gone"))
           library.update_local_cache
           library.tree_hash_for(version("0.1.0")).size.should eq(40)
-          expect_raises(Shards::Error, "Failed to update #{git_url("library")}: Failed git fetch --all --quiet --force") do
-            resolver("library").tap(&.wait=(-> { })).update_local_cache
-          end
+          error = expect_raises(Shards::Error) { resolver("library").update_local_cache }
+          error.message.to_s.lines.first.should eq("Failed to update #{git_url("library")}: Failed git fetch --all --quiet --force.")
         end
       end
     end
@@ -738,9 +765,9 @@ module Shards
           expect_raises(Shards::Error) { library.read_spec(version("0.3.0")) }
         end
 
-        errors.map(&.class).should eq([Shards::RepositoryChanged, Shards::Error])
+        errors.map(&.class).should eq([RepositoryChanged, CacheUnavailable])
         errors.map(&.message).should eq([
-          "The repository of \"library\" at #{git_url("library")} changed while Minecart was reading it. Please run the command again.",
+          changed_message,
           "The repository of \"library\" at #{git_url("library")} changed twice while Minecart was reading it. Please run the command again.",
         ])
       end
@@ -750,14 +777,14 @@ module Shards
       it "asks for a new choice when a branch lost the listed commit" do
         create_git_commit "library", "tip"
         list_change_and_mirror("git commit --quiet --no-gpg-sign --allow-empty --amend -m moved") do |library|
-          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }
+          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }.message.should eq(changed_message)
         end
       end
 
       it "asks for a new choice when a tag beside every branch lost the listed commit" do
         run_in_library("git tag --no-sign v0.3.0 #{commit_beside_every_branch}")
         list_change_and_mirror("git tag --no-sign --force v0.3.0 HEAD") do |library|
-          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }
+          expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }.message.should eq(changed_message)
         end
       end
 

@@ -30,7 +30,7 @@ module Shards
 
         spec = begin
           dep.resolver.spec(lock.version)
-        rescue ex : RepositoryChanged | CacheLockFailed
+        rescue ex : RepositoryChanged | CacheUnavailable
           raise ex
         rescue ex : Shards::Error
           # If the locked version is not available in the changed source,
@@ -53,14 +53,16 @@ module Shards
       fetch_at_once(deps) if Shards.jobs > 1
     end
 
-    # Fetches what each dependency's requirement reads, up to `Shards.jobs` of
-    # them at the same time, and one after another for a number below two.
+    # Fetches what each dependency's requirement reads, up to `Shards.jobs`
+    # libraries at the same time, and one after another for a number below two.
+    # Dependencies that share a resolver wait for each other. The first error is
+    # raised once every fetch has ended, so none of them still writes then.
     private def fetch_at_once(deps : Array(Dependency)) : Nil
-      limit = {Shards.jobs, 1}.max
-      count = 0
-      active = Atomic.new(0)
-      ch = Channel(Exception?).new(deps.size + 1)
-      deps.each do |dep|
+      limit = {Shards.jobs, 1}.max.to_u32
+      count = 0_u32
+      active = Atomic.new(0_u32)
+      ch = Channel(Exception?).new(deps.size)
+      deps.group_by(&.resolver.object_id).each_value do |deps_of_library|
         count += 1
         active.add(1)
         while active.get > limit
@@ -68,10 +70,12 @@ module Shards
         end
         spawn do
           begin
-            Log.with_context do
-              Log.context.set package: dep.name
-              resolver = dep.resolver
-              resolver.prefetch(dep.requirement) if resolver.is_a?(GitResolver)
+            deps_of_library.each do |dep|
+              Log.with_context do
+                Log.context.set package: dep.name
+                resolver = dep.resolver
+                resolver.prefetch(dep.requirement) if resolver.is_a?(GitResolver)
+              end
             end
             ch.send(nil)
           rescue ex : Exception
@@ -82,17 +86,10 @@ module Shards
         end
       end
 
-      changed = nil
-      count.times do
-        obj = ch.receive
-        if obj.is_a?(RepositoryChanged)
-          # The versions are chosen again, once no other fetch uses a resolver.
-          changed = obj
-        elsif obj.is_a?(Exception)
-          raise obj
-        end
-      end
-      raise changed if changed
+      list_of_errors = Array.new(count) { ch.receive }.compact
+      # The versions are chosen again only when nothing else failed.
+      first_error = list_of_errors.find { |error| !error.is_a?(RepositoryChanged) } || list_of_errors.first?
+      raise first_error if first_error
     end
 
     private def add_lock(base, lock_index, deps : Array(Dependency))

@@ -236,13 +236,13 @@ describe Shards::GitResolver, tags: %w[git] do
       File.exists?(File.join(source.local_path, "shallow")).should be_false
     end
 
-    it "names the source once while it compares a moved tag and fetches it" do
+    it "names the source each time it asks the server: about a moved tag, again under the lock, and for its files" do
       release = version("0.1.0")
       locked_source(release).update_local_cache
       move_first_release
       source = locked_source(release)
       infos = messages_of(:info) { source.update_local_cache }
-      infos.should eq(["Fetching #{git_url(:pin)}"])
+      infos.should eq(["Fetching #{git_url(:pin)}"] * 3)
       source.spec(release).original_version.should eq(version("0.2.0"))
       File.read_lines(File.join(source.local_path, "shallow")).size.should eq(2)
     end
@@ -251,10 +251,44 @@ describe Shards::GitResolver, tags: %w[git] do
       with_a_held_release { |source| source.spec(version("0.1.0")).original_version.should eq(version("0.1.0")) }
     end
 
+    it "accepts a moved tag that the server corrects while another install keeps the cache" do
+      with_a_held_release do |source|
+        chosen = git_commits(:pin)[1]
+        move_first_release
+        waits = 0_u16
+        source.wait = -> do
+          waits += 1
+          Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 #{chosen}" } if waits == 1199
+        end
+        source.update_local_cache
+        waits.should eq(1199)
+        source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(chosen)
+      end
+    end
+
+    it "fetches nothing when the server corrects a moved tag before the lock is free" do
+      release = version("0.1.0")
+      locked_source(release).update_local_cache
+      chosen = git_commits(:pin)[1]
+      move_first_release
+      source = locked_source(release)
+      File.open("#{source.local_path}.lock", "a") do |held|
+        held.flock_exclusive
+        source.wait = -> do
+          Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 #{chosen}" }
+          held.flock_unlock
+        end
+        source.update_local_cache
+      end
+      source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(chosen)
+      File.read_lines(File.join(source.local_path, "shallow")).should eq([chosen])
+    end
+
     it "stops at a moved tag while another install keeps the cache, and leaves the earlier commit there" do
       with_a_held_release do |source|
         move_first_release
-        expect_raises(Shards::CacheLockFailed, "#{source.local_path}.lock after 599.5 s") { source.update_local_cache }
+        error = expect_raises(Shards::CacheUnavailable) { source.update_local_cache }
+        error.message.should eq(%(Could not write the repository cache for "pin": another Minecart still held #{source.local_path}.lock after 599.5 s. Please run the command again when it is done.))
       end
       source = pin_source
       source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(git_commits(:pin)[1])

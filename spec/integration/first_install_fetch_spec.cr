@@ -21,6 +21,16 @@ private def held_cache(shard : String) : File
   held
 end
 
+# Returns when every install has said that it waits for the library's cache, and
+# fails the example when one has not after a minute.
+private def wait_until_each_waits_for(shard : String, list_of_outputs : Indexable(String)) : Nil
+  240.times do
+    return if list_of_outputs.all? { |path| File.read(path).includes?("I: Waiting for another Minecart that is fetching #{shard}\n") }
+    sleep 250.milliseconds
+  end
+  fail list_of_outputs.map { |path| File.read(path) }.join("\n---\n")
+end
+
 private record Run, output : String, list_of_transfers : Array(String) do
   # The refspecs that brought a whole commit into the cache.
   def content_fetches : Array(String)
@@ -272,16 +282,12 @@ describe "minecart without a lock", tags: %w[git] do
           {project, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: {"SHARDS_CACHE_PATH" => cache})}
         end
         list_of_outputs = list_of_installs.map { |project, _| File.join(project, "output") }
-        120.times do
-          break if list_of_outputs.all? { |path| File.read(path).includes?("I: Waiting for another Minecart that is fetching web\n") }
-          sleep 250.milliseconds
-        end
+        wait_until_each_waits_for("web", list_of_outputs)
         Dir.exists?(cache_of("web")).should be_false
         held.close
 
         list_of_installs.each_with_index do |(project, process), index|
           process.wait.success?.should be_true, File.read(list_of_outputs[index])
-          File.read(list_of_outputs[index]).should contain("I: Waiting for another Minecart that is fetching web\n")
           File.read(list_of_outputs[index]).should_not contain("Falling back to a full mirror")
           File.read(File.join(project, "shard.lock")).should eq(list_of_locks[index])
         end
@@ -292,8 +298,8 @@ describe "minecart without a lock", tags: %w[git] do
     end
   end
 
-  # Issue #41: each of them may replace the cache, and neither may lose it.
-  it "gives two installs that both fall back on one shallow cache a complete mirror and the right lock" do
+  # Issue #41: the first is refused and makes a mirror, which the second uses.
+  it "gives two installs on one shallow cache and a refusing server one mirror, one warning and the right lock" do
     create_git_repository "shared"
     {"0.1.0", "0.2.0", "0.3.0"}.each { |release| create_git_version_commit "shared", release }
     tip, *list_of_chosen = git_commits(:shared)
@@ -312,17 +318,14 @@ describe "minecart without a lock", tags: %w[git] do
         {project, chosen, Process.new("minecart", ["install", "--no-color"], chdir: project, output: output, error: output, env: env)}
       end
       list_of_outputs = list_of_installs.map { |project, _, _| File.join(project, "output") }
-      120.times do
-        break if list_of_outputs.all? { |path| File.read(path).includes?("I: Waiting for another Minecart that is fetching shared\n") }
-        sleep 250.milliseconds
-      end
+      wait_until_each_waits_for("shared", list_of_outputs)
       held.close
 
       list_of_installs.each_with_index do |(project, chosen, process), index|
         process.wait.success?.should be_true, File.read(list_of_outputs[index])
         File.read(File.join(project, "shard.lock")).should contain("+git.commit.#{chosen}")
       end
-      list_of_outputs.sum { |path| File.read(path).scan("Falling back to a full mirror").size }.should be >= 1
+      list_of_outputs.sum { |path| File.read(path).scan("Falling back to a full mirror").size }.should eq(1)
       cached_git("config remote.origin.mirror", "shared").should eq("true")
       cached_git("rev-parse --is-shallow-repository", "shared").should eq("false")
       cached_git("fsck --no-progress", "shared")
