@@ -150,9 +150,10 @@ module Shards
         end
 
         # The compiler stops at its first error. Notes that it prints before
-        # that error are left out.
+        # that error are left out, and so are the color codes that older
+        # compilers send even when nobody watches a terminal.
         private def first_error(output : String) : String
-          lines = output.lines
+          lines = output.gsub(/\e\[[\d;]*m/, "").lines
           first = lines.index { |line| line.starts_with?("In ") || line.starts_with?("Error: ") || line.starts_with?("Syntax error ") }
           lines[(first || 0)..].join('\n').strip
         end

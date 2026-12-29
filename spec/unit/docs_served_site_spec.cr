@@ -20,7 +20,7 @@ private class CopiedSite
       end
       @while_building.call
       if files.any? { |_, text| text == "broken" }
-        raise Shards::Error.new("A note.\nIn src/a.cr:1:1\n\n 1 | <broken>\nError: undefined")
+        raise Shards::Error.new("A note.\nIn \e[4msrc/a.cr:1:1\e[0m\n\n\e[2m 1 | \e[0m<broken>\n\e[33;1mError: undefined\e[0m")
       end
       write(File.join(output_dir, "index.html"), page(files))
       write(File.join(output_dir, "css/style.css"), files.to_h.fetch("docs-theme/style.css", ""))

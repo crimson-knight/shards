@@ -323,7 +323,7 @@ module Shards
       end
 
       private def serve(options : Options) : Nil
-        folder = File.tempname("minecart-docs")
+        folder = File.tempname("minecart-docs", nil)
         Dir.mkdir(folder, 0o700)
         site = ServedSite.new(path, options.crystal_args, folder) do |output_dir|
           errors = IO::Memory.new
