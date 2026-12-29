@@ -1,14 +1,13 @@
 require "./spec_helper"
 require "../../src/commands/docs"
 
-private def respond(method : String, path : String, host : String? = "127.0.0.1:8808")
+private def respond(method : String, path : String, host : String? = "127.0.0.1:8808", output = IO::Memory.new)
   site = Shards::Commands::Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served")) do |folder|
     Dir.mkdir_p(folder)
     File.write(File.join(folder, "index.html"), "<body>Garäge</body>")
   end
   headers = HTTP::Headers.new
   headers["Host"] = host if host
-  output = IO::Memory.new
   response = HTTP::Server::Response.new(output)
   context = HTTP::Server::Context.new(HTTP::Request.new(method, path, headers), response)
   Shards::Commands::Docs::Server.new(site, 8808_u16).respond(context)
@@ -31,11 +30,12 @@ module Shards::Commands
       end
 
       it "answers HEAD with the same length and no body" do
-        response = respond("HEAD", "/")
+        sent = IO::Memory.new
+        response = respond("HEAD", "/", output: sent)
 
         response.status.should eq(HTTP::Status::OK)
         response.headers["Content-Length"].should eq("20")
-        response.body?.to_s.should be_empty
+        sent.to_s.should end_with("\r\n\r\n")
       end
 
       it "takes the two names of this computer" do

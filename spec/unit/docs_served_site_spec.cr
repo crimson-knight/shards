@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "log/spec"
 require "../../src/commands/docs"
 
 # Stands in for `crystal docs`: its site is a plain copy of the project, so the
@@ -23,6 +24,8 @@ private class CopiedSite
         raise Shards::Error.new("A note.\nIn \e[4msrc/a.cr:1:1\e[0m\n\n\e[2m 1 | \e[0m<broken>\n\e[33;1mError: undefined\e[0m")
       end
       write(File.join(output_dir, "index.html"), page(files))
+      write(File.join(output_dir, "b page.html"), "<body>b</body>") if files.any? { |name, _| name == "src/b.cr" }
+      write(File.join(output_dir, "logo.png"), "logo")
       write(File.join(output_dir, "css/style.css"), files.to_h.fetch("docs-theme/style.css", ""))
     end
   end
@@ -43,6 +46,14 @@ private class CopiedSite
 end
 
 private ERROR = %(<pre style="margin: 12px 0 0; padding: 0; border: 0; background: none; color: inherit; overflow: auto">In src/a.cr:1:1\n\n 1 | &lt;broken&gt;\nError: undefined</pre>)
+
+# A project whose files disappear after they were listed.
+private class VanishingSite < Shards::Commands::Docs::ServedSite
+  protected def digest(file : String) : String
+    File.delete(file) if file.ends_with?("gone.cr")
+    super
+  end
+end
 
 private def without_log(&)
   level = Shards::Log.level
@@ -99,6 +110,15 @@ module Shards::Commands
         site.present_state.keys.sort!.should eq(names.map { |name| File.expand_path(name, copied.project) }.sort!)
       end
 
+      it "leaves out a file that is removed while the files are read" do
+        copied = CopiedSite.new
+        copied.set("src/a.cr", "a")
+        copied.set("src/gone.cr", "gone")
+        site = VanishingSite.new(copied.project, [] of String, copied.folder) { }
+
+        site.present_state.keys.should eq([File.join(copied.project, "src/a.cr")])
+      end
+
       {% unless flag?(:win32) %}
         it "follows a linked folder once" do
           copied = CopiedSite.new
@@ -126,6 +146,7 @@ module Shards::Commands
         answer.body.should eq(copied.page([{"README.md", "garage"}, {"docs-theme/style.css", "a {}"}]))
         copied.site.answer("/index.html").should eq(answer)
         copied.site.answer("/css/style.css").should eq(Docs::ServedSite::Answer.new(:ok, "text/css; charset=utf-8", "a {}"))
+        copied.site.answer("/logo.png").should eq(Docs::ServedSite::Answer.new(:ok, "application/octet-stream", "logo"))
         copied.builds.should eq(1)
       end
 
@@ -138,6 +159,21 @@ module Shards::Commands
         copied.site.answer("/css/style.css").body.should eq("a {}")
         copied.site.answer("/missing/")
         copied.site.answer("/css/style.css").body.should eq("b {}")
+      end
+
+      it "answers a page that a later build adds, by its encoded name, until it is removed" do
+        copied = CopiedSite.new
+        copied.site.answer("/b%20page.html").status.should eq(HTTP::Status::NOT_FOUND)
+
+        copied.set("src/b.cr", "b")
+        copied.site.answer("/b%20page.html").should eq(Docs::ServedSite::Answer.new(:ok, "text/html; charset=utf-8", "<body>b</body>"))
+
+        copied.set("src/a.cr", "broken")
+        without_log { copied.site.answer("/b%20page.html") }.body.should match(/\A<body>\n<div role="alert".*<\/div>b<\/body>\z/m)
+        copied.set("src/a.cr", nil)
+
+        copied.set("src/b.cr", nil)
+        copied.site.answer("/b%20page.html").status.should eq(HTTP::Status::NOT_FOUND)
       end
 
       it "answers 404 for a path outside the finished site" do
@@ -196,18 +232,50 @@ module Shards::Commands
         end
       end
 
-      it "reports a build that wrote no index page, and an error of the file system" do
-        without_log do
-          {
-            "crystal docs wrote no index.html" => ->(folder : String) { Dir.mkdir_p(folder); nil },
-            "disk full"                        => ->(_folder : String) { raise IO::Error.new("disk full"); nil },
-          }.each do |message, build|
-            site = Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served"), &build)
+      it "reports a build that wrote no index page, and an error of the file system, in the terminal too" do
+        {
+          "crystal docs wrote no index.html" => ->(folder : String) { Dir.mkdir_p(folder); nil },
+          "disk full"                        => ->(_folder : String) { raise IO::Error.new("disk full"); nil },
+        }.each do |message, build|
+          site = Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served"), &build)
 
+          ::Log.capture("shards") do |logs|
             answer = site.answer("/")
             answer.status.should eq(HTTP::Status::INTERNAL_SERVER_ERROR)
             answer.body.should contain(">#{message}</pre>")
+            logs.check(:error, message)
           end
+        end
+      end
+
+      it "starts the message at the compiler's first error" do
+        without_log do
+          {
+            "A note.\nSyntax error in src/a.cr:1: end" => "Syntax error in src/a.cr:1: end",
+            "A note.\nError: no file\nIn src/a.cr:1:1" => "Error: no file\nIn src/a.cr:1:1",
+            "A note.\nIt stopped.\n"                   => "A note.\nIt stopped.",
+          }.each do |output, message|
+            site = Docs::ServedSite.new(tmp_path, [] of String, File.join(tmp_path, "served")) { raise Shards::Error.new(output) }
+
+            site.answer("/").body.should contain(">#{message}</pre>")
+          end
+        end
+      end
+
+      it "keeps nothing of a build that failed" do
+        without_log do
+          failing = true
+          folder = File.join(tmp_path, "served")
+          site = Docs::ServedSite.new(tmp_path, [] of String, folder) do |output_dir|
+            Dir.mkdir_p(output_dir)
+            File.write(File.join(output_dir, failing ? "half.html" : "index.html"), "<body>")
+            raise Shards::Error.new("Error: stopped") if failing
+          end
+          site.answer("/").status.should eq(HTTP::Status::INTERNAL_SERVER_ERROR)
+
+          failing = false
+          site.answer("/").status.should eq(HTTP::Status::OK)
+          site.answer("/half.html").status.should eq(HTTP::Status::NOT_FOUND)
         end
       end
 

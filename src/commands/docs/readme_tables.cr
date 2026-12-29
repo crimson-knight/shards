@@ -12,7 +12,7 @@ module Shards
       module ReadmeTables
         private PARAGRAPH     = /<p>(.*?)<\/p>/m
         private DELIMITER_ROW = /\A\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\z/
-        private TAG           = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)[^<>]*?(\/?)>/
+        private TAG           = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)[^<>]*>/
         private VOID_TAGS     = {"br", "img", "wbr", "input", "hr"}
 
         # Returns the page *html* with each table of *readme* in place of its
@@ -106,7 +106,7 @@ module Shards
         private def self.complete_tags?(cell : String) : Bool
           open_tags = [] of String
           cell.scan(TAG) do |match|
-            next if match[3] == "/" || match[2].in?(VOID_TAGS)
+            next if match[2].in?(VOID_TAGS)
             if match[1].empty?
               open_tags << match[2]
             elsif open_tags.pop? != match[2]

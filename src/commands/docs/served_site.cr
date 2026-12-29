@@ -70,12 +70,17 @@ module Shards
           state = State.new
           (WATCHED.to_a + @named_files).each do |name|
             each_file(File.expand_path(name, @project)) do |file|
-              state[file] = Digest::SHA256.hexdigest(File.read(file))
+              state[file] = digest(file)
             rescue File::NotFoundError
               # Removed since the folder was listed: it is not in this state.
             end
           end
           state
+        end
+
+        # Returns the SHA-256 of the content of *file*.
+        protected def digest(file : String) : String
+          Digest::SHA256.hexdigest(File.read(file))
         end
 
         # Answers a request for *path*, the path of a URL. Opening a page

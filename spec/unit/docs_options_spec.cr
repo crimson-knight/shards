@@ -44,8 +44,8 @@ module Shards::Commands
       end
 
       context "just past the boundary" do
-        it "refuses 0, 65536 and what is not a number" do
-          {"0", "65536", "-1", "http", ""}.each do |port|
+        it "refuses 0, 65536, 65537 and what is not a number" do
+          {"0", "65536", "65537", "-1", "http", ""}.each do |port|
             expect_raises(Error, "--port needs a number from 1 to 65535, got #{port.inspect}") do
               Docs::Options.new(["--serve", "--port", port])
             end

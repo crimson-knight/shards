@@ -55,6 +55,13 @@ module Shards::Commands
           table("<th>a | b</th><th>c</th>") + "\n<p>text</p>\n" + table("<th>a</th><th>b | c</th>"))
       end
 
+      it "finds the table below other lines with as many pipes" do
+        readme = "x \\| y\nz | w\n\na | b\n--|--"
+        html = "<p>x | y\nz | w</p>\n<p>a | b\n--|--</p>"
+
+        render(html, readme).should eq("<p>x | y\nz | w</p>\n" + table("<th>a</th><th>b</th>"))
+      end
+
       it "allows an image and a line break in a cell" do
         readme = "| a |\n|---|\n| ![x](y.png)<br> |"
         html = %(<p>| a |\n|---|\n| <img src="y.png" alt="x" /><br> |</p>)
@@ -95,7 +102,7 @@ module Shards::Commands
         end
 
         it "leaves a table with a tag that is open at the end of a cell" do
-          {"<em>a | b</em>", "<em>a</strong> | b", "a</em> | b"}.each do |header|
+          {"<em>a | b</em>", "<em>a | b", "<em>a</strong> | b", "a</em> | b"}.each do |header|
             html = "<p>#{header}\n---|---</p>"
 
             render(html, "*a | b*\n---|---").should eq(html)
