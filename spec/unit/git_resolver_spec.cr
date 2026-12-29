@@ -102,6 +102,13 @@ private class RefusedResolver < Shards::GitResolver
   end
 end
 
+# The lock of the cache can be had, but its folder is protected.
+private class ProtectedFolderResolver < Shards::GitResolver
+  private def fetch_into(path : String, fetch : String, ref : Shards::GitRef) : Nil
+    raise File::AccessDeniedError.new("Unable to create directory", file: path)
+  end
+end
+
 # Counts the files that arrive with the candidates' commits.
 private class CountingResolver < Shards::GitResolver
   getter files : UInt32 = 0_u32
@@ -438,6 +445,14 @@ module Shards
         ensure
           File.delete(blocked)
         end
+      end
+
+      it "names the library when its lock can be had and the folder is protected" do
+        library = ProtectedFolderResolver.new("library", git_url("library"))
+        expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory)) do
+          library.tree_hash_for(version("0.1.0"))
+        end
+        Dir.children(File.dirname(library.local_path)).select(&.starts_with?("minecart-mirror")).should be_empty
       end
     end
 
