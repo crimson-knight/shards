@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- An install without a lock, and `minecart update` and `lock`, download only the chosen commit of each Git library instead of its whole history, and name each library when its download starts. `minecart outdated` reads the `shard.yml` files of the matching releases, or the files of the only match, and the tip of the branch it reports. The chosen versions, `shard.lock` and its checksums stay the same. Upgrade: nothing to do; caches that are complete mirrors stay so and are updated in place. When Git cannot fetch a single commit, there is one warning and a full mirror, as locked installs already did. With `--local` and no lock, only versions already in the cache can be chosen.
+- A new cache is moved into its place only when it is complete, and one install at a time changes it, so two installs that start together on an empty cache both succeed, the second reuses the cache of the first, and an interrupted first install leaves the place empty. An install that waited 599.5 seconds for the cache goes on when the tag, branch or commit it needs is there by then, and otherwise stops with an error that names the library and the lock file. Upgrade: on a file system without file locks, set `SHARDS_CACHE_PATH` to a folder on a local disk.
+- When a server moves a tag while an install without a lock reads it, the versions, files and checksums still come from one listing, or the versions are chosen again.
+- `minecart policy check`, and the same check in `install` and `update`, reports a library whose `shard.yml` cannot be read as an error (rule `readable_manifest`) when the policy asks about licenses or postinstall scripts. Before, the check left such a library out and could pass. Upgrade: a run that now fails names the library and the reason.
+
 ## Minecart 2025.11.25.15 (2026-12-28)
 
 - The Apple Silicon release archive supports macOS 15.0 and newer. Its final link, package checks and first startup of both commands run on macOS 15.

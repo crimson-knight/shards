@@ -347,7 +347,8 @@ rules:
 
 ### Violation Severities
 
-- **Error** — blocks installation (blocked dependencies, denied sources)
+- **Error** — blocks installation (blocked dependencies, denied sources, or a
+  `shard.yml` that cannot be read while a license or script rule is on)
 - **Warning** — displayed but doesn't block (missing licenses, postinstall
   script auditing)
 

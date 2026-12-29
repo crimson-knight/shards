@@ -29,3 +29,23 @@ end
 def install_path(project, *path_names)
   File.join(Shards.install_path, project, *path_names)
 end
+
+# The messages of warnings written while the block runs.
+def warnings_of(& : ->) : Array(String)
+  messages_of(:warn) { yield }
+end
+
+# The messages of *level* or above written while the block runs.
+def messages_of(level : Log::Severity, & : ->) : Array(String)
+  backend = Log::MemoryBackend.new
+  level_before = Shards::Log.level
+  Shards::Log.level = level
+  Log.builder.bind("shards.*", level, backend)
+  begin
+    yield
+  ensure
+    Log.builder.unbind("shards.*", level, backend)
+    Shards::Log.level = level_before
+  end
+  backend.entries.map(&.message)
+end

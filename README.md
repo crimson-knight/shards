@@ -108,18 +108,58 @@ Existing full mirrors work without migration. Both the configured origin
 (`git config --get remote.origin.url`) and the effective URL
 (`git ls-remote --get-url origin`) must name the locked host and path.
 SSH and credential rewrites for that repository work. A local file URL cannot
-replace a network origin. Abbreviated IDs, `minecart update` and installs
-without a lock still use full mirrors. After a frozen install, a shared resolver
-rechecks the repository before reusing an earlier pin or restoring full history.
+replace a network origin. Abbreviated commit IDs still use full mirrors. After a
+frozen install, a shared resolver rechecks the repository before reusing an
+earlier pin.
 
 The lock satisfies `shard.yml` when every dependency (development ones too,
 unless `--without-development`), with any override in its place, has a lock
 entry from the same source whose version meets the requirement. Otherwise a
-plain install fetches full history and resolves as before. So does one whose
-lock turns out to hold transitive versions that no longer fit together; it says
-so in one line, and `--frozen` refuses that lock as before. A cache that is
-already a complete mirror gets a missing locked revision with its history, so it
-stays complete for the next `minecart update`.
+plain install chooses the versions again. So does one whose lock turns out to
+hold transitive versions that no longer fit together; it says so in one line,
+and `--frozen` refuses that lock as before. A cache that is already a complete
+mirror gets a missing locked revision with its history, so it stays complete for
+the next `minecart update`.
+
+### Installs without a lock
+
+`minecart install` without a lock, `update` and `lock` list the tags and branches
+of each Git server, choose the versions, and fetch only the chosen commit of each
+library. A full 40-digit `commit:` needs no listing. When several releases match,
+Minecart first fetches their `shard.yml` files together (Git 2.29 or newer; older
+versions of Git use a full mirror). GitHub sends those files alone. A server without
+support for Git's object filter (`uploadpack.allowFilter`) sends all files of the
+matching releases, one commit each; they go to a temporary folder and the result is
+the same.
+Each library is named when its download starts:
+
+```
+I: Fetching https://github.com/amberframework/beryl.git
+I: Fetching beryl tag v0.2.10
+```
+
+If Git cannot fetch the single commit or the `shard.yml` files, for whatever reason,
+Minecart warns once for that library and takes a full mirror. The versions, their
+files and their checksums come from one listing. When a server moves a tag meanwhile
+and the listed commit is gone, `install`, `update` and `lock` choose the versions
+again, once for each library.
+
+One install at a time changes the cache of a library. Another one says that it is
+waiting, looks at the cache again when it gets the lock, and fetches only what is
+still missing. If the lock is not free after 599.5 seconds, the install goes on when
+the tag, branch or commit it needs is in the cache by then, and otherwise stops with
+an error that names the lock. The lock is the file `<library>.git.lock` beside the
+cache. It is free again as soon as that download is done, and the system frees it
+when an install is stopped. On a file system without locks, set `SHARDS_CACHE_PATH`
+to a folder on a local disk.
+
+`minecart outdated` lists the servers the same way. When several releases match, it
+compares them by their `shard.yml` files alone. It fetches the files of a release
+only when that is the single match, and those of the default branch, or of the
+branch that `shard.yml` names, to report its version.
+
+A cache that is already a complete mirror is updated in place. `--local` chooses from the
+versions the cache holds, which after such an install are the chosen ones.
 
 ## What it adds to shards
 

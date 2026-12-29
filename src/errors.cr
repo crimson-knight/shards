@@ -16,6 +16,22 @@ module Shards
     end
   end
 
+  # The server moved a branch or tag of a library between two reads, so the
+  # versions must be chosen again. `MolinilloSolver#solve` does that by itself.
+  class RepositoryChanged < Error
+    # The message names the library by *library_name*, as `shard.yml` spells it,
+    # and gives *source*, the URL it is fetched from.
+    def initialize(library_name : String, source : String)
+      super "The repository of #{library_name.inspect} at #{source} changed while Minecart was reading it. Please run the command again."
+    end
+  end
+
+  # The cache of a library cannot give the wanted commit in this run: another
+  # Minecart kept its lock, its folder cannot be written, or the server changed
+  # twice meanwhile. Running the command again can help; other versions cannot.
+  class CacheUnavailable < Error
+  end
+
   class InvalidLock < Error
     def initialize
       super "Unsupported #{LOCK_FILENAME}. It was likely generated from a newer version of Shards."

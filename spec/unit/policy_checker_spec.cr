@@ -3,6 +3,14 @@ require "../../src/policy"
 require "../../src/policy_checker"
 require "../../src/policy_report"
 
+# Checks release 1.0.0 of the library against *rules*, waiting for nobody.
+private def report_on(library : String, rules : String) : Shards::PolicyReport
+  resolver = Shards::GitResolver.new(library, git_url(library))
+  resolver.wait = -> { }
+  policy = Shards::Policy.from_yaml("version: 1\nrules:\n  security: {#{rules}}\n")
+  Shards::PolicyChecker.new(policy).check([Shards::Package.new(library, resolver, version("1.0.0"))])
+end
+
 module Shards
   describe PolicyChecker do
     describe "#check_blocked" do
@@ -178,6 +186,55 @@ module Shards
         report = checker.check([package])
         report.has_warnings?.should be_true
         report.warnings[0].rule.should eq("require_license")
+      end
+    end
+
+    describe "#check" do
+      it "reads the shard.yml of a library once for every rule about it" do
+        create_git_repository "scripted"
+        create_git_release "scripted", "1.0.0", {scripts: {postinstall: "make"}}
+        report_on("scripted", "require_license: true, audit_postinstall: true").violations.map { |violation| {violation.rule, violation.message} }.should eq([
+          {"require_license", "Dependency 'scripted' has no license declared"},
+          {"audit_postinstall", "Dependency 'scripted' has a postinstall script that should be reviewed: make"},
+        ])
+      end
+
+      context "at the boundary of the rules that read a shard.yml" do
+        it "reads none without such a rule" do
+          report_on("gone", "require_checksum: false").clean?.should be_true
+        end
+      end
+
+      context "just past the boundary of a shard.yml that can be read" do
+        {"require_license: true", "block_postinstall: true", "audit_postinstall: true",
+         "require_license: true, block_postinstall: true, audit_postinstall: true"}.each do |rules|
+          it "is one error with the library and the reason for {#{rules}}" do
+            create_git_repository "kept", "1.0.0"
+            path = "#{GitResolver.new("kept", git_url(:kept)).local_path}.lock"
+            Dir.mkdir_p(File.dirname(path))
+            File.open(path, "a") do |held|
+              held.flock_exclusive
+              report = report_on("kept", rules)
+              report.clean?.should_not be_true
+              report.violations.should eq([PolicyReport::Violation.new(
+                package: "kept",
+                rule: "readable_manifest",
+                severity: PolicyReport::Severity::Error,
+                message: "The shard.yml of 'kept' could not be read: Could not write the repository cache for \"kept\": " \
+                         "another Minecart still held #{path} after 599.5 s. Please run the command again when it is done."
+              )])
+              report.exit_code.should eq(1)
+            end
+          end
+        end
+
+        it "is an error for a file that is not YAML" do
+          create_git_repository "broken"
+          create_file "broken", "shard.yml", "name: broken\nversion: [1.0.0\n"
+          create_git_commit "broken"
+          create_git_tag "broken", "v1.0.0"
+          report_on("broken", "block_postinstall: true").errors.map(&.rule).should eq(["readable_manifest"])
+        end
       end
     end
 

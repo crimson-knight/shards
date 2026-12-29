@@ -53,7 +53,8 @@ private def assert_restored_selections(pin : Shards::GitResolver, other : Shards
   pin.spec(first_pin).original_version.should eq(version("0.1.0"))
   File.read(File.join(pin.local_path, "shallow")).lines.sort!.should eq(git_commits(:pin).sort)
   other.versions_for(Shards::Any).should eq(versions(["0.1.0", "0.2.0"]))
-  File.exists?(File.join(other.local_path, "shallow")).should be_false
+  # Free of its lock, the resolver lists every release and fetches none of them.
+  File.read(File.join(other.local_path, "shallow")).strip.should eq(git_commits(:other).first)
 end
 
 describe Shards::Commands::Install, tags: %w[git] do

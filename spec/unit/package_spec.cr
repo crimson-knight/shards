@@ -650,14 +650,15 @@ module Shards
       it "stores the content of the tree id it read, even when the tag moved after that read" do
         source = git_path("repo")
         tree_id_read_earlier = run("git -C #{Process.quote(source)} rev-parse #{Process.quote("v0.1.2^{tree}")}").strip
-        run "git -C #{Process.quote(source)} branch keep-old-v0.1.2 v0.1.2"
+        GitResolver.new("repo", source).tree_hash_for(version "0.1.2").should eq(tree_id_read_earlier)
         create_file "repo", "moved.cr", "# only after the tag moved\n"
         create_git_commit "repo", "move the tag"
         run "git -C #{Process.quote(source)} tag -f v0.1.2"
 
         TreeIdReadEarlierGitResolver.tree_id_read_earlier = tree_id_read_earlier
         resolver = TreeIdReadEarlierGitResolver.new("repo", source)
-        resolver.update_local_cache
+        # Another install moves the tag in the shared cache meanwhile.
+        GitResolver.new("repo", source).tree_hash_for(version "0.1.2").should_not eq(tree_id_read_earlier)
         resolver.with_verified_tree(version "0.1.2") do |tree|
           tree.record.tree_id.should eq(tree_id_read_earlier)
           File.exists?(File.join(tree.files_path, "moved.cr")).should be_false

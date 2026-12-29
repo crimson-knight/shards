@@ -239,6 +239,20 @@ describe "Shards::Commands::Install", tags: %w[git] do
     end
   end
 
+  it "leaves no cache when the first fetch and the mirror both fail, and --local names the library" do
+    with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+      env = {"GIT_ALLOW_PROTOCOL" => "https"}
+      ex = expect_raises(FailedCommand) { run "minecart install --frozen --no-color", env: env }
+      ex.stdout.should contain("Failed to clone #{git_url(:web)}")
+      Dir.exists?(frozen_cache).should be_false
+
+      File.delete("shard.lock")
+      ex = expect_raises(FailedCommand) { run "minecart install --local --no-color" }
+      ex.stdout.lines.should contain(%(E: Missing repository cache for "web". Please run without --local to fetch it.))
+      Dir.exists?(frozen_cache).should be_false
+    end
+  end
+
   it "warns once and clones a mirror when the server refuses a single commit" do
     commit = git_commits(:web)[2]
     with_shard({dependencies: {web: "*"}}, {web: "1.1.1+git.commit.#{git_commits(:web)[4]}"}) do
@@ -376,16 +390,15 @@ describe "Shards::Commands::Install", tags: %w[git] do
   end
 
   {"update", "install"}.each do |command|
-    it "resolves versions with a full mirror on #{command} after a frozen install" do
+    it "adds only the newly chosen commit on #{command} after a frozen install" do
       commit = git_commits(:web)[2]
       with_shard({dependencies: {web: "*"}}, {web: "1.2.0+git.commit.#{commit}"}) do
         frozen_transfers
         cached_commits.should eq(["commit #{commit}"])
         File.delete("shard.lock") if command == "install"
         run "minecart #{command} --no-color"
-        cached_git("config remote.origin.mirror").should eq("true")
-        cached_git("rev-parse --is-shallow-repository").should eq("false")
-        cached_commits.size.should eq(git_commits(:web).size)
+        cached_git("rev-parse --is-shallow-repository").should eq("true")
+        cached_commits.should eq(["commit #{commit}", "commit #{git_commits(:web).first}"].sort)
         assert_installed "web", "2.1.0"
       end
     end

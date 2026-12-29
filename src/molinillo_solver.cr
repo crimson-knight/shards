@@ -30,6 +30,8 @@ module Shards
 
         spec = begin
           dep.resolver.spec(lock.version)
+        rescue ex : RepositoryChanged | CacheUnavailable
+          raise ex
         rescue ex : Shards::Error
           # If the locked version is not available in the changed source,
           # `minecart update` should be used instead of `minecart install`.
@@ -48,22 +50,32 @@ module Shards
     end
 
     private def prefetch_local_caches(deps)
-      return unless Shards.jobs > 1
+      fetch_at_once(deps) if Shards.jobs > 1
+    end
 
-      count = 0
-      active = Atomic.new(0)
-      ch = Channel(Exception?).new(deps.size + 1)
-      deps.each do |dep|
+    # Fetches what each dependency's requirement reads, up to `Shards.jobs`
+    # libraries at the same time, and one after another for a number below two.
+    # Dependencies that share a resolver wait for each other. The first error is
+    # raised once every fetch has ended, so none of them still writes then.
+    private def fetch_at_once(deps : Array(Dependency)) : Nil
+      limit = {Shards.jobs, 1}.max.to_u32
+      count = 0_u32
+      active = Atomic.new(0_u32)
+      ch = Channel(Exception?).new(deps.size)
+      deps.group_by(&.resolver.object_id).each_value do |deps_of_library|
         count += 1
         active.add(1)
-        while active.get > Shards.jobs
+        while active.get > limit
           sleep 0.1.seconds
         end
         spawn do
           begin
-            Log.with_context do
-              Log.context.set package: dep.name
-              dep.resolver.update_local_cache if dep.resolver.is_a? GitResolver
+            deps_of_library.each do |dep|
+              Log.with_context do
+                Log.context.set package: dep.name
+                resolver = dep.resolver
+                resolver.prefetch(dep.requirement) if resolver.is_a?(GitResolver)
+              end
             end
             ch.send(nil)
           rescue ex : Exception
@@ -74,10 +86,10 @@ module Shards
         end
       end
 
-      count.times do
-        obj = ch.receive
-        raise obj if obj.is_a? Exception
-      end
+      list_of_errors = Array.new(count) { ch.receive }.compact
+      # The versions are chosen again only when nothing else failed.
+      first_error = list_of_errors.find { |error| !error.is_a?(RepositoryChanged) } || list_of_errors.first?
+      raise first_error if first_error
     end
 
     private def add_lock(base, lock_index, deps : Array(Dependency))
@@ -94,7 +106,28 @@ module Shards
       end
     end
 
-    def solve : Array(Package)
+    # Chooses the versions and, unless *fetches_files* is false, brings the files
+    # of each into the cache. When a server moved a branch or tag meanwhile, so
+    # that a commit it listed is gone, the versions are chosen again from what it
+    # has now.
+    def solve(*, fetches_files : Bool = true) : Array(Package)
+      loop do
+        packages = choose_versions
+        if fetches_files
+          fetch_at_once(packages.map { |package| Dependency.new(package.name, package.resolver, package.version) })
+        end
+        return packages
+      rescue ex : RepositoryChanged
+        # Each resolver asks for this once at most.
+        Log.debug { ex }
+        Log.info { "A repository changed meanwhile; choosing the versions again" }
+        @search_results.clear
+        @specs.clear
+        @used_resolvers.clear
+      end
+    end
+
+    private def choose_versions : Array(Package)
       deps = if @development
                @spec.dependencies + @spec.development_dependencies
              else

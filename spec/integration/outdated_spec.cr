@@ -1,5 +1,36 @@
 require "./spec_helper"
 
+# How many objects the servers sent in each fetch, one of them for each project folder.
+private def objects_sent_by(command : String) : Array(UInt32)
+  trace = File.expand_path("events.trace")
+  File.write(trace, "")
+  run command, env: {"GIT_TRACE2_EVENT" => trace}
+  File.read(trace).scan(/"key":"write_pack_file\/wrote","value":"(\d+)"/).map(&.[1].to_u32)
+end
+
+private def commits_in_cache(shard : String) : Array(String)
+  path = Shards::GitResolver.new(shard, git_url(shard)).local_path
+  format = Process.quote("%(objecttype) %(objectname)")
+  run("git -C #{Process.quote(path)} cat-file --batch-all-objects --batch-check=#{format}").lines.compact_map(&.lchop?("commit "))
+end
+
+# Installs release 0.1.0, and then *list_of_releases* and a later commit of the
+# default branch appear on the server. Each has a file of its own.
+private def with_later_releases(library : String, list_of_releases : Array(String), & : ->) : Nil
+  create_git_repository library, "0.1.0"
+  Dir.cd(git_path(library)) { run "git config uploadpack.allowFilter true" }
+  with_shard({dependencies: {library => "*"}}, {library => "0.1.0"}) do
+    run "minecart install"
+    list_of_releases.each do |release|
+      create_file library, "release-#{release}", release
+      create_git_release library, release
+    end
+    create_file library, "tip", "tip"
+    create_git_commit library, "tip"
+    yield
+  end
+end
+
 describe "outdated" do
   it "up to date" do
     with_shard({dependencies: {web: "*"}}) do
@@ -146,6 +177,62 @@ describe "outdated" do
 
       stdout = run "shards outdated --no-color"
       stdout.should contain("I: Dependencies are up to date!")
+    end
+  end
+
+  describe "#run" do
+    it "compares versions without fetching the files of a newer one" do
+      with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+        run "shards install"
+        stdout = run "shards outdated --no-color"
+        stdout.should contain("  * web (installed: 1.2.0, available: 2.1.0)")
+        stdout.should contain("I: Fetching web HEAD")
+        stdout.should_not contain("Fetching web tag")
+      end
+    end
+
+    it "receives the shard.yml files of several releases, and the files of the default branch" do
+      with_later_releases("counted", ["0.2.0", "0.3.0"]) do
+        # Three commits, their folders and the `src` they share; their three
+        # shard.yml; the commit, folder and four new files of the tip.
+        objects_sent_by("minecart outdated --no-color").should eq([7_u32, 3_u32, 6_u32])
+        tip, _, _, installed = git_commits(:counted)
+        commits_in_cache("counted").sort!.should eq([tip, installed].sort)
+      end
+    end
+
+    context "at the boundary of a single release" do
+      it "receives the files of that release too" do
+        with_later_releases("alone", ["0.2.0"]) do
+          Dir.cd(git_path(:alone)) { run "git tag -d v0.1.0" }
+          # The commit, folder and two new files of the release; then those of
+          # the tip, with one new file.
+          objects_sent_by("minecart outdated --no-color").should eq([4_u32, 3_u32])
+          commits_in_cache("alone").sort!.should eq(git_commits(:alone).sort)
+        end
+      end
+    end
+
+    context "at the boundary of the newest release" do
+      it "reports nothing and fetches no files of a release either" do
+        with_shard({dependencies: {web: "*"}}, {web: "2.1.0"}) do
+          run "shards install"
+          stdout = run "shards outdated --no-color"
+          stdout.should contain("I: Dependencies are up to date!")
+          stdout.should_not contain("Fetching web tag")
+        end
+      end
+    end
+
+    context "just past the boundary of the locked requirement" do
+      it "stops with an outdated lock" do
+        with_shard({dependencies: {web: "*"}}, {web: "1.2.0"}) do
+          run "shards install"
+          File.write "shard.yml", to_shard_yaml({dependencies: {web: "~> 2.0"}})
+          ex = expect_raises(FailedCommand) { run "shards outdated --no-color" }
+          ex.stdout.should contain("E: Outdated shard.lock (web requirements changed)")
+        end
+      end
     end
   end
 

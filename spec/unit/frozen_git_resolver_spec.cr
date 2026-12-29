@@ -4,6 +4,13 @@ private def pin_source : Shards::GitResolver
   Shards::GitResolver.new("pin", git_url(:pin))
 end
 
+# A resolver whose cache is a complete mirror, as earlier versions left it.
+private def mirrored_source : Shards::GitResolver
+  source = pin_source
+  run "git clone --quiet --mirror #{Process.quote(git_url(:pin))} #{Process.quote(source.local_path)}"
+  source
+end
+
 private def first_pin : Shards::Version
   version("0.1.0+git.commit.#{git_commits(:pin)[1]}")
 end
@@ -25,6 +32,22 @@ private def with_offline_cache(& : ->) : Nil
     yield
   ensure
     Shards.local = previous
+  end
+end
+
+private def move_first_release : Nil
+  Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 HEAD" }
+end
+
+# A resolver locked to release 0.1.0 of a cache that another install never gives back.
+private def with_a_held_release(& : Shards::GitResolver ->) : Nil
+  release = version("0.1.0")
+  locked_source(release).update_local_cache
+  source = locked_source(release)
+  source.wait = -> { }
+  File.open("#{source.local_path}.lock", "a") do |held|
+    held.flock_exclusive
+    yield source
   end
 end
 
@@ -111,6 +134,16 @@ describe Shards::GitResolver, tags: %w[git] do
         source.spec(first_pin).original_version.should eq(version("0.1.0"))
       end
 
+      it "forgets the earlier list of releases when a lock starts and when it ends" do
+        source = pin_source
+        source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
+        restore = source.use_locked_version(version("0.2.0"))
+        source.available_releases.should eq(versions(["0.2.0"]))
+        create_git_release "pin", "0.3.0"
+        restore.call
+        source.available_releases.should eq(versions(["0.1.0", "0.2.0", "0.3.0"]))
+      end
+
       it "selects only the new release after serving a commit and can switch back" do
         source = locked_source
         source.update_local_cache
@@ -187,7 +220,7 @@ describe Shards::GitResolver, tags: %w[git] do
 
   describe "#update_local_cache" do
     it "keeps a complete mirror intact for an unchanged tag and refreshes only the moved tag" do
-      source = pin_source
+      source = mirrored_source
       source.update_local_cache
       release = version("0.1.0")
       source.use_locked_version(release)
@@ -203,8 +236,67 @@ describe Shards::GitResolver, tags: %w[git] do
       File.exists?(File.join(source.local_path, "shallow")).should be_false
     end
 
-    it "adds the missing pin with its history to a full mirror, which stays complete through update" do
+    it "names the source each time it asks the server: about a moved tag, again under the lock, and for its files" do
+      release = version("0.1.0")
+      locked_source(release).update_local_cache
+      move_first_release
+      source = locked_source(release)
+      infos = messages_of(:info) { source.update_local_cache }
+      infos.should eq(["Fetching #{git_url(:pin)}"] * 3)
+      source.spec(release).original_version.should eq(version("0.2.0"))
+      File.read_lines(File.join(source.local_path, "shallow")).size.should eq(2)
+    end
+
+    it "uses an unchanged tag while another install keeps the cache" do
+      with_a_held_release { |source| source.spec(version("0.1.0")).original_version.should eq(version("0.1.0")) }
+    end
+
+    it "accepts a moved tag that the server corrects while another install keeps the cache" do
+      with_a_held_release do |source|
+        chosen = git_commits(:pin)[1]
+        move_first_release
+        waits = 0_u16
+        source.wait = -> do
+          waits += 1
+          Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 #{chosen}" } if waits == 1199
+        end
+        source.update_local_cache
+        waits.should eq(1199)
+        source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(chosen)
+      end
+    end
+
+    it "fetches nothing when the server corrects a moved tag before the lock is free" do
+      release = version("0.1.0")
+      locked_source(release).update_local_cache
+      chosen = git_commits(:pin)[1]
+      move_first_release
+      source = locked_source(release)
+      File.open("#{source.local_path}.lock", "a") do |held|
+        held.flock_exclusive
+        source.wait = -> do
+          Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 #{chosen}" }
+          held.flock_unlock
+        end
+        source.update_local_cache
+      end
+      source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(chosen)
+      File.read_lines(File.join(source.local_path, "shallow")).should eq([chosen])
+    end
+
+    it "stops at a moved tag while another install keeps the cache, and leaves the earlier commit there" do
+      with_a_held_release do |source|
+        move_first_release
+        error = expect_raises(Shards::CacheUnavailable) { source.update_local_cache }
+        error.message.should eq(%(Could not write the repository cache for "pin": another Minecart still held #{source.local_path}.lock after 599.5 s. Please run the command again when it is done.))
+      end
       source = pin_source
+      source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(git_commits(:pin)[1])
+      File.read_lines(File.join(source.local_path, "shallow")).size.should eq(1)
+    end
+
+    it "adds the missing pin with its history to a full mirror, which stays complete through update" do
+      source = mirrored_source
       source.update_local_cache
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       shallow = File.join(source.local_path, "shallow")
