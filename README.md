@@ -279,7 +279,7 @@ Read your project's documentation while you write it:
 minecart docs --serve              # http://127.0.0.1:8808/, or choose --port N
 ```
 
-Change the code, its comments, the README, `shard.yml` or a file in `docs-theme/`, then refresh the page: it shows the new text. When the code does not compile, the page shows the first compile error above the last good documentation. A build that takes longer than ten minutes is stopped and shown as an error too. The site is kept in a temporary folder and removed when you stop the command with Ctrl+C.
+Change the code, its comments, the README, `shard.yml` or a file in `docs-theme/`, then refresh the page: it shows the new text. When the code does not compile, the page shows the first compile error above the last good documentation. A build that takes longer than ten minutes is stopped and shown as an error too. The site is kept in a temporary folder and removed when you stop the command with Ctrl+C. Start the command again after a change of `lib`, of the Git state, or of a file that your code reads from outside `src`. A file that is changed and put back, with its old modification time, while a build runs is noticed at its next change.
 
 Generate the same site into `docs/` to publish it:
 
@@ -287,7 +287,7 @@ Generate the same site into `docs/` to publish it:
 minecart docs
 ```
 
-Colors and fonts are variables such as `--sidebar-bg`. Set the ones you want in `docs-theme/style.css`; `minecart docs --help` shows how.
+Put your own CSS for the site in `docs-theme/style.css`; `minecart docs --help` lists the options.
 
 ### For Shard Authors
 

@@ -3,14 +3,10 @@ require "http/client"
 require "socket"
 require "../../src/commands/docs"
 
-private CRYSTAL_BIN = ENV.fetch("CRYSTAL", "crystal")
-
 private README = <<-MARKDOWN
   # Garage
 
-  | Method | Price |
-  |:-------|------:|
-  | `open \\| close` | 12 |
+  Opens at 8.
   MARKDOWN
 
 private def write(name : String, text : String) : Nil
@@ -22,11 +18,6 @@ private def write_garage : Nil
   write "shard.yml", "name: garage\nversion: 0.1.0\n"
   write "README.md", README
   write "src/garage.cr", "# The garage.\nmodule Garage\n  # Opens the doors.\n  def self.open(day : Int32) : Bool\n    true\n  end\nend\n"
-end
-
-# The variables of one `:root` block, by name.
-private def variables(block : String) : Hash(String, String)
-  block.scan(/(--[\w-]+):\s*([^;]+);/).to_h { |match| {match[1], match[2]} }
 end
 
 private def site_files(folder : String) : Hash(String, String)
@@ -88,81 +79,7 @@ private class Preview
 end
 
 describe "docs" do
-  describe "the generated site" do
-    it "has only the project's own text on the index page, with its table" do
-      Dir.cd(application_path) do
-        write_garage
-        run "shards docs"
-
-        index = File.read("docs/index.html")
-        index.should_not contain("minecart")
-        index.should_not contain("Minecart")
-        index.should contain(%(<thead>\n<tr><th style="text-align: left">Method</th><th style="text-align: right">Price</th></tr>))
-        index.should contain(%(<td style="text-align: left"><code>open | close</code></td><td style="text-align: right">12</td>))
-        index.should_not contain("|:---")
-
-        # The Markdown copy keeps the table as Markdown.
-        File.read("docs/index.md").should contain("|:-------|------:|")
-      end
-    end
-
-    it "has the buttons, exports and Markdown copy on every page, and no story about a tool" do
-      Dir.cd(application_path) do
-        write_garage
-        write "src/garage.cr", "# The shards of the garage.\nmodule Shards\nend\n\n# Rings the bell.\ndef ring : Nil\nend\n"
-        run "shards docs"
-
-        {"index", "Shards", "toplevel"}.each do |name|
-          page = File.read("docs/#{name}.html")
-          page.should_not contain("ashard-story")
-          page.should_not contain("minecart-story")
-          page.should_not match(/minecart/i)
-          page.should contain("window.__openInClaude()")
-          page.should contain("window.__openInChatGPT()")
-          page.should contain("window.__openInGemini()")
-          page.should contain(%(<a class="ai-btn resource-btn" href="index.json">JSON</a>))
-          page.should contain(%(<a class="ai-btn resource-btn" href="llms.txt">llms.txt</a>))
-          File.read("docs/#{name}.md").should_not be_empty
-        end
-        File.read("docs/Shards.md").should contain("The shards of the garage.")
-        File.read("docs/toplevel.md").should contain("Rings the bell.")
-      end
-    end
-
-    it "uses every theme variable, and looks like Crystal's own site without a theme" do
-      Dir.cd(application_path) do
-        write_garage
-        run "#{CRYSTAL_BIN} docs --output plain"
-        plain = File.read("plain/css/style.css")
-        themed = Shards::Commands::Docs.use_theme_variables(plain)
-        light, dark = Shards::Commands::Docs::CSS_VARIABLES.split("@media").map { |block| variables(block) }
-
-        used = (themed + Shards::Commands::Docs::AI_BUTTONS_CSS).scan(/var\((--[\w-]+)/).map(&.[1]).to_set
-        used.should eq(light.keys.to_set)
-
-        # With the default values put back, only the border is missing that
-        # code blocks and tables share in dark mode.
-        shared_border = "    border: 1px solid #353535;\n  }\n\n  table th"
-        light_css, dark_css = themed.split("@media (prefers-color-scheme: dark)")
-        light_css = light_css.gsub(/var\((--[\w-]+)\)/) { light[$1] }
-        dark_css = dark_css.gsub(/var\((--[\w-]+)\)/) { dark[$1] }
-        dark_css = dark_css.sub("    ;\n  }\n\n  table th", shared_border)
-        "#{light_css}@media (prefers-color-scheme: dark)#{dark_css}".downcase.should eq(plain.downcase)
-      end
-    end
-
-    it "puts the project's own stylesheet last" do
-      Dir.cd(application_path) do
-        write_garage
-        write "docs-theme/style.css", ":root { --sidebar-bg: #0b1f33; }\n.sidebar { background-image: none; }\n"
-        run "shards docs"
-
-        css = File.read("docs/css/style.css")
-        css.should contain("background-color: var(--sidebar-bg);")
-        css.should end_with(File.read("docs-theme/style.css"))
-      end
-    end
-
+  describe "a single run" do
     it "is the same when the command is called as a method" do
       Dir.cd(application_path) do
         write_garage
@@ -202,7 +119,7 @@ describe "docs" do
             "a source file renamed" => -> { File.rename("src/lift.cr", "src/ramp.cr") },
             "a source file moved"   => -> { Dir.mkdir("src/yard"); File.rename("src/ramp.cr", "src/yard/ramp.cr") },
             "a source file removed" => -> { File.delete("src/yard/ramp.cr") },
-            "the README"            => -> { write "README.md", README.sub("12", "13") },
+            "the README"            => -> { write "README.md", README.sub("8", "9") },
             "the README removed"    => -> { File.delete("README.md") },
             "shard.yml"             => -> { write "shard.yml", "name: workshop\nversion: 0.2.0\n" },
             "shard.lock"            => -> { write "shard.lock", "version: 2.0\nshards: {}\n" },

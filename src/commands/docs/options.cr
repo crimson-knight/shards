@@ -19,10 +19,8 @@ module Shards
         All other options go to `crystal docs`; `crystal docs --help` lists them.
 
         Colors and fonts:
-            Put your own CSS in docs-theme/style.css. It can set the site's variables, for example
-                :root { --sidebar-bg: #0b1f33; --link-color: #0c6b74; }
-            The generated css/style.css begins with the list of all variables. Colors for dark mode go inside
-                @media (prefers-color-scheme: dark) { :root { --link-color: #7dd9d0; } }
+            Put your own CSS in docs-theme/style.css. It comes last in the site's css/style.css, for example
+                .sidebar { background-color: #0b1f33; }
         HELP
 
       # What the arguments of `minecart docs` ask for.
