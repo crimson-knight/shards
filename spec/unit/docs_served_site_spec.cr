@@ -315,6 +315,7 @@ module Shards::Commands
           copied.set("src/a.cr", "broken")
           copied.site.answer("/")
           builds = copied.builds
+          sleep 20.milliseconds # The time of a file on Windows moves in steps.
           copied.set("src/a.cr", "repaired")
           copied.site.answer("/").body.should eq(copied.page([{"src/a.cr", "repaired"}]))
           copied.builds.should eq(builds + 1)
