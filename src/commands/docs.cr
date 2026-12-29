@@ -2,6 +2,7 @@ require "json"
 require "file_utils"
 require "./command"
 require "../helpers"
+require "./docs/*"
 
 module Shards
   module Commands
@@ -12,6 +13,9 @@ module Shards
     # - Apply project-local theme overrides from `docs-theme/`
     # - Add "Open in AI" buttons (Claude, ChatGPT, Gemini) to each page
     # - Generate parallel Markdown files for AI consumption
+    #
+    # `--serve` shows the same site at a local address and builds it again when
+    # a page is opened after the project changed (see `ServedSite`).
     class Docs < Command
       alias AgentFileEntry = NamedTuple(source: String, output: String, category: String, title: String)
 
@@ -115,6 +119,7 @@ module Shards
           --signature-hover-bg: #443d4d;
           --signature-hover-border: #b092d4;
           --accent-primary: white;
+          --accent-secondary: #b092d4;
           --accent-highlight: #443d4d;
           --kind-color: #b092d4;
           --inherited-link: #B290D9;
@@ -193,39 +198,6 @@ module Shards
       }
       .docs-resource-bar .resource-btn:hover {
         border-color: var(--accent-secondary, #624288);
-      }
-      .ashard-story {
-        margin: 0 0 18px;
-        padding: 16px 18px;
-        border: 1px solid rgba(98, 66, 136, 0.16);
-        border-radius: 14px;
-        background:
-          linear-gradient(135deg, rgba(238, 231, 248, 0.95), rgba(248, 244, 253, 0.95)),
-          radial-gradient(circle at top right, rgba(98, 66, 136, 0.12), transparent 42%);
-        box-shadow: 0 18px 40px rgba(71, 38, 110, 0.08);
-      }
-      .ashard-story h2 {
-        margin: 0 0 10px;
-        padding: 0;
-        border: 0;
-      }
-      .ashard-story p {
-        margin: 0 0 10px;
-      }
-      .ashard-story p:last-child {
-        margin-bottom: 0;
-      }
-      .ashard-story code {
-        font-size: .95em;
-      }
-      @media (prefers-color-scheme: dark) {
-        .ashard-story {
-          border-color: rgba(176, 146, 212, 0.22);
-          background:
-            linear-gradient(135deg, rgba(42, 31, 58, 0.95), rgba(28, 24, 36, 0.96)),
-            radial-gradient(circle at top right, rgba(176, 146, 212, 0.15), transparent 42%);
-          box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
-        }
       }
       CSS
 
@@ -337,69 +309,57 @@ module Shards
       JS
 
       def run(args : Array(String))
-        output_dir = "docs"
-        skip_ai_buttons = false
-        skip_agent_files = false
-        skip_llms = false
-        crystal_args = [] of String
-
-        args.each do |arg|
-          case arg
-          when "--output", "-o"
-            # handled by next arg via crystal docs passthrough
-            crystal_args << arg
-          when .starts_with?("--output=")
-            output_dir = arg.lchop("--output=")
-            crystal_args << arg
-          when .starts_with?("-o")
-            output_dir = arg.lchop("-o")
-            crystal_args << arg
-          when "--skip-ai-buttons"
-            skip_ai_buttons = true
-          when "--skip-agent-files"
-            skip_agent_files = true
-          when "--skip-llms"
-            skip_llms = true
-          else
-            if crystal_args.last? == "--output" || crystal_args.last? == "-o"
-              output_dir = arg
-            end
-            crystal_args << arg
-          end
+        options = Options.new(args)
+        if options.help?
+          puts HELP
+        elsif options.serve?
+          serve(options)
+        else
+          Log.info { "Generating documentation..." }
+          raise Error.new("crystal docs failed") unless run_crystal_docs(options.crystal_args)
+          finish_site(options.output_dir, options)
+          Log.info { "Documentation generated in #{options.output_dir}/" }
         end
+      end
 
-        # Run crystal docs
-        Log.info { "Generating documentation..." }
+      private def serve(options : Options) : Nil
+        folder = File.tempname("minecart-docs")
+        Dir.mkdir(folder, 0o700)
+        site = ServedSite.new(path, options.crystal_args, folder) do |output_dir|
+          errors = IO::Memory.new
+          crystal_args = options.crystal_args + ["--output=#{Process.quote(output_dir)}"]
+          raise Error.new(errors.to_s.presence || "crystal docs failed") unless run_crystal_docs(crystal_args, errors)
+          finish_site(output_dir, options)
+        end
+        Server.new(site, options.port).run
+      ensure
+        site.try(&.close)
+      end
+
+      private def run_crystal_docs(crystal_args : Array(String), error : Process::Stdio = Process::Redirect::Inherit) : Bool
         crystal_args_str = crystal_args.empty? ? "" : " " + crystal_args.join(" ")
-        status = Process.run(
+        Process.run(
           "#{Shards.crystal_bin} docs#{crystal_args_str}",
           shell: true,
           output: Process::Redirect::Inherit,
-          error: Process::Redirect::Inherit
-        )
+          error: error
+        ).success?
+      end
 
-        unless status.success?
-          raise Error.new("crystal docs failed")
-        end
-
-        # Post-process: inject CSS variables and theme
+      # Turns the output of `crystal docs` in *output_dir* into the finished site.
+      private def finish_site(output_dir : String, options : Options) : Nil
         inject_theme(output_dir)
+        inject_ai_buttons(output_dir) unless options.skip_ai_buttons?
 
-        # Post-process: inject AI buttons
-        unless skip_ai_buttons
-          inject_ai_buttons(output_dir)
-        end
-
-        # Generate markdown files from HTML
+        # The Markdown copies are read from the HTML pages, so they come before
+        # the tables: they keep the tables of the README as Markdown.
         generate_markdown_files(output_dir)
+        show_readme_tables(output_dir)
         inject_resource_links(output_dir)
-        inject_brand_story(output_dir)
 
         agent_files = [] of AgentFileEntry
-        agent_files = copy_agent_files(output_dir) unless skip_agent_files
-        generate_llms_exports(output_dir, agent_files) unless skip_llms
-
-        Log.info { "Documentation generated in #{output_dir}/" }
+        agent_files = copy_agent_files(output_dir) unless options.skip_agent_files?
+        generate_llms_exports(output_dir, agent_files) unless options.skip_llms?
       end
 
       private def inject_theme(output_dir : String)
@@ -412,7 +372,7 @@ module Shards
           # Prepend CSS variables
           str << CSS_VARIABLES
           str << "\n\n"
-          str << original_css
+          str << Docs.use_theme_variables(original_css)
           str << "\n\n"
           str << AI_BUTTONS_CSS
 
@@ -466,30 +426,21 @@ module Shards
         end
       end
 
-      private def inject_brand_story(output_dir : String)
-        story = <<-HTML
-        <section class="minecart-story">
-          <h2>Minecart</h2>
-          <p><strong>Minecart</strong> is a drop-in compatible fork of Crystal Shards with additional supply-chain and developer tooling.</p>
-          <p>Minecart was formerly distributed as <code>shards-alpha</code>. The project keeps the upstream Shards workflow and remains compatible with stock <code>shards</code> for dependency management.</p>
-        </section>
-        HTML
+      # The part of `index.json` that the tables of the README are read from.
+      private struct SiteIndex
+        include JSON::Serializable
 
-        %w[index.html Shards.html toplevel.html].each do |relative_path|
-          html_path = File.join(output_dir, relative_path)
-          next unless File.exists?(html_path)
+        # The README as Markdown.
+        getter body : String = ""
+      end
 
-          content = File.read(html_path)
-          next if content.includes?(story)
+      private def show_readme_tables(output_dir : String)
+        html_path = File.join(output_dir, "index.html")
+        json_path = File.join(output_dir, "index.json")
+        return unless File.exists?(html_path) && File.exists?(json_path)
 
-          if content.includes?("<div class=\"main-content\">")
-            content = content.sub("<div class=\"main-content\">", "<div class=\"main-content\">\n#{story}\n")
-          elsif content.includes?("</body>")
-            content = content.sub("</body>", "#{story}\n</body>")
-          end
-
-          File.write(html_path, content)
-        end
+        readme = SiteIndex.from_json(File.read(json_path)).body
+        File.write(html_path, ReadmeTables.render(File.read(html_path), readme))
       end
 
       private def generate_markdown_files(output_dir : String)

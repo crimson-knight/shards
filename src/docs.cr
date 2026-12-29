@@ -235,7 +235,7 @@ module Shards
     # | `shards ai-docs update [shard]` | Force re-install AI docs |
     # | `shards ai-docs merge-mcp` | Merge shard MCP configs into `.mcp.json` |
     # | `minecart run-script [names...]` | Run pending postinstall scripts |
-    # | `minecart docs [options]` | Generate themed docs with AI buttons |
+    # | `minecart docs [options]` | Generate themed docs with AI buttons, or serve them |
     # | `minecart sbom [options]` | Generate SBOM (SPDX/CycloneDX) |
     #
     # ### MCP lifecycle commands
@@ -404,6 +404,7 @@ module Shards
     #
     # ```
     # shards docs                       # Generate docs with defaults
+    # shards docs --serve --port 9000   # Serve the docs; a refresh shows the present code
     # shards docs --skip-ai-buttons     # No AI buttons
     # shards docs --skip-agent-files    # Do not copy .claude/.mcp resources
     # shards docs --skip-llms           # Do not generate llms.txt exports

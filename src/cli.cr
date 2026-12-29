@@ -52,7 +52,7 @@ module Shards
           version [<path>]                     - Print the current version of the shard.
           run-script [<shards>...]             - Run pending postinstall scripts.
           ai-docs [status|diff|reset|update|merge-mcp]  - Manage AI documentation from dependencies.
-          docs [<crystal_docs_options>]            - Generate themed docs with AI assistant buttons.
+          docs [--serve] [<crystal_docs_options>]  - Generate themed docs with AI assistant buttons, or serve them and show changes on refresh (`minecart docs --help`).
           sbom [--format=spdx|cyclonedx] [--output=FILE]  - Generate Software Bill of Materials.
           mcp [status|start|stop|restart|logs]           - Manage MCP server lifecycle.
           audit [options]                                 - Audit dependencies for known vulnerabilities.
@@ -119,7 +119,7 @@ module Shards
         command = args[0]? || DEFAULT_COMMAND
 
         if BUILTIN_COMMANDS.includes?(command)
-          if display_help && !{"mcp-server", "assistant"}.includes?(command)
+          if display_help && !{"docs", "mcp-server", "assistant"}.includes?(command)
             display_help_and_exit(opts)
           end
 
@@ -256,10 +256,9 @@ module Shards
         args[1..-1].reject(&.starts_with?("--"))
       )
     when "docs"
-      Commands::Docs.run(
-        path,
-        args[1..-1]
-      )
+      docs_args = args[1..-1]
+      docs_args << "--help" if display_help
+      Commands::Docs.run(path, docs_args)
     when "mcp"
       Commands::MCP.run(
         path,
