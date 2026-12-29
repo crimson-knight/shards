@@ -256,7 +256,7 @@ module Shards
         Dir.mkdir_p(File.dirname(blocked))
         File.write(blocked, "")
         begin
-          expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory: '#{blocked}')) do
+          expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory: '#{blocked.inspect_unquoted}')) do
             library.tree_hash_for(version("0.1.0"))
           end
         ensure

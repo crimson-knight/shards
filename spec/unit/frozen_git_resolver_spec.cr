@@ -118,6 +118,16 @@ describe Shards::GitResolver, tags: %w[git] do
         source.spec(first_pin).original_version.should eq(version("0.1.0"))
       end
 
+      it "forgets the earlier list of releases when a lock starts and when it ends" do
+        source = pin_source
+        source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
+        restore = source.use_locked_version(version("0.2.0"))
+        source.available_releases.should eq(versions(["0.2.0"]))
+        create_git_release "pin", "0.3.0"
+        restore.call
+        source.available_releases.should eq(versions(["0.1.0", "0.2.0", "0.3.0"]))
+      end
+
       it "selects only the new release after serving a commit and can switch back" do
         source = locked_source
         source.update_local_cache
