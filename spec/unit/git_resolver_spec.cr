@@ -75,8 +75,14 @@ private class CountingResolver < Shards::GitResolver
   end
 end
 
-private def run_in_library(command : String) : Nil
+private def run_in_library(command : String) : String
   Dir.cd(git_path("library")) { run command }
+end
+
+# The id of a new commit in "library" that no branch or tag leads to.
+private def commit_beside_every_branch : String
+  tree = run_in_library("git log -n 1 --format=%T").strip
+  run_in_library("git commit-tree -m aside #{tree}").strip
 end
 
 # Lists the refs of "library", runs *command* on the server, and lets another
@@ -545,14 +551,14 @@ module Shards
       end
 
       it "asks for a new choice when a tag beside every branch lost the listed commit" do
-        run_in_library("git tag --no-sign v0.3.0 $(git commit-tree -m aside HEAD^{tree})")
+        run_in_library("git tag --no-sign v0.3.0 #{commit_beside_every_branch}")
         list_change_and_mirror("git tag --no-sign --force v0.3.0 HEAD") do |library|
           expect_raises(RepositoryChanged) { library.read_spec(version("0.2.0")) }
         end
       end
 
       it "goes on when a closed pull request lost its commit" do
-        run_in_library("git update-ref refs/pull/1/head $(git commit-tree -m proposal HEAD^{tree})")
+        run_in_library("git update-ref refs/pull/1/head #{commit_beside_every_branch}")
         list_change_and_mirror("git update-ref -d refs/pull/1/head") do |library|
           library.read_spec(version("0.2.0")).to_s.should contain("version: 0.2.0")
         end
