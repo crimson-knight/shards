@@ -10,8 +10,56 @@ private def table(header : String, rows : Array(String) = [] of String) : String
 end
 
 module Shards::Commands
-  describe Docs::ReadmeTables do
+  describe Shards::Commands::Docs::ReadmeTables do
     describe ".render" do
+      context "at the boundary of one column and no body rows" do
+        it "takes one column, one dash and no body row" do
+          render("<p>| a |\n|-|</p>").should eq("<table>\n<thead>\n<tr><th>a</th></tr>\n</thead>\n<tbody>\n</tbody>\n</table>")
+        end
+      end
+
+      context "just past the boundary of a complete table" do
+        it "keeps empty input and a lone header unchanged" do
+          render("").should eq("")
+          render("<p>| a |</p>").should eq("<p>| a |</p>")
+        end
+
+        it "keeps the paragraph when a pipe splits an image attribute" do
+          html = %(<p>| Key | Value |\n|---|---|\n| <img src="key.png" alt="A|B" /> |</p>)
+          result = render(html)
+          result.should eq(%(<p>| Key | Value |\n|---|---|\n| <img src="key.png" alt="A|B" /> |</p>))
+          result.should_not contain("</td><td>")
+
+          quoted = %(<p>| Key | Value |\n|---|---|\n| <img alt="A>B|C" /> |</p>)
+          render(quoted).should eq(%(<p>| Key | Value |\n|---|---|\n| <img alt="A>B|C" /> |</p>))
+        end
+      end
+
+      it "starts a second cell after an intact image" do
+        html = %(<p>| Key | Value |\n|---|---|\n| <img src="key.png" alt="A" /> | B |</p>)
+        render(html).should eq(%(<table>\n<thead>\n<tr><th>Key</th><th>Value</th></tr>\n</thead>\n<tbody>\n<tr><td><img src="key.png" alt="A" /></td><td>B</td></tr>\n</tbody>\n</table>))
+      end
+
+      it "requires nested tags to close in reverse order before the cell ends" do
+        outer, inner = "<strong>", "<em>"
+        close_inner, close_outer = "</em>", "</strong>"
+        list_of_cases = [
+          {["x"], "<table>\n<thead>\n<tr><th>x</th></tr>\n</thead>\n<tbody>\n</tbody>\n</table>"},
+          {[outer, "x"], "<p>|<strong>x|\n|-|</p>"},
+          {[outer, inner, "x"], "<p>|<strong><em>x|\n|-|</p>"},
+          {[outer, inner, "x", close_inner], "<p>|<strong><em>x</em>|\n|-|</p>"},
+          {[outer, inner, "x", close_inner, close_outer], "<table>\n<thead>\n<tr><th><strong><em>x</em></strong></th></tr>\n</thead>\n<tbody>\n</tbody>\n</table>"},
+          {[outer, inner, "x", close_outer, close_inner], "<p>|<strong><em>x</strong></em>|\n|-|</p>"},
+          {[outer, "x", close_outer, inner], "<p>|<strong>x</strong><em>|\n|-|</p>"},
+        ]
+        elapsed = Time.measure do
+          list_of_cases.each do |parts, expected|
+            render("<p>|#{parts.join}|\n|-|</p>").should eq(expected)
+          end
+        end
+        STDOUT.puts "Tag walk ran #{list_of_cases.size} cases in #{elapsed.total_seconds} seconds"
+      end
+
       it "shows the rows of a table as rows" do
         html = "<h1>Garage</h1>\n<p>| Day | Hours |\n|---|---|\n| Monday | <strong>8</strong> to 5 |</p>"
 
@@ -39,10 +87,6 @@ module Shards::Commands
 
         render("<blockquote>\n#{html}\n</blockquote>\n#{html}").should eq(
           "<blockquote>\n#{table("<th>a</th>")}\n</blockquote>\n#{table("<th>a</th>")}")
-      end
-
-      it "takes one column, one dash and no body row" do
-        render("<p>| a |\n|-|</p>").should eq(table("<th>a</th>"))
       end
 
       it "leaves every other paragraph as it is" do

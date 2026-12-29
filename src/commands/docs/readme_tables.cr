@@ -9,16 +9,16 @@ module Shards
         private PARAGRAPH     = /<p>(.*?)<\/p>/m
         private ROW           = /\A\|(.*)\|\z/
         private DELIMITER_ROW = /\A\|(?:\s*:?-+:?\s*\|)+\z/
-        private TAG           = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)[^<>]*>/
+        private TAG           = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)(?:[^<>"']|"[^"]*"|'[^']*')*>/
         private VOID_TAGS     = {"br", "img", "wbr", "input", "hr"}
 
         # Returns the page *html* with each table in place of its paragraph.
         #
         # A paragraph is a table when each of its lines starts and ends with a
         # pipe, the second line is a delimiter row, and every row has as many
-        # cells as the header. Every other paragraph stays as it is. Crystal
-        # drops the backslash of a `\|`, so a cell with a pipe counts as two,
-        # and its table stays text.
+        # cells as the header. Tags must fit inside a single cell. Crystal
+        # drops the backslash of an escaped pipe in plain text, so it counts
+        # as a separator when checking the width of the row.
         #
         # ```
         # ReadmeTables.render("<p>| Day |\n|---|\n| Monday |</p>") # => "<table>..."
@@ -38,8 +38,9 @@ module Shards
           table_html(rows[0], rows[1].map { |cell| alignment(cell) }, rows.skip(2))
         end
 
-        # Returns the cells of a row, or nil when a pipe at an end is missing.
+        # After splitting, neither fragment of a tag would match TAG.
         private def self.cells(line : String) : Array(String)?
+          line.scan(TAG) { |match| return if match[0].includes?('|') }
           line.match(ROW).try(&.[1].split('|').map(&.strip))
         end
 

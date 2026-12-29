@@ -215,7 +215,9 @@ module Shards
             else if (el.tagName === 'PRE') text += '```\n' + el.textContent.trim() + '\n```\n\n';
             else if (el.tagName === 'TABLE') {
               Array.from(el.rows).forEach(function(row, index) {
-                var cells = Array.from(row.cells).map(function(cell) { return cell.textContent.trim().replace(/\|/g, '\\|'); });
+                var cells = Array.from(row.cells).map(function(cell) {
+                  return cell.textContent.trim().replace(/[\r\n]+/g, ' ').replace(/\|/g, '\\|');
+                });
                 text += '| ' + cells.join(' | ') + ' |\n';
                 if (index === 0) text += '|' + cells.map(function() { return '---|'; }).join('') + '\n';
               });

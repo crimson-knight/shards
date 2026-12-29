@@ -9,7 +9,10 @@ private PAGE = <<-'JS'
     return Object.assign({ tagName: tag, textContent: text, querySelectorAll: function() { return []; } }, more);
   }
   function row(cells) { return { cells: cells.map(function(cell) { return element('TD', cell); }) }; }
-  var parts = [element('H2', 'Prices'), element('TABLE', 'all', { rows: [row(['Method', ' Price ']), row(['open | close', '12'])] })];
+  var parts = [element('H2', 'Prices'), element('TABLE', 'all', { rows: [
+    row(['Method', ' Price ']), row(['open | close', '12']),
+    row(['open\nlate', '12']), row(['open\r\n\nlate|close\rearly', '15'])
+  ] })];
   var content = { querySelectorAll: function(selector) {
     return parts.filter(function(part) { return selector.split(', ').includes(part.tagName.toLowerCase()); });
   } };
@@ -47,10 +50,10 @@ module Shards::Commands
         end
       end
 
-      it "gives an assistant the rows of a table, with a pipe in a cell escaped" do
+      it "gives an assistant one row per line with pipes escaped inside cells" do
         address = opened_by("__openInClaude", "/")
 
-        URI.decode(address).should end_with("## Prices\n\n| Method | Price |\n|---|---|\n| open \\| close | 12 |\n\n")
+        URI.decode(address).should end_with("## Prices\n\n| Method | Price |\n|---|---|\n| open \\| close | 12 |\n| open late | 12 |\n| open late\\|close early | 15 |\n\n")
       end
     else
       pending "runs the script of the buttons, which needs Node.js"

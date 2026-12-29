@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- The site from `minecart docs` has only the project's own text on its index page: the section about Minecart is gone. A table in the README is shown as a table when each of its lines starts and ends with a pipe and every row has the header's number of cells; one with a pipe inside a cell stays text. The AI buttons send tables along, with a pipe inside a cell written as `\|`. "View Markdown" also works on the address of a folder. On Windows the pages now have their Markdown copies, buttons and links to the exports; they were missing there. Upgrade: generate the site again.
+- Run `minecart docs` again to regenerate the site. The index page now shows only the project's own text. On Windows, pages now include Markdown copies, buttons and export links. "View Markdown" also works at a folder address.
+- README tables require outer pipes on every line, a delimiter row such as `|---|---|` immediately after the header, and the same number of cells in every row. A pipe inside an HTML tag leaves the paragraph unchanged. In plain text, Crystal removes the backslash from `\|`. If those pipes make up exactly the missing cells in a short row, they count as separators. For example, `| a \| b |` under a two-column header displays as two cells.
+- The AI buttons send tables with each row on one line. They replace runs of line breaks inside cells with a space and escape pipes as `\|`.
 - The theme variables color the site. Until now a `docs-theme/style.css` that set `--sidebar-bg` or another variable of Crystal's own styles had no effect; only its rules with selectors did. Upgrade: if your theme sets variables, look at the site after generating it again, because they now apply. Rules with selectors work as before. Without a theme the site keeps its colors, except that the lines under headings are dark gray in dark mode.
 
 ## Minecart 2025.11.25.15 (2026-12-28)

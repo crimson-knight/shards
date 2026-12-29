@@ -23,7 +23,19 @@ end
 private def write_garage : Nil
   write "shard.yml", "name: garage\nversion: 0.1.0\n"
   write "README.md", README
-  write "src/garage.cr", "# The garage.\nmodule Garage\n  # Opens the doors.\n  def self.open(day : Int32) : Bool\n    true\n  end\nend\n"
+  write "src/garage.cr", <<-CRYSTAL
+    # The garage.
+    module Garage
+      # A car in the garage.
+      class Car
+      end
+
+      # Opens the doors.
+      def self.open(day : Int32) : Bool
+        true
+      end
+    end
+    CRYSTAL
 end
 
 # The variables of one `:root` block, by name.
@@ -41,8 +53,8 @@ private def without_times(text : String) : String
   text.gsub(/"generated_at":"[^"]*"/, "")
 end
 
-describe "docs" do
-  describe "the generated site" do
+describe Shards::Commands::Docs do
+  describe "#run" do
     it "has only the project's own text on the index page, with its table" do
       Dir.cd(application_path) do
         write_garage
@@ -62,26 +74,47 @@ describe "docs" do
       end
     end
 
-    it "has the buttons, exports and Markdown copy on every page, and no story about a tool" do
-      Dir.cd(application_path) do
-        write_garage
-        write "src/garage.cr", "# The shards of the garage.\nmodule Shards\nend\n\n# Rings the bell.\ndef ring : Nil\nend\n"
-        run "shards docs"
+    context "at the boundary of the site root" do
+      it "has the buttons, exports and Markdown copy on every page, and no story about a tool" do
+        Dir.cd(application_path) do
+          write_garage
+          write "src/garage.cr", "# The shards of the garage.\nmodule Shards\nend\n\n# Rings the bell.\ndef ring : Nil\nend\n"
+          run "shards docs"
 
-        {"index", "Shards", "toplevel"}.each do |name|
-          page = File.read("docs/#{name}.html")
-          page.should_not contain("ashard-story")
-          page.should_not contain("minecart-story")
-          page.should_not match(/minecart/i)
+          {"index", "Shards", "toplevel"}.each do |name|
+            page = File.read("docs/#{name}.html")
+            page.should_not contain("ashard-story")
+            page.should_not contain("minecart-story")
+            page.should_not match(/minecart/i)
+            page.should contain("window.__openInClaude()")
+            page.should contain("window.__openInChatGPT()")
+            page.should contain("window.__openInGemini()")
+            page.should contain(%(<a class="ai-btn resource-btn" href="index.json">JSON</a>))
+            page.should contain(%(<a class="ai-btn resource-btn" href="llms.txt">llms.txt</a>))
+            File.read("docs/#{name}.md").should_not be_empty
+          end
+          File.read("docs/Shards.md").should contain("The shards of the garage.")
+          File.read("docs/toplevel.md").should contain("Rings the bell.")
+        end
+      end
+    end
+
+    context "just past the boundary of the site root" do
+      it "links a nested type to the root exports and writes its buttons and Markdown copy" do
+        Dir.cd(application_path) do
+          write_garage
+          run "shards docs"
+
+          page = File.read("docs/Garage/Car.html")
           page.should contain("window.__openInClaude()")
           page.should contain("window.__openInChatGPT()")
           page.should contain("window.__openInGemini()")
-          page.should contain(%(<a class="ai-btn resource-btn" href="index.json">JSON</a>))
-          page.should contain(%(<a class="ai-btn resource-btn" href="llms.txt">llms.txt</a>))
-          File.read("docs/#{name}.md").should_not be_empty
+          page.should contain("window.__viewMarkdown()")
+          page.should contain(%(<a class="ai-btn resource-btn" href="../llms.txt">llms.txt</a>))
+          page.should_not contain(%(href="llms.txt"))
+          File.read("docs/Garage/Car.md").should contain("A car in the garage.")
+          File.read("docs/llms.txt").should contain("- /Garage/Car.md\n")
         end
-        File.read("docs/Shards.md").should contain("The shards of the garage.")
-        File.read("docs/toplevel.md").should contain("Rings the bell.")
       end
     end
 
