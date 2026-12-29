@@ -102,7 +102,7 @@ module Shards
           if word.starts_with?("--") && word.includes?('=')
             option, _, value = word.partition('=')
             {option, value}
-          elsif word.size > 2 && word.starts_with?("-o", "-f")
+          elsif word.size > 2 && word[0, 2].in?("-o", "-f")
             {word[0, 2], word[2..]}
           else
             {word, nil}
