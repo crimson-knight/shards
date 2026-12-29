@@ -19,8 +19,20 @@ module Shards
   # The server moved a branch or tag of a library between two reads, so the
   # versions must be chosen again. `MolinilloSolver#solve` does that by itself.
   class RepositoryChanged < Error
+    # The message names the library by *library_name*, as `shard.yml` spells it,
+    # and gives *source*, the URL it is fetched from.
     def initialize(library_name : String, source : String)
       super "The repository of #{library_name.inspect} at #{source} changed while Minecart was reading it. Please run the command again."
+    end
+  end
+
+  # A cache that this run has to change could not be locked, so it was left as
+  # it is, and it lacks the wanted commit.
+  class CacheLockFailed < Error
+    # The message names the library by *library_name*, then gives *reason*: the
+    # lock file, and how long the run waited for it or why it cannot be locked.
+    def initialize(library_name : String, reason : String)
+      super "Could not write the repository cache for #{library_name.inspect}: #{reason}"
     end
   end
 

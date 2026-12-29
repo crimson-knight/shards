@@ -35,6 +35,22 @@ private def with_offline_cache(& : ->) : Nil
   end
 end
 
+private def move_first_release : Nil
+  Dir.cd(git_path(:pin)) { run "git tag --no-sign --force v0.1.0 HEAD" }
+end
+
+# A resolver locked to release 0.1.0 of a cache that another install never gives back.
+private def with_a_held_release(& : Shards::GitResolver ->) : Nil
+  release = version("0.1.0")
+  locked_source(release).update_local_cache
+  source = locked_source(release)
+  source.wait = -> { }
+  File.open("#{source.local_path}.lock", "a") do |held|
+    held.flock_exclusive
+    yield source
+  end
+end
+
 private MISSING_PIN_CACHE = %(Missing repository cache for "pin". Please run without --local to fetch it.)
 
 describe Shards::GitResolver, tags: %w[git] do
@@ -218,6 +234,31 @@ describe Shards::GitResolver, tags: %w[git] do
       source.available_releases.should eq(versions(["0.1.0", "0.2.0"]))
       # The moved tag arrives with its history, so the mirror stays complete (#48).
       File.exists?(File.join(source.local_path, "shallow")).should be_false
+    end
+
+    it "names the source once while it compares a moved tag and fetches it" do
+      release = version("0.1.0")
+      locked_source(release).update_local_cache
+      move_first_release
+      source = locked_source(release)
+      infos = messages_of(:info) { source.update_local_cache }
+      infos.should eq(["Fetching #{git_url(:pin)}"])
+      source.spec(release).original_version.should eq(version("0.2.0"))
+      File.read_lines(File.join(source.local_path, "shallow")).size.should eq(2)
+    end
+
+    it "uses an unchanged tag while another install keeps the cache" do
+      with_a_held_release { |source| source.spec(version("0.1.0")).original_version.should eq(version("0.1.0")) }
+    end
+
+    it "stops at a moved tag while another install keeps the cache, and leaves the earlier commit there" do
+      with_a_held_release do |source|
+        move_first_release
+        expect_raises(Shards::CacheLockFailed, "#{source.local_path}.lock after 599.5 s") { source.update_local_cache }
+      end
+      source = pin_source
+      source.commit_sha1_at(Shards::GitTagRef.new("v0.1.0")).should eq(git_commits(:pin)[1])
+      File.read_lines(File.join(source.local_path, "shallow")).size.should eq(1)
     end
 
     it "adds the missing pin with its history to a full mirror, which stays complete through update" do

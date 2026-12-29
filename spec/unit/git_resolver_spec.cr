@@ -16,6 +16,25 @@ private def with_a_complete_mirror(library : Shards::GitResolver) : Nil
   File.write(File.join(library.local_path, "published-first"), "")
 end
 
+# What an install finds that runs `command` while it waits for the cache.
+private def with_a_change_while_waiting(library : Shards::GitResolver, change : Proc(Nil), & : ->) : Nil
+  with_held_cache(library) do |held|
+    library.wait = -> do
+      change.call
+      held.flock_unlock
+    end
+    yield
+  end
+end
+
+private def name_as_origin(library : Shards::GitResolver, source : String) : Nil
+  Dir.cd(library.local_path) { run "git config -- remote.origin.url #{Process.quote(source)}" }
+end
+
+private def origin_of(library : Shards::GitResolver) : String
+  Dir.cd(library.local_path) { run("git config --get remote.origin.url") }.strip
+end
+
 private def published_first?(library : Shards::GitResolver) : Bool
   File.exists?(File.join(library.local_path, "published-first"))
 end
@@ -33,8 +52,14 @@ private def with_held_cache(library : Shards::GitResolver, & : File ->) : Nil
   end
 end
 
-# Another install publishes the cache while this one builds its own, as on a
-# file system without locks.
+# An older Minecart, which writes to the cache without its lock.
+private class LocklessResolver < Shards::GitResolver
+  private def take_cache_lock : File?
+    File.open(File::NULL, "a")
+  end
+end
+
+# Another install publishes the cache while this one builds its own.
 private class OvertakenResolver < Shards::GitResolver
   # Whether the other one publishes a complete mirror, or release 0.1.0 alone.
   property? complete : Bool = false
@@ -44,9 +69,7 @@ private class OvertakenResolver < Shards::GitResolver
     return if Dir.exists?(local_path)
     return with_a_complete_mirror(self) if complete?
 
-    other = resolver(name)
-    other.wait = -> { }
-    other.tree_hash_for(Shards::Version.new("0.1.0"))
+    LocklessResolver.new(name, source).tree_hash_for(Shards::Version.new("0.1.0"))
   end
 
   private def mirror_repository(destination : String) : Nil
@@ -61,6 +84,21 @@ private class LateResolver < Shards::GitResolver
   private def take_cache_lock : File?
     with_a_complete_mirror(self) unless Dir.exists?(local_path)
     super
+  end
+end
+
+# Every fetch of single commits is refused. Each entry of
+# *list_of_events_before_lock* runs when the cache's lock is asked for once more.
+private class RefusedResolver < Shards::GitResolver
+  property list_of_events_before_lock : Array(Proc(Nil)) = [] of Proc(Nil)
+
+  private def take_cache_lock : File?
+    list_of_events_before_lock.shift?.try(&.call)
+    super
+  end
+
+  private def fetch_into(path : String, fetch : String, ref : Shards::GitRef) : Nil
+    raise Shards::Error.new("not our ref")
   end
 end
 
@@ -356,6 +394,35 @@ module Shards
       end
     end
 
+    describe "#commit_sha1_at" do
+      it "reads a tag in a filled cache while the server is out of reach" do
+        resolver("library").update_local_cache
+        File.rename(git_path("library"), git_path("gone"))
+        chosen = Dir.cd(git_path("gone")) { run("git rev-parse v0.1.0") }.strip
+        resolver("library").commit_sha1_at(GitTagRef.new("v0.1.0")).should eq(chosen)
+      end
+
+      context "at the boundary of a first listing" do
+        it "keeps to the listing after another install moved the tag in the cache" do
+          library = resolver("library")
+          library.tree_hash_for(version("0.1.0"))
+          library.tree_hash_for(version("0.2.0"))
+          Dir.cd(library.local_path) { run "git tag --no-sign --force v0.1.0 v0.2.0" }
+          library.commit_sha1_at(GitTagRef.new("v0.1.0")).should eq(git_commits("library")[3])
+          resolver("library").commit_sha1_at(GitTagRef.new("v0.1.0")).should eq(git_commits("library").first)
+        end
+      end
+
+      context "just past the boundary of the cached tags" do
+        it "fails for a tag that only the server has" do
+          resolver("library").tree_hash_for(version("0.1.0"))
+          expect_raises(Error, "Failed git log -n 1 --pretty=%H --end-of-options ") do
+            resolver("library").commit_sha1_at(GitTagRef.new("v0.2.0"))
+          end
+        end
+      end
+    end
+
     describe "a cache folder that cannot be created" do
       it "names the library and the folder instead of blaming the server" do
         library = resolver("library")
@@ -364,7 +431,8 @@ module Shards
         Dir.mkdir_p(File.dirname(blocked))
         File.write(blocked, "")
         begin
-          expect_raises(Error, %(Could not write the repository cache for "library": Unable to create directory: '#{blocked.inspect_unquoted}')) do
+          reason = "no lock on #{library.local_path}.lock: Unable to create directory: '#{blocked.inspect_unquoted}'"
+          expect_raises(CacheLockFailed, %(Could not write the repository cache for "library": #{reason})) do
             library.tree_hash_for(version("0.1.0"))
           end
         ensure
@@ -404,6 +472,60 @@ module Shards
           published_first?(library).should be_true, digits
           shallow?(library).should be_false, digits
         end
+      end
+
+      it "keeps the mirror that another install put in the place of a foreign cache while it waited" do
+        {nil, version("0.2.0")}.each do |locked|
+          resolver("library").update_local_cache
+          library = resolver("library")
+          library.use_locked_version(locked) if locked
+          name_as_origin(library, git_url("empty"))
+          repaired = -> do
+            Helpers.rm_rf(library.local_path)
+            with_a_complete_mirror(library)
+          end
+          with_a_change_while_waiting(library, repaired) do
+            library.tree_hash_for(version("0.2.0")).size.should eq(40)
+          end
+          published_first?(library).should be_true, locked.inspect
+          origin_of(library).should eq(library.source)
+          Helpers.rm_rf(library.local_path)
+        end
+      end
+
+      it "replaces a cache that became another repository's while it waited" do
+        {nil, version("0.2.0")}.each do |locked|
+          resolver("library").update_local_cache
+          library = resolver("library")
+          library.use_locked_version(locked) if locked
+          Dir.cd(library.local_path) { run "git update-ref -d refs/tags/v0.2.0" }
+          spoiled = -> { name_as_origin(library, git_url("empty")) }
+          with_a_change_while_waiting(library, spoiled) do
+            warnings_of { library.tree_hash_for(version("0.2.0")).size.should eq(40) }.should be_empty
+          end
+          origin_of(library).should eq(library.source)
+          shallow?(library).should be_true
+          Helpers.rm_rf(library.local_path)
+        end
+      end
+
+      it "leaves one complete mirror when two installs fall back on the same shallow cache" do
+        resolver("library").tree_hash_for(version("0.0.1"))
+        first = RefusedResolver.new("library", git_url("library"))
+        second = RefusedResolver.new("library", git_url("library"))
+        # The first is refused, gives the lock back, and the second overtakes it.
+        first.list_of_events_before_lock = [-> { }, -> do
+          second.tree_hash_for(version("0.1.0")).size.should eq(40)
+          File.write(File.join(second.local_path, "published-first"), "")
+        end]
+        warnings_of { first.tree_hash_for(version("0.2.0")).size.should eq(40) }.should eq([
+          "Could not fetch only the chosen commit for library from localhost. Falling back to a full mirror.",
+        ] * 2)
+        published_first?(first).should be_true
+        shallow?(first).should be_false
+        Dir.cd(first.local_path) { run "git fsck --no-progress" }
+        place = File.basename(first.local_path)
+        Dir.children(File.dirname(first.local_path)).sort!.should eq([place, "#{place}.lock"])
       end
 
       it "takes the lock file of a stopped install without waiting" do
@@ -476,26 +598,66 @@ module Shards
       end
 
       context "just past the boundary of the last try" do
-        it "goes on without the lock of the cache and says so once" do
+        it "stops, writes nothing, and names the library, the lock and the time waited" do
           library = resolver("library")
           with_held_cache(library) do
             waits = 0_u16
             library.wait = -> { waits += 1; nil }
-            warnings_of { library.tree_hash_for(version("0.2.0")) }.should eq([
-              "Another Minecart still holds #{library.local_path}.lock. Fetching library without waiting for it.",
-            ])
+            error = expect_raises(CacheLockFailed) { library.tree_hash_for(version("0.2.0")) }
+            error.message.should eq(%(Could not write the repository cache for "library": another Minecart still held #{library.local_path}.lock after 599.5 s. Please run the command again when it is done.))
             waits.should eq(1199)
+          end
+          Dir.children(File.dirname(library.local_path)).should eq(["#{File.basename(library.local_path)}.lock"])
+        end
+
+        it "uses the commit that the other install published on the last wait, and leaves its mirror alone" do
+          chosen = git_commits("library").first
+          {"release", chosen, chosen[0...39]}.each do |wanted|
+            library = resolver("library")
+            with_held_cache(library) do
+              waits = 0_u16
+              library.wait = -> do
+                waits += 1
+                with_a_complete_mirror(library) if waits == 1199
+              end
+              messages = warnings_of do
+                if wanted == "release"
+                  library.tree_hash_for(version("0.2.0")).size.should eq(40)
+                else
+                  library.latest_version_for_ref(commit(wanted)).should eq(version("0.2.0+git.commit.#{chosen}"))
+                end
+              end
+              messages.should be_empty
+              waits.should eq(1199)
+            end
+            published_first?(library).should be_true, wanted
+            shallow?(library).should be_false, wanted
+            Helpers.rm_rf(library.local_path)
           end
         end
 
-        it "blames no other Minecart when the file system cannot lock" do
+        it "says why, and blames no other Minecart, when the file system cannot lock" do
           library = resolver("library")
           with_held_cache(library) do
             library.wait = Proc(Nil).new { raise IO::Error.new("Operation not supported") }
-            warnings_of { library.tree_hash_for(version("0.2.0")) }.should be_empty
-            library.wait = Proc(Nil).new { }
+            error = expect_raises(CacheLockFailed) { library.tree_hash_for(version("0.2.0")) }
+            error.message.should eq(%(Could not write the repository cache for "library": no lock on #{library.local_path}.lock: Operation not supported))
+            Dir.exists?(library.local_path).should be_false
+
+            with_a_complete_mirror(library)
+            library = resolver("library")
+            library.wait = Proc(Nil).new { raise IO::Error.new("Operation not supported") }
+            library.tree_hash_for(version("0.2.0")).size.should eq(40)
           end
-          Dir.exists?(library.local_path).should be_true
+        end
+
+        it "never promises every commit without the lock" do
+          library = resolver("library")
+          with_a_complete_mirror(library)
+          with_held_cache(library) do
+            library.wait = -> { }
+            expect_raises(CacheLockFailed) { library.update_local_cache }
+          end
         end
 
         it "takes a full mirror when shallow.lock stays, as after a crash" do

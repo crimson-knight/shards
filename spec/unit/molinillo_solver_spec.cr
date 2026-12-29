@@ -65,7 +65,12 @@ private class RecordingResolver < Shards::GitResolver
   getter? busy : Bool = false
   property delay : Time::Span = Time::Span.zero
 
+  # Whether a fetch of *neighbor* was under way when one of this library began.
+  property neighbor : RecordingResolver?
+  getter? overlaps : Bool = false
+
   def prefetch(req : Shards::Requirement) : Nil
+    @overlaps ||= neighbor.try(&.busy?) || false
     @busy = true
     list_of_requests << req
     super
@@ -93,6 +98,29 @@ private def solve_site(site : Shards::GitResolver, requirement : Shards::Require
   solver = Shards::MolinilloSolver.new(spec)
   solver.locks = locks
   solver.solve
+end
+
+# Solves with *jobs* fetches at once, and fails when that takes 30 seconds.
+private def solve_in_time(jobs : Int32, list_of_libraries : Array(RecordingResolver)) : Array(Shards::Package)
+  jobs_before = Shards.jobs
+  Shards.jobs = jobs
+  answers = Channel(Array(Shards::Package) | Exception).new(1)
+  others = list_of_libraries.skip(1).map { |library| Shards::Dependency.new(library.name, library, Shards::Any) }
+  spawn do
+    answers.send(solve_site(list_of_libraries.first, Shards::Any, others: others))
+  rescue ex
+    answers.send(ex)
+  end
+  begin
+    select
+    when answer = answers.receive
+      answer.is_a?(Exception) ? raise(answer) : answer
+    when timeout(30.seconds)
+      fail "no answer with --jobs=#{jobs}"
+    end
+  ensure
+    Shards.jobs = jobs_before
+  end
 end
 
 private def lock_of(packages : Array(Shards::Package)) : String
@@ -204,6 +232,49 @@ module Shards
           Shards.jobs = jobs
         end
         web.list_of_requests.should eq([version("1.1.0")])
+      end
+
+      it "stops with the reason when another install keeps the cache of a locked commit" do
+        locked = version("1.0.0+git.commit.#{git_commits("web")[2]}")
+        web = GitResolver.new("web", git_url("web"))
+        web.wait = -> { }
+        Dir.mkdir_p(File.dirname(web.local_path))
+        File.open("#{web.local_path}.lock", "a") do |held|
+          held.flock_exclusive
+          error = expect_raises(CacheLockFailed) { solve_site(web, Any, [Package.new("web", web, locked)]) }
+          error.message.should eq(%(Could not write the repository cache for "web": another Minecart still held #{web.local_path}.lock after 599.5 s. Please run the command again when it is done.))
+        end
+      end
+
+      context "at the boundary of two jobs" do
+        it "fetches one library, and two at the same time" do
+          solve_in_time(2, [RecordingResolver.new("web", git_url("web"))]).map(&.name).sort!.should eq(["web"])
+          web = RecordingResolver.new("web", git_url("web"))
+          tool = RecordingResolver.new("tool", git_url("tool"))
+          web.delay = 500.milliseconds
+          tool.neighbor = web
+          solve_in_time(2, [web, tool]).map(&.name).sort!.should eq(["tool", "web"])
+          tool.overlaps?.should be_true
+        end
+      end
+
+      context "just past the boundary of two jobs" do
+        it "fetches one library, and two one after the other, with 1, 0 and -1" do
+          {1, 0, -1}.each do |jobs|
+            Helpers.rm_rf(Shards.cache_path)
+            solve_in_time(jobs, [RecordingResolver.new("web", git_url("web"))]).map(&.name).sort!.should eq(["web"])
+            Helpers.rm_rf(Shards.cache_path)
+            web = RecordingResolver.new("web", git_url("web"))
+            tool = RecordingResolver.new("tool", git_url("tool"))
+            web.delay = 300.milliseconds
+            tool.delay = 300.milliseconds
+            web.neighbor = tool
+            tool.neighbor = web
+            solve_in_time(jobs, [web, tool]).map(&.name).sort!.should eq(["tool", "web"])
+            {web.list_of_requests, tool.list_of_requests}.map(&.size).should eq({1, 1}), jobs.to_s
+            (web.overlaps? || tool.overlaps?).should be_false, jobs.to_s
+          end
+        end
       end
 
       context "just past the boundary of the released versions" do

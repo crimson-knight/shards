@@ -144,8 +144,16 @@ meanwhile and the listed commit is gone, Minecart chooses the versions again, on
 for each library.
 
 One install at a time changes the cache of a library. Another one says that it is
-waiting and then uses what it finds. The lock is the file `<library>.git.lock`
-beside the cache; the system frees it when an install ends or is stopped.
+waiting and then uses what it finds. After 599.5 seconds it goes on if the commit it
+needs is in the cache by then, and otherwise stops with an error that names the lock.
+The lock is the file `<library>.git.lock` beside the cache; the system frees it when
+an install ends or is stopped. On a file system without locks, set
+`SHARDS_CACHE_PATH` to a folder on a local disk.
+
+`minecart outdated` compares versions with the `shard.yml` files alone when several
+releases match. It fetches the files of a release only when that is the single
+match, and those of the default branch, or of the branch that `shard.yml` names,
+to report its version.
 
 A cache that is already a complete mirror is updated in place. `--local` chooses from the
 versions the cache holds, which after such an install are the chosen ones.

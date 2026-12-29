@@ -30,7 +30,7 @@ module Shards
 
         spec = begin
           dep.resolver.spec(lock.version)
-        rescue ex : RepositoryChanged
+        rescue ex : RepositoryChanged | CacheLockFailed
           raise ex
         rescue ex : Shards::Error
           # If the locked version is not available in the changed source,
@@ -54,15 +54,16 @@ module Shards
     end
 
     # Fetches what each dependency's requirement reads, up to `Shards.jobs` of
-    # them at the same time.
+    # them at the same time, and one after another for a number below two.
     private def fetch_at_once(deps : Array(Dependency)) : Nil
+      limit = {Shards.jobs, 1}.max
       count = 0
       active = Atomic.new(0)
       ch = Channel(Exception?).new(deps.size + 1)
       deps.each do |dep|
         count += 1
         active.add(1)
-        while active.get > Shards.jobs
+        while active.get > limit
           sleep 0.1.seconds
         end
         spawn do
