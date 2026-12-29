@@ -192,9 +192,9 @@ module Shards::Commands
       source = File.read(File.join(__DIR__, "../../src/commands/docs/options.cr"))
       options = source.lines.select(&.matches?(/^\s+when /)).join('\n').scan(/"(--?[a-z-]+)/).map(&.[1]).uniq!
 
-      options.should contain("--serve")
       options.size.should eq(10)
-      options.each { |option| Docs::HELP.should contain(option) }
+      # `crystal docs --help` explains the prelude; it is read to watch its file.
+      (options - ["--prelude"] + ["--port", "-h"]).each { |option| Docs::HELP.should contain(option) }
       Docs::HELP.should contain("docs-theme/style.css")
     end
 

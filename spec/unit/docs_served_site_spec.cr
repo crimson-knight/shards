@@ -526,6 +526,7 @@ module Shards::Commands
           copied.set(name, "after")
           copied.site.answer("/").should eq(copied.index([{"src/a.cr", "a"}, {name, "after"}]))
           copied.site.close
+          copied.set(name, nil)
         end
       end
 
@@ -665,9 +666,11 @@ module Shards::Commands
             name = moves.keys[number]
             moves[name].call
             broken = File.read(File.join(copied.project, "src/a.cr")) == "broken"
-            fault = {"the build stops half way" => "half", "the list of files cannot be read" => "no list"}[name]?
+            first_error = broken ? ERROR : nil
+            first_error = "half" if name == "the build stops half way" # before the code is read
+            first_error ||= "no list" if name == "the list of files cannot be read"
 
-            {broken ? ERROR : fault, broken ? ERROR : nil}.each_with_index do |error, index|
+            {first_error, broken ? ERROR : nil}.each_with_index do |error, index|
               answer = site.answer("/")
               site.fault = nil # a broken build is not listed
               # An answer without a warning shows what its build read. That is
