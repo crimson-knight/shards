@@ -18,9 +18,10 @@ module Shards
         # Returns the page *html* with each table of *readme* in place of its
         # paragraph. A paragraph stays as it is when no table of the README
         # matches it, or when its cells do not hold complete tags. Tables that
-        # match the same paragraph with different cells go by their order. When
+        # match the same paragraph go by their order. When their cells differ and
         # the README has more of them than the page, for example one in a code
-        # block, the paragraph stays as well.
+        # block, the paragraph stays as well. So it does when the page has more
+        # of them, for example one in a quotation.
         def self.render(html : String, readme : String) : String
           source = readme.lines.map(&.strip)
           on_page = html.scan(PARAGRAPH).compact_map { |match| table_lines(match[1]) }.map { |_, rows| shape(rows) }.tally
@@ -32,9 +33,10 @@ module Shards
             found = separators_of(rows, source)
             order = passed[shape(rows)]
             passed[shape(rows)] += 1
-            next paragraph if found.empty? || (found.uniq.size > 1 && found.size != on_page[shape(rows)])
+            alike = on_page[shape(rows)]
+            next paragraph if found.size < alike || (found.size > alike && found.uniq.size > 1)
 
-            table = table_html(rows, found[order]? || found.first)
+            table = table_html(rows, found[order])
             next paragraph unless table
             text.empty? ? table : "<p>#{text.join('\n')}</p>\n#{table}"
           end

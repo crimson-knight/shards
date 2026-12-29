@@ -57,12 +57,14 @@ module Shards::Commands
         end
 
         it "ends the programs of a compiler that ends when asked" do
-          helper = File.join(tmp_path, "helper")
-          command = "sh -c 'echo $$ > #{helper}; sleep 60; true' & trap 'exit 1' TERM; while :; do sleep 0.05; done"
+          first, second = File.join(tmp_path, "first"), File.join(tmp_path, "second")
+          command = "sh -c 'sleep 60 & echo $! > #{second}; echo $$ > #{first}; wait' & trap 'exit 1' TERM; while :; do sleep 0.05; done"
 
           expect_raises(Error, "still running after") { compiler(500.milliseconds).run(command) }
-          pid = File.read(helper).to_i64
-          soon? { !Process.exists?(pid) }.should be_true
+          [first, second].each do |file|
+            pid = File.read(file).to_i64
+            soon? { !Process.exists?(pid) }.should be_true
+          end
         end
 
         it "ends a compiler that does not listen, and the programs it started" do

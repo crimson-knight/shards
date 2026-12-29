@@ -112,6 +112,13 @@ module Shards::Commands
           render(html, "```\n| a \\| b | c |\n|---|---|\n```\n\n#{table_text}").should eq(html)
         end
 
+        it "leaves tables when the page has more of them than the README shows, as with one in a quotation" do
+          html = "<p>| a | b | c |\n|---|---|</p>"
+          both = "<blockquote>\n#{html}\n</blockquote>\n\n#{html}"
+
+          render(both, "> | a \\| b | c |\n> |---|---|\n\n| a | b \\| c |\n|---|---|").should eq(both)
+        end
+
         it "leaves a table with a tag that is open at the end of a cell" do
           {"<em>a | b</em>", "<em>a | b", "<em>a</strong> | b", "a</em> | b"}.each do |header|
             html = "<p>#{header}\n---|---</p>"
